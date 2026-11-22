@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { PinAuthorMetadataMatchDto } from './pin-author-metadata-match.dto';
-import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsString, IsUrl, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUrl, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { AUTHOR_GENDERS, type AuthorGender } from '@bookorbit/types';
 
 const MAX_AUTHOR_LIST_ITEMS = 50;
 const MIN_LIFE_YEAR = -9999;
@@ -30,6 +31,10 @@ export class UpdateAuthorDto {
   @IsString()
   @MaxLength(10_000)
   description?: string | null;
+
+  @IsOptional()
+  @IsIn(AUTHOR_GENDERS)
+  gender?: AuthorGender | null;
 
   @IsOptional()
   @IsString()

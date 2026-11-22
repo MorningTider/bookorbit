@@ -1,73 +1,137 @@
-import { ConflictException, HttpException } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
-import type { ImportReviewResponse } from '@bookorbit/types';
-import type { RequestUser } from '../../common/types/request-user';
+import type { BookDockMetadata } from '@bookorbit/types';
+
 import { BookDockDuplicateService } from './book-dock-duplicate.service';
-const user = { id: 7, active: true, isSuperuser: false } as RequestUser;
-const review = { matches: [{ bookId: 12, canEdit: true }] } as ImportReviewResponse;
-function setup() {
-  const uploads = { addFileToBook: vi.fn().mockResolvedValue({ id: 1 }) };
-  const commits = { replace: vi.fn().mockResolvedValue({ bookId: 12 }) };
-  const auth = { findActingUser: vi.fn().mockResolvedValue(user) };
-  const service = new BookDockDuplicateService(auth as never, {} as never, uploads as never, commits as never);
-  return { service, uploads, commits, auth };
+import type { BookDockJoinCandidateRow } from './book-dock.repository';
+
+function candidate(overrides: Partial<BookDockJoinCandidateRow> = {}): BookDockJoinCandidateRow {
+  return {
+    bookId: 300,
+    libraryId: 5,
+    libraryFolderId: 4,
+    folderPath: '/library/Herbert/Dune',
+    libraryFolderPath: '/library',
+    storedAsFile: false,
+    title: 'Dune',
+    titleKey: 'dune',
+    isbn10: null,
+    isbn13: null,
+    hardcoverId: null,
+    openLibraryId: null,
+    amazonId: null,
+    audibleId: null,
+    googleBooksId: null,
+    goodreadsId: null,
+    ...overrides,
+  };
 }
-describe('Book Dock duplicate decisions', () => {
-  it('replaces only the primary chosen file, appends remaining content and preserves existing metadata', async () => {
-    const { service, uploads, commits } = setup();
-    const resolution = { action: 'replace', bookId: 12, fileId: 30, expectedSha256: 'a'.repeat(64) } as const;
-    expect(
-      await service.importIntoExisting(
-        review,
-        resolution,
-        [
-          { sourcePath: '/stage/track-1.mp3', format: 'mp3', role: 'content' },
-          { sourcePath: '/stage/cover.jpg', format: 'jpg', role: 'cover' },
-          { sourcePath: '/stage/track-2.mp3', format: 'mp3', role: 'content' },
-        ],
-        user,
-      ),
-    ).toBe(12);
-    expect(commits.replace).toHaveBeenCalledWith(
-      expect.objectContaining({ bookId: 12, fileId: 30, expectedSha256: resolution.expectedSha256, incoming: '/stage/track-1.mp3' }),
-      user,
+
+function makeService() {
+  const repo = {
+    findJoinCandidatesByIsbn: vi.fn().mockResolvedValue([]),
+    findJoinCandidatesByEditionId: vi.fn().mockResolvedValue([]),
+    findJoinCandidatesByWorkId: vi.fn().mockResolvedValue([]),
+    findJoinCandidatesByTitle: vi.fn().mockResolvedValue([]),
+    findAuthorNamesByBookIds: vi.fn().mockResolvedValue(new Map()),
+    findContentFormatsByBookIds: vi.fn().mockResolvedValue(new Map()),
+    findLibraryNames: vi.fn((ids: number[]) => Promise.resolve(new Map(ids.map((id) => [id, `Library ${id}`])))),
+  };
+  return { service: new BookDockDuplicateService(repo as never), repo };
+}
+
+const dune = { title: 'Dune', authors: ['Frank Herbert'], isbn13: '9780441013593' } as BookDockMetadata;
+
+describe('BookDockDuplicateService', () => {
+  it('asks nothing for no files or no libraries', async () => {
+    const { service, repo } = makeService();
+
+    await expect(service.findMatches([], [5])).resolves.toEqual(new Map());
+    await expect(service.findMatches([{ fileId: 1, metadata: dune, formats: ['epub'] }], [])).resolves.toEqual(new Map());
+    expect(repo.findJoinCandidatesByIsbn).not.toHaveBeenCalled();
+  });
+
+  it('keeps the strongest match per library, strongest library first', async () => {
+    const { service, repo } = makeService();
+    repo.findJoinCandidatesByIsbn.mockResolvedValue([candidate({ bookId: 301, libraryId: 6, isbn13: '9780441013593' })]);
+    repo.findJoinCandidatesByTitle.mockResolvedValue([candidate({ bookId: 300, libraryId: 5 }), candidate({ bookId: 302, libraryId: 6 })]);
+    repo.findAuthorNamesByBookIds.mockResolvedValue(
+      new Map([
+        [300, ['Frank Herbert']],
+        [302, ['Frank Herbert']],
+      ]),
     );
-    expect(uploads.addFileToBook).toHaveBeenCalledTimes(1);
-    expect(uploads.addFileToBook).toHaveBeenCalledWith(12, 'track-2.mp3', expect.anything(), user, { preserveMetadata: true });
-    for (const call of uploads.addFileToBook.mock.calls) call[2]?.destroy();
+
+    const matches = await service.findMatches([{ fileId: 1, metadata: dune, formats: ['epub'] }], [5, 6]);
+
+    expect(matches.get(1)?.map((match) => [match.libraryId, match.bookId, match.reason])).toEqual([
+      [6, 301, 'isbn'],
+      [5, 300, 'title_author'],
+    ]);
   });
-  it('treats a verified identical attached file as already imported, but never hides other failures', async () => {
-    const { service, uploads } = setup();
-    const file = [{ sourcePath: '/stage/track.mp3', format: 'mp3', role: 'content' }];
-    uploads.addFileToBook.mockImplementationOnce((_a, _b, stream) => {
-      stream.destroy();
-      return Promise.reject(new HttpException({ errorCode: 'UPLOAD_DUPLICATE' }, 409));
-    });
-    expect(await service.importIntoExisting(review, { action: 'attach', bookId: 12 }, file, user)).toBe(12);
-    uploads.addFileToBook.mockImplementationOnce((_a, _b, stream) => {
-      stream.destroy();
-      return Promise.reject(new ConflictException('permission changed'));
-    });
-    await expect(service.importIntoExisting(review, { action: 'attach', bookId: 12 }, file, user)).rejects.toThrow('permission changed');
+
+  it('matches an ASIN whatever its case, and a Google Books id exactly', async () => {
+    const { service, repo } = makeService();
+    repo.findJoinCandidatesByEditionId.mockResolvedValue([candidate({ amazonId: 'B00B7NPRY8' })]);
+
+    const matches = await service.findMatches([{ fileId: 1, metadata: { amazonId: 'b00b7npry8' } as BookDockMetadata, formats: ['epub'] }], [5]);
+
+    expect(repo.findJoinCandidatesByEditionId).toHaveBeenCalledWith(
+      [5],
+      { amazonIds: ['b00b7npry8', 'B00B7NPRY8'], audibleIds: [], googleBooksIds: [], goodreadsIds: [] },
+      undefined,
+    );
+    expect(matches.get(1)?.[0]).toMatchObject({ bookId: 300, reason: 'edition_id' });
   });
-  it('rejects a stale or read-only target before writing any file', async () => {
-    const { service, uploads, commits } = setup();
+
+  it('takes a shared title for the same book only when an author agrees', async () => {
+    const { service, repo } = makeService();
+    repo.findJoinCandidatesByTitle.mockResolvedValue([candidate()]);
+    repo.findAuthorNamesByBookIds.mockResolvedValue(new Map([[300, ['Somebody Else']]]));
+
     await expect(
-      service.importIntoExisting(
-        { matches: [{ bookId: 12, canEdit: false }] } as ImportReviewResponse,
-        { action: 'replace', bookId: 12, fileId: 30, expectedSha256: 'a'.repeat(64) },
-        [{ sourcePath: '/stage/book.epub', format: 'epub' }],
-        user,
-      ),
-    ).rejects.toThrow();
-    expect(uploads.addFileToBook).not.toHaveBeenCalled();
-    expect(commits.replace).not.toHaveBeenCalled();
+      service.findMatches([{ fileId: 1, metadata: { title: 'Dune', authors: ['Frank Herbert'] }, formats: ['epub'] }], [5]),
+    ).resolves.toEqual(new Map());
   });
-  it('loads the current acting account and rejects inactive accounts', async () => {
-    const { service, auth } = setup();
-    expect(await service.actor(7, false)).toBe(user);
-    auth.findActingUser.mockResolvedValueOnce({ ...user, active: false });
-    await expect(service.actor(7, false)).rejects.toThrow('not active');
-    await expect(service.actor(0, false)).rejects.toThrow();
+
+  it('says whether the book could take the file as another format', async () => {
+    const { service, repo } = makeService();
+    repo.findJoinCandidatesByIsbn.mockResolvedValue([
+      candidate({ bookId: 300, libraryId: 5, isbn13: '9780441013593' }),
+      candidate({ bookId: 301, libraryId: 6, isbn13: '9780441013593' }),
+      candidate({ bookId: 302, libraryId: 7, isbn13: '9780441013593', storedAsFile: true, folderPath: '/library/Dune.epub' }),
+    ]);
+    repo.findContentFormatsByBookIds.mockResolvedValue(
+      new Map([
+        [300, ['m4b']],
+        [301, ['epub']],
+        [302, ['pdf']],
+      ]),
+    );
+
+    const matches = await service.findMatches([{ fileId: 1, metadata: dune, formats: ['epub'] }], [5, 6, 7]);
+
+    expect(Object.fromEntries((matches.get(1) ?? []).map((match) => [match.bookId, match.canTakeFormat]))).toEqual({
+      300: true,
+      301: false,
+      302: false,
+    });
+  });
+
+  it('names other libraries holding a file, leaving out the one it is headed for, at most three', async () => {
+    const { service, repo } = makeService();
+    repo.findJoinCandidatesByIsbn.mockResolvedValue(
+      [5, 6, 7, 8, 9].map((libraryId) => candidate({ bookId: 300 + libraryId, libraryId, isbn13: '9780441013593' })),
+    );
+
+    const names = await service.otherLibraryNames(
+      [
+        { fileId: 1, metadata: dune, targetLibraryId: 5 },
+        { fileId: 2, metadata: { title: 'Nothing Like It' }, targetLibraryId: null },
+      ],
+      [5, 6, 7, 8, 9],
+      { tags: { include: [], exclude: [] }, genres: { include: [], exclude: [] } } as never,
+    );
+
+    expect(names).toEqual(new Map([[1, ['Library 6', 'Library 7', 'Library 8']]]));
+    expect(repo.findJoinCandidatesByIsbn.mock.calls[0]?.[3]).toBeDefined();
   });
 });

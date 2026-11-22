@@ -15690,7 +15690,7 @@
       "collectionsDescription": "书单是由你手动整理的列表，可用于阅读顺序、推荐图书，或将指定图书同步到 Kobo。",
       "searchTitle": "搜索藏书",
       "searchDescription": "点击搜索或按 Cmd/Ctrl+K，可查找图书、作者、丛书和设置，也能跳转书库或上传图书。",
-      "bookDockTitle": "图书暂存区",
+      "bookDockTitle": "书库暂存区",
       "bookDockDescription": "上传的文件会先保存在这里。检查元数据、选择目标书库，再确认入库。",
       "statisticsTitle": "阅读统计",
       "statisticsDescription": "通过图表了解阅读速度、类型分布、阅读习惯和热门作者等，直观查看阅读历史。",
