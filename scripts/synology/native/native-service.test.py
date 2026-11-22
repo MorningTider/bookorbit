@@ -19,6 +19,25 @@ class ServicePolicyTests(unittest.TestCase):
     def save(self):
         path=self.state/'service.json';path.write_text(json.dumps(self.config));path.chmod(0o600)
     def test_private_configuration(self):self.assertEqual(m.configuration(self.state)['port'],18185)
+    def test_ai_key_is_private_and_survives_restart(self):
+        first=m.environment(pathlib.Path('/candidate'),self.state,m.configuration(self.state))['AI_ENCRYPTION_KEY']
+        second=m.environment(pathlib.Path('/candidate'),self.state,m.configuration(self.state))['AI_ENCRYPTION_KEY']
+        self.assertRegex(first,r'^[a-f0-9]{64}$')
+        self.assertEqual(first,second)
+        self.assertEqual((self.state/'ai-encryption-key').stat().st_mode&0o777,0o600)
+    def test_configured_ai_key_is_preserved(self):
+        self.config['environment']['AI_ENCRYPTION_KEY']='c'*64;self.save()
+        self.assertEqual(m.environment(pathlib.Path('/candidate'),self.state,m.configuration(self.state))['AI_ENCRYPTION_KEY'],'c'*64)
+        self.assertFalse((self.state/'ai-encryption-key').exists())
+    def test_public_or_symlinked_ai_key_is_rejected(self):
+        key=self.state/'ai-encryption-key';key.write_text('d'*64);key.chmod(0o644)
+        with self.assertRaisesRegex(ValueError,'private'):m.ai_encryption_key(self.state)
+        key.unlink();key.symlink_to(self.state/'service.json')
+        with self.assertRaisesRegex(ValueError,'private'):m.ai_encryption_key(self.state)
+    def test_invalid_ai_key_is_not_silently_replaced(self):
+        key=self.state/'ai-encryption-key';key.write_text('invalid');key.chmod(0o600)
+        with self.assertRaisesRegex(ValueError,'invalid'):m.ai_encryption_key(self.state)
+        self.assertEqual(key.read_text(),'invalid')
     def test_production_database_rejected(self):
         self.config['environment']['DATABASE_URL']='postgres://role:pass@127.0.0.1:5433/bookorbit';self.save()
         with self.assertRaisesRegex(ValueError,'isolated database'):m.configuration(self.state)

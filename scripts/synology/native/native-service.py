@@ -8,6 +8,7 @@ import json
 import os
 import pathlib
 import re
+import secrets
 import signal
 import subprocess
 import sys
@@ -17,7 +18,7 @@ import urllib.request
 
 STARTUP_TIMEOUT_SECONDS = 600
 
-ALLOWED = set('DATABASE_URL JWT_SECRET JWT_EXPIRES_IN JWT_REFRESH_EXPIRES_IN SETUP_BOOTSTRAP_TOKEN PODCAST_ENCRYPTION_KEY BOOK_REQUEST_ENCRYPTION_KEY EMAIL_ENCRYPTION_KEY MIGRATION_ENCRYPTION_KEY DISABLE_LOCAL_AUTH APP_URL CLIENT_URL TZ LOG_LEVEL BOOK_DOCK_PATH LIBRARY_BROWSE_ROOT COVER_SLOTS_BACKFILL_MODE'.split())
+ALLOWED = set('DATABASE_URL JWT_SECRET JWT_EXPIRES_IN JWT_REFRESH_EXPIRES_IN SETUP_BOOTSTRAP_TOKEN PODCAST_ENCRYPTION_KEY BOOK_REQUEST_ENCRYPTION_KEY EMAIL_ENCRYPTION_KEY MIGRATION_ENCRYPTION_KEY AI_ENCRYPTION_KEY DISABLE_LOCAL_AUTH APP_URL CLIENT_URL TZ LOG_LEVEL BOOK_DOCK_PATH LIBRARY_BROWSE_ROOT COVER_SLOTS_BACKFILL_MODE'.split())
 
 
 def configuration(state, root=None):
@@ -114,13 +115,37 @@ def stop_orphan(root, state):
     (state/'child.pid.json').unlink(missing_ok=True)
 
 
+def ai_encryption_key(state, configured=None):
+    if configured:
+        if not re.fullmatch(r'[a-fA-F0-9]{64}', configured):
+            raise ValueError('AI encryption key must be 32 bytes encoded as hex')
+        return configured
+    path = state / 'ai-encryption-key'
+    try:
+        fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        pass
+    else:
+        with os.fdopen(fd, 'w') as target:
+            target.write(secrets.token_hex(32))
+            target.flush()
+            os.fsync(target.fileno())
+    info = path.lstat()
+    if path.is_symlink() or not path.is_file() or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+        raise ValueError('AI encryption key must be an owned private regular file')
+    value = path.read_text()
+    if not re.fullmatch(r'[a-fA-F0-9]{64}', value):
+        raise ValueError('Stored AI encryption key is invalid')
+    return value
+
+
 def environment(root, state, config):
     home = state / 'home';home.mkdir(exist_ok=True, mode=0o700)
     data = state / 'data';data.mkdir(exist_ok=True, mode=0o700)
     temporary = state / 'tmp';temporary.mkdir(exist_ok=True, mode=0o700)
     metadata=root/'acceptance-build.json'
     cache_key=hashlib.sha256(metadata.read_bytes()).hexdigest() if metadata.is_file() else 'unpackaged'
-    env = {**config['environment'], 'PATH': str(root / 'bin') + ':/usr/bin:/bin', 'HOME': str(home),
+    env = {**config['environment'], 'AI_ENCRYPTION_KEY': ai_encryption_key(state, config['environment'].get('AI_ENCRYPTION_KEY')), 'PATH': str(root / 'bin') + ':/usr/bin:/bin', 'HOME': str(home),
            'TMPDIR': str(temporary), 'PYTHONPYCACHEPREFIX':str(home/'.cache/python'/cache_key), 'NODE_ENV': 'production', 'HOST': '0.0.0.0' if config['mode']=='production' else '127.0.0.1', 'PORT': str(config['port']),
            'APP_DATA_PATH': str(data), 'BOOK_DOCK_PATH': str(data / 'bookdock'), 'LD_LIBRARY_PATH': str(root / 'lib'),
            'FFMPEG_PATH': str(root / 'bin/ffmpeg'), 'FFPROBE_PATH': str(root / 'bin/ffprobe'),
