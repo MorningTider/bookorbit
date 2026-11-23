@@ -4505,7 +4505,7 @@
           "link_refused": "该文件系统拒绝了链接 ({code})：导入时将复制文件，从而占用双倍空间。",
           "download_dir_unwritable": "BookOrbit 无法写入下载目录 ({code})，因此无法测试硬链接。",
           "localMissing": "BookOrbit 无法看到该路径。",
-          "dockMissing": "Book Dock 文件夹不可读。"
+          "dockMissing": "图书暂存区 文件夹不可读。"
         },
         "reconciliation": {
           "action": "相匹配",
@@ -4839,7 +4839,7 @@
         },
         "automation": {
           "title": "自动操作",
-          "pipeline": "下载完成后会经过 Book Dock,在那里读取书名和作者,以便正确命名和归档文件,然后自动移入该请求的目标库。只有当导入检查开启且文件与请求内容不符时,它才会停下来等你处理。",
+          "pipeline": "下载完成后会经过 图书暂存区,在那里读取书名和作者,以便正确命名和归档文件,然后自动移入该请求的目标库。只有当导入检查开启且文件与请求内容不符时,它才会停下来等你处理。",
           "groupDownloads": "自动下载",
           "groupImports": "导入检查",
           "stateOn": "开",
@@ -4852,7 +4852,7 @@
           "minScoreShort": "低于此评分的任何发布都不会被自动下载。",
           "autoRetryShort": "下载失败时会自动改试次优发布。",
           "maxAttemptsShort": "首次尝试和每次重试都计入此限制。",
-          "verificationShort": "低于此值时,文件会在 Book Dock 中等待审查。",
+          "verificationShort": "低于此值时,文件会在 图书暂存区 中等待审查。",
           "loading": "正在加载自动化设置……",
           "loadFailed": "无法加载自动化设置",
           "saveFailed": "无法保存设置",
@@ -4884,12 +4884,12 @@
           "autoSearchMaxAgeHint": "超过此时间的请求不再被自动查找。它仍保持已批准状态,随时可以人工挑选发布;只是不再自动查找。",
           "autoSearchMaxAgeUnit": "天",
           "verify": "对照请求检查导入",
-          "verifyOnHint": "每个下载的文件在入库前都会与所请求的书籍比对。匹配度不够的内容会在 Book Dock 中等待人工查看。",
+          "verifyOnHint": "每个下载的文件在入库前都会与所请求的书籍比对。匹配度不够的内容会在 图书暂存区 中等待人工查看。",
           "verifyOffHint": "没有任何内容会被留下审查。每个下载只要读出了书名和作者就会立即入库,标错的发布会在毫无预警的情况下进入你的书库。",
           "verificationEnabled": "导入检查已开启",
           "verificationDisabled": "导入检查已关闭。下载将不经审查直接入库",
           "verification": "校验阈值",
-          "verificationHint": "下载的文件必须与请求匹配到什么程度才会自动入库。低于此值的内容会在 Book Dock 中等待审查。这适用于所有请求,包括人工挑选的发布。",
+          "verificationHint": "下载的文件必须与请求匹配到什么程度才会自动入库。低于此值的内容会在 图书暂存区 中等待审查。这适用于所有请求,包括人工挑选的发布。",
           "destinations": "默认目的地",
           "destinationsHint": "没有人指定库时,书籍会被归入哪里。每种媒体类型各有一个默认值,因为媒体类型在搜索开始之前就已确定,是当时唯一能确定的信息。请求者固定指定的目的地或批准时选择的目的地优先于这些默认值。",
           "destinationUnset": "无默认",
@@ -5083,7 +5083,7 @@
         "oidc": "连接单个登录提供商，如Keycloak，映射其索赔，并决定如何创建新帐户。",
         "requests": "当书轨迹搜索请求的书籍，下载客户端获取它们，以及下载完成后会发生什么情况。",
         "admin-tts": "文字转语音引擎读取器可以用于读取，每个引擎提供的声音以及它们出现的顺序。",
-        "book-dock": "Book Dock 拖放文件夹，自动获取新文件的元数据，以及单独完成文件的得分。",
+        "book-dock": "配置暂存文件夹、自动获取元数据和各书库的自动入库规则。",
         "server-fonts": "统一管理所有用户可使用的阅读字体。用户仍可在自己的阅读器设置中隐藏不需要的字体。",
         "audit-log": "可检索的记录，按事件、人、影响物品和日期列出谁改变了什么以及何时进行过滤。"
       }
@@ -6085,7 +6085,7 @@
       "Book": "书",
       "Collection": "收藏",
       "SmartScope": "智能书架",
-      "BookDockFile": "Book Dock 文件",
+      "BookDockFile": "图书暂存区 文件",
       "BookRequest": "书籍请求",
       "DownloadClient": "下载客户端",
       "RequestIndexer": "索引器",
@@ -6364,7 +6364,7 @@
       "format": "格式",
       "size": "大小",
       "download": "下载",
-      "dockFile": "Book Dock 文件",
+      "dockFile": "图书暂存区 文件",
       "rejected": "已拒绝",
       "failed": "失败",
       "cleaned": "已清理",
@@ -10008,7 +10008,7 @@
       }
     },
     "fileList": {
-      "emptyTitle": "Book Dock 中没有文件",
+      "emptyTitle": "图书暂存区 中没有文件",
       "emptyMessageDefault": "上传文件或将其拖放到书签文件夹",
       "colCurrent": "当前的",
       "colNew": "新的",
@@ -10468,10 +10468,10 @@
       "languageAny": "任意语言",
       "destinationRequired": "批准会把这本书入库到某个库,因此批准前请先选择。",
       "fulfilTitle": "关闭这条请求",
-      "fulfilHint": "把这条请求指向你添加的那本书,或指向等待入库的 Book Dock 文件。",
+      "fulfilHint": "把这条请求指向你添加的那本书,或指向等待入库的 图书暂存区 文件。",
       "bookIdLabel": "书籍 ID",
       "bookIdPlaceholder": "例如 128",
-      "dockFileIdLabel": "Book Dock 文件 ID",
+      "dockFileIdLabel": "图书暂存区 文件 ID",
       "dockFileIdPlaceholder": "例如 42",
       "backToList": "全部请求",
       "loading": "正在加载请求……",
@@ -10480,10 +10480,10 @@
       "decideTitle": "批准或拒绝",
       "fulfilSourceLabel": "关闭此请求的方式",
       "fulfilFromLibrary": "库中的一本书",
-      "fulfilFromDock": "一个 Book Dock 文件",
+      "fulfilFromDock": "一个 图书暂存区 文件",
       "fulfilSearchLabel": "搜索可以关闭此请求的文件",
       "fulfilSearchBooks": "按书名或作者搜索你的书库",
-      "fulfilSearchDock": "按文件名搜索 Book Dock",
+      "fulfilSearchDock": "按文件名搜索 图书暂存区",
       "fulfilSearching": "正在搜索……",
       "fulfilNoResults": "没有匹配的结果。请换一个搜索词。",
       "errors": {
@@ -10636,7 +10636,7 @@
         "downloading": "正在下载",
         "completed": "下载完成",
         "importing": "正在导入到你的书库",
-        "needs_review": "在 Book Dock 中等待审查",
+        "needs_review": "在 图书暂存区 中等待审查",
         "imported": "已加入你的书库",
         "failed": "下载失败"
       }
@@ -10969,7 +10969,7 @@
       "deleteTitle": "删除这条请求？",
       "deleteDescription": "请求以及谁发起过它的记录将对所有人永久删除。仍在做种的种子会从下载客户端移除,但其文件会保留。直连下载的暂存文件会自动清理。如果只是想让它从你自己的列表里消失,请改用隐藏。",
       "discardImportTitle": "丢弃这次导入？",
-      "discardImportDescription": "下载的文件将从 Book Dock 移除,请求会被标记为失败。种子会继续做种;如果不想让它继续,请单独停止。",
+      "discardImportDescription": "下载的文件将从 图书暂存区 移除,请求会被标记为失败。种子会继续做种;如果不想让它继续,请单独停止。",
       "leaveTitle": "退出这条请求？",
       "leaveDescription": "你将不再关注它,也不再收到它的通知。发起请求的人不受影响,请求仍归其所有。",
       "rejectDescription": "所有等待这些请求的人都会收到被拒绝的通知。不会下载任何内容。",
@@ -11087,13 +11087,13 @@
       "fileAnyway": "仍然入库",
       "fileAnywayHint": "将其入库到目标库,并把请求标记为可用,与评分通过时的效果完全相同。",
       "noDestination": "这条请求的目标库中还没有文件夹,因此这本书暂时无处入库。",
-      "openDock": "打开 Book Dock",
-      "missingEntry": "这条请求所等待的文件已不在 Book Dock 中。它已被手动入库或丢弃,这里没有剩余内容需要审查。",
+      "openDock": "打开 图书暂存区",
+      "missingEntry": "这条请求所等待的文件已不在 图书暂存区 中。它已被手动入库或丢弃,这里没有剩余内容需要审查。",
       "missingEntryNext": "如果这本书已在你的书库中,请在下方将它与这条请求关联关闭。如果还没有,请取消请求并搜索另一个发布。",
       "filed": "已入库到你的书库。",
       "fileFailed": "无法入库这次导入",
       "discard": "丢弃这次导入",
-      "discardHint": "当发布实际是错误的书时使用。文件将从 Book Dock 移除,请求会被标记为失败。",
+      "discardHint": "当发布实际是错误的书时使用。文件将从 图书暂存区 移除,请求会被标记为失败。",
       "heldOnRequest": "此资源要求在入库前审核，正在等待你确认。",
       "releasePage": "打开资源页面",
       "editionTitle": "文件中的版本信息",
@@ -13883,7 +13883,7 @@
         },
         "bookDock": {
           "label": "图书暂存区",
-          "description": "Book Dock 定稿完成或遇到问题时。"
+          "description": "图书暂存区 定稿完成或遇到问题时。"
         },
         "koboSync": {
           "label": "Kobo 同步",
