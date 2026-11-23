@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { AlertTriangle, CheckCircle2, Loader2, Play, SlidersHorizontal, X } from '@lucide/vue'
 import type { BulkRenamePreviewItem, Library } from '@bookorbit/types'
 
@@ -16,6 +18,7 @@ import BulkRenameRail from '../components/BulkRenameRail.vue'
 import BulkRenameRunDialog from '../components/BulkRenameRunDialog.vue'
 
 const { t } = useI18n()
+const { hasPermission } = usePermissions()
 const { libraries, fetchLibraries } = useLibraries()
 const bulk = useBulkRename()
 
@@ -254,9 +257,12 @@ function handleRetryPreview(): void {
         <p class="text-base font-semibold">{{ t('tools.bulkRename.empty.title') }}</p>
         <p class="max-w-sm text-sm text-muted-foreground">{{ t('tools.bulkRename.empty.description') }}</p>
       </div>
-      <p v-if="eligibleLibraries.length === 0" class="max-w-sm text-sm text-muted-foreground">
-        {{ t('tools.bulkRename.noEligibleLibraries') }}
-      </p>
+      <div v-if="eligibleLibraries.length === 0" class="flex flex-col items-center gap-3">
+        <p class="max-w-sm text-sm text-muted-foreground">{{ t('tools.bulkRename.noEligibleLibraries') }}</p>
+        <Button v-if="hasPermission('manage_libraries')" variant="outline" as-child>
+          <RouterLink :to="{ name: 'settings-libraries' }">{{ t('settings.common.nav.libraries') }}</RouterLink>
+        </Button>
+      </div>
       <div v-else class="flex flex-wrap justify-center gap-2">
         <Button v-for="library in eligibleLibraries" :key="library.id" variant="outline" @click="handleSelectLibrary(library.id)">
           {{ library.name }}
