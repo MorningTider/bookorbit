@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { BookReadingSession, BookReadingSessionStats } from '@bookorbit/types'
 import BookReadingActivityCard from '../BookReadingActivityCard.vue'
+import { setI18nLocale } from '@/i18n'
 
 function session(id: number, endProgress: number | null, format: string | null = 'epub'): BookReadingSession {
   return {
@@ -42,6 +43,21 @@ function stats(overrides: Partial<BookReadingSessionStats> = {}): BookReadingSes
 }
 
 describe('BookReadingActivityCard', () => {
+  it('renders the not-started card in simplified Chinese without English fallback', async () => {
+    await setI18nLocale('zh')
+    try {
+      const wrapper = mount(BookReadingActivityCard, { props: { stats: stats({ totalSessions: 0 }) } })
+      const status = wrapper.get('[data-test="reading-not-started"]')
+      expect(status.text()).toContain('尚未开始')
+      expect(status.text()).toContain('阅读时长、速度和各设备的进度')
+      expect(status.text()).not.toContain('Not started')
+      expect(status.text()).not.toContain('Opening this book')
+      wrapper.unmount()
+    } finally {
+      await setI18nLocale('en')
+    }
+  })
+
   it('shows a not-started status row and no last-read line before any session', () => {
     const wrapper = mount(BookReadingActivityCard, { props: { stats: stats({ totalSessions: 0 }) } })
 

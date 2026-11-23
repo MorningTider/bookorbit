@@ -24,6 +24,12 @@ describe('locale catalog validation', () => {
     expect(validateCatalogs({ catalogs: catalogs({ common: { save: 'Uložit' } }) })).toEqual([])
   })
 
+  it('reports missing translations for locales requiring complete coverage', () => {
+    expect(validateCatalogs({ catalogs: catalogs({ common: { save: 'Uložit' } }), completeLocales: ['cs'] })).toEqual([
+      'cs: missing translation books.count',
+    ])
+  })
+
   it('rejects unknown and empty target messages', () => {
     expect(validateCatalogs({ catalogs: catalogs({ common: { save: '', unknown: 'Neznámé' } }) })).toEqual([
       'cs: empty message common.save',

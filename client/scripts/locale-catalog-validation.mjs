@@ -27,7 +27,7 @@ function messageErrors({ key, locale, message, referenceMessage, slotCountKeys }
   return errors
 }
 
-export function validateCatalogs({ catalogs, referencedKeys = new Set(), slotCountKeys = new Set() }) {
+export function validateCatalogs({ catalogs, referencedKeys = new Set(), slotCountKeys = new Set(), completeLocales = [] }) {
   const reference = catalogs.get('en')
   if (!reference) throw new Error('English reference catalog is required')
 
@@ -37,6 +37,11 @@ export function validateCatalogs({ catalogs, referencedKeys = new Set(), slotCou
   }
 
   for (const [locale, catalog] of catalogs) {
+    if (completeLocales.includes(locale)) {
+      for (const key of reference.keys()) {
+        if (!catalog.has(key)) errors.push(`${locale}: missing translation ${key}`)
+      }
+    }
     for (const [key, message] of catalog) {
       errors.push(...messageErrors({ key, locale, message, referenceMessage: reference.get(key), slotCountKeys }))
     }

@@ -627,7 +627,7 @@ async function deleteGroupMapping(id: number) {
                   </div>
                   <div v-if="testResult.supportedScopes?.length">scopes: {{ testResult.supportedScopes.join(', ') }}</div>
                   <div>
-                    backchannel logout:
+                    {{ t('settings.oidc.backchannelLogoutLabel') }}
                     {{ testResult.backchannelLogoutSupported ? t('settings.oidc.test.supported') : t('settings.oidc.test.notSupported') }}
                   </div>
                 </div>

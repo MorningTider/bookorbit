@@ -25,7 +25,7 @@ const reference = catalogs.get('en')
 if (!reference) throw new Error('English reference catalog is required')
 
 const { keys: referencedKeys, slotCountKeys } = await collectSourceMessageKeys()
-const errors = validateCatalogs({ catalogs, referencedKeys, slotCountKeys })
+const errors = validateCatalogs({ catalogs, referencedKeys, slotCountKeys, completeLocales: ['zh'] })
 for (const { locale, key, message } of findProtectedTermDrift({ catalogs })) {
   errors.push(`${locale}: protected term ${key} must keep the English source text, found "${message}"`)
 }

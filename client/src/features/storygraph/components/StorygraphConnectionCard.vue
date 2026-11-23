@@ -227,12 +227,16 @@ function selectBookSyncMode(mode: 'all_eligible' | 'selected_only') {
 
       <div class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div class="min-w-0">
-          <p class="text-sm">Excluded libraries</p>
+          <p class="text-sm">{{ t('uiText.storygraphConnectionCard.excludedLibrariesTitle') }}</p>
           <p class="text-xs text-muted-foreground mt-0.5">
-            Books in these libraries never sync to StoryGraph. A book you include on its own still syncs.
+            {{ t('uiText.storygraphConnectionCard.excludedLibrariesDescription') }}
           </p>
         </div>
-        <ExcludedLibrariesPicker v-model="form.excludedLibraryIds" label="Excluded libraries" :disabled="!form.enabled" />
+        <ExcludedLibrariesPicker
+          v-model="form.excludedLibraryIds"
+          :label="t('uiText.storygraphConnectionCard.excludedLibrariesTitle')"
+          :disabled="!form.enabled"
+        />
       </div>
 
       <div class="flex items-center justify-between">

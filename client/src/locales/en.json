@@ -928,7 +928,8 @@
         "startPreview": "Failed to start preview",
         "addMapping": "Failed to add mapping",
         "removeMapping": "Failed to remove group mapping"
-      }
+      },
+      "backchannelLogoutLabel": "Backchannel logout:"
     },
     "admin": {
       "title": "Admin",
@@ -17236,7 +17237,9 @@
       "hide": "Hide",
       "show": "Show",
       "valid": "Valid",
-      "invalidOrExpiredCookies": "Invalid or expired cookies"
+      "invalidOrExpiredCookies": "Invalid or expired cookies",
+      "excludedLibrariesTitle": "Excluded libraries",
+      "excludedLibrariesDescription": "Books in these libraries never sync to StoryGraph. A book you include on its own still syncs."
     },
     "storygraphLinkedBooks": {
       "linkedBooks": "Linked books",
