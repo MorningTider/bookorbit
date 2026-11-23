@@ -712,3 +712,11 @@ DSM 实际状态为 PostgreSQL 18.6-10020 的 start_failed，pgvector 0.8.7-1000
 源码 26f3db90d8e9579067162b1a4d42cc73d2ba0468 的 Linux 生产构建与原生载荷完成，22 套原生测试通过。群晖普通 UID1026 在一次性原生 PG18 数据库通过 10 项应用检查，10055 结构初始化后升级通过 11 项检查，临时数据库与应用目录已清理。当前控制器 9 项生命周期检查通过，旧 SQL 文件逐一比对一致。
 
 通过 DSM 安装 3.8.0-10056 候选包，SPK SHA256 为 776c74b5ea82034f630c177931667bc9829eee4f7f6c95e3a361f461ea698667。三个套件 running。升级前后 books 29、book_files 6488、authors 23、reading_progress 11、book_comments 2，以及 libraries、library_folders、book_authors 与服务配置摘要一致。认证 GitHub config 返回 200，初始 enabled=false、repositories=[]。真实提供商页面可见 GitHub 与管理仓库入口。候选包仍为 beta，stable 打包收尾待完成。
+
+## 2026-11-23：v3.9.0-10061 自用正式版
+
+已从 3.8.0-10059 升级至 3.9.0-10061。正式包 SHA256 为 118216de6fac417e2eb125846506f4865b71c994af46c86d2d41dafdf23ce291，去除 beta，保留原生 PostgreSQL 18.6-10021 和 pgvector 0.8.7-10007，未重启群晖。
+
+官方合并 ed63f5cb，Linux 应用源码 0efcf68c，原生 AI 密钥适配与打包提交 48444fc5。类型检查、lint、前后端构建及完整模块回归通过；后端首次两项失败均修复后复测通过。正式 114 本书及书籍、作者、封面、评论、阅读等关系保留；迁移 137 到 138。最终仅库扫描版本计数各递增 1，目录身份与路径核验不变。4 个 GitHub 仓库、番茄开关、关闭的体裁复制标签策略及《凡人修仙传》25 册保持。
+
+群晖普通账户隔离启动、文件 Range、评论回复、重复导入审核、EPUB 目录写回、TXT 导入、新暂存区与任务中心、AI 密钥重启保留均通过。新增独立 ai-encryption-key 私有文件使 3.9 AI 连接可保存加密密钥，不自动配置付费提供商。部分官方新增页面缺中文翻译，详见 UPGRADE_V3_9_0_ACCEPTANCE.md。

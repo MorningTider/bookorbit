@@ -1,6 +1,6 @@
 # 定制补丁与上游升级索引
 
-当前部署基线为2026-11-15验收的3.8.0-10055自用正式版，包含中文元数据展示、作者自动头像更新、正文起点导航及此前定开功能。3.8升级逐项结果见[3.8验收表](UPGRADE_V3_8_0_ACCEPTANCE.md)，本轮增量验收见[群晖记录](SYNOLOGY_NATIVE.md)。下方按日期保留历史记录。
+当前部署基线为 2026-11-23 验收的 3.9.0-10061 自用正式版。保留全部已有定制范围，并适配官方书库暂存区、后台任务与 AI 密钥持久化。逐项结果及新增中文缺项见[3.9 验收记录](UPGRADE_V3_9_0_ACCEPTANCE.md)。下方保留历史记录。
 
 2026-10-26：正式基线v3.5.0（c59dd011），分支custom/bookorbit-v3.5.0。生产r21。需求由CUSTOMIZATION_REQUIREMENTS.md定义，状态和限制见CUSTOM_FEATURE_MATRIX.md及CUSTOMIZATION_REMAINING.md。
 
@@ -184,3 +184,11 @@ BO-C04 与 BO-C05 扩展 GitHub 多仓库配置、目录索引及原文件任务
 2026-11-18 需求修正为使用“体裁”原字段名称，生产关闭 sourceTagsFromGenres，独立标签与体裁分别维护。原同步为显式可选兼容能力，合并升级不得自动重新开启。已按补齐记录清理 38 本复制标签，体裁逐本一致，另 3 本新增书籍标签保留。中文作者表单的 genres 名称也统一为“体裁”，源码 a8fdb78f 已构建并通过 DSM 部署 3.8.0-10058 候选版。语言目录校验、lint、类型检查和 Linux 生产构建通过，线上中文资源 SHA256 与构建产物一致。应用与 PostgreSQL、pgvector 均 running，健康接口数据库为 up，49 本书的体裁、标签、作者、系列、封面版本与阅读进度及全局偏好一致，自动复制仍关闭。三个 EPUB 的大小在已有元数据回写后变化，详见发布验收记录。
 
 共享契约 MetadataFetchOptions.sourceTagsFromGenres 与全局 DTO、偏好归一化和高级选项 Vue 界面配套。MetadataService.replaceGenres 在原事务内追加标签关系，复用现有标签插入逻辑，标签锁定与配置读取支持调用方事务。导入文件已有标签启用后采取追加方式。genre-fetch-options 清理管道分隔符后再应用屏蔽列表和数量限制。豆瓣详情读取明确图书标签区域，声明 genres 字段支持。
+
+## 2026-11-23 v3.9 原生兼容
+
+官方 v3.9.0 通过合并提交 ed63f5cb 接入，保留既有 fork 历史。原定制 BookDockDuplicateService 更名为 BookDockImportReviewService，与官方同名检测服务分别注入。新增书库暂存上传模式保留定制导入审核队列，后台元数据刷新沿用官方任务跟踪。
+
+EPUB ZIP 索引优化下沉共用工具，目录整理与阅读器共同使用；占位封面过滤与官方同步朗读音频封面分别处理。既有 137 项迁移 SQL 与账本不变，由合并 schema 生成 0137_upstream_v3_9_custom。
+
+原生控制器新增 AI_ENCRYPTION_KEY 支持；未显式配置时在套件私有状态目录生成 600 权限的 ai-encryption-key，重启沿用，不替换损坏或不安全的已有密钥。29 项控制器测试、实机 AI 加密保存及重启解密、10 项生命周期验收通过。已有 JWT 与其他加密密钥保持不变。
