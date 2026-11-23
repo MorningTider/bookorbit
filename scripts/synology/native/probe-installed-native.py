@@ -16,6 +16,17 @@ import urllib.error
 import urllib.parse
 
 
+def legacy_container_checks():
+    result=subprocess.run(['docker','inspect','bookorbit-app'],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+    if result.returncode:
+        if result.returncode==1 and result.stderr.strip()=='Error: No such object: bookorbit-app':
+            return {'oldContainerStopped':True,'oldContainerRestartDisabled':True},True
+        raise RuntimeError('Could not inspect the legacy container')
+    source=json.loads(result.stdout)[0]
+    return {'oldContainerStopped':source['State']['Running'] is False,
+            'oldContainerRestartDisabled':source['HostConfig']['RestartPolicy']['Name']=='no'},False
+
+
 def probe(output, production=False, expected_books=11):
     if os.geteuid()!=0:raise ValueError('Local package configuration access requires administrator execution')
     if type(expected_books) is not int or expected_books<=0:raise ValueError('Positive expected book count required')
@@ -68,11 +79,12 @@ def probe(output, production=False, expected_books=11):
         except OSError:continue
     checks['dedicatedNativeProcess']=matched==[217211]
     with urllib.request.urlopen('http://127.0.0.1:8184/api/v1/health',timeout=10) as response:checks['productionStillHealthy']=response.status==200 and json.load(response)['status']=='ok'
+    legacy_absent=False
     if production:
-        source=json.loads(subprocess.check_output(['docker','inspect','bookorbit-app']))[0]
-        checks['oldContainerStopped']=source['State']['Running'] is False
-        checks['oldContainerRestartDisabled']=source['HostConfig']['RestartPolicy']['Name']=='no'
+        legacy_checks,legacy_absent=legacy_container_checks()
+        checks.update(legacy_checks)
     report={'kind':'installed-native-production-api' if production else 'installed-native-isolated-api','database':database,'packageVersion':json.loads((root/'acceptance-build.json').read_text())['packageVersion'],'checks':checks,'passed':all(checks.values()),'bookTotal':query['total'],'tokensTransferred':False,'readOnlyApiRequests':True}
+    if production:report['legacyContainerAbsent']=legacy_absent
     fd=os.open(output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     with os.fdopen(fd,'w') as target:json.dump(report,target,indent=2)
     print(json.dumps(report))
