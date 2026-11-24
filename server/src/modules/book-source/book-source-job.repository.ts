@@ -228,7 +228,13 @@ export class BookSourceJobRepository {
   async finish(id: number, workerId: string, values: Pick<typeof jobs.$inferInsert, 'status' | 'resultBookId' | 'error' | 'reviewId' | 'retryable'>) {
     await this.db
       .update(jobs)
-      .set({ ...values, workerId: null, leaseUntil: null, updatedAt: new Date() })
+      .set({
+        ...values,
+        ...(values.status === 'queued' ? { status: sql`case when ${jobs.cancelRequested} then 'cancelled' else 'queued' end` } : {}),
+        workerId: null,
+        leaseUntil: null,
+        updatedAt: new Date(),
+      })
       .where(and(eq(jobs.id, id), eq(jobs.workerId, workerId), inArray(jobs.status, ['downloading', 'importing'])));
   }
 }

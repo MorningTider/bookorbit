@@ -1,6 +1,7 @@
 import { ImportReviewRequiredException } from '../import-review/import-review.service';
 import { BookSourceProgress } from './book-source-progress.service';
-import { ForbiddenException, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
+import { TomatoBusyException, TomatoRuntimeService } from './tomato-runtime.service';
 import { Interval } from '@nestjs/schedule';
 import { Permission } from '@bookorbit/types';
 import { randomUUID } from 'node:crypto';
@@ -22,6 +23,7 @@ export class BookSourceWorker implements OnModuleDestroy {
     private readonly repository: BookSourceJobRepository,
     private readonly sources: BookSourceService,
     private readonly auth: AuthService,
+    @Optional() private readonly tomato?: TomatoRuntimeService,
   ) {}
 
   @Interval(2000)
@@ -37,6 +39,7 @@ export class BookSourceWorker implements OnModuleDestroy {
         if (!job || job.cancelRequested) active.controller.abort();
         return;
       }
+      if (this.tomato?.isDownloading) return;
       const job = await this.repository.claim(this.workerId);
       if (!job) return;
       const controller = new AbortController();
@@ -107,6 +110,10 @@ export class BookSourceWorker implements OnModuleDestroy {
         `[book_source.job] [end] jobId=${job.id} userId=${job.userId} durationMs=${Date.now() - startedAt} resultBookId=${result.bookId} - background acquisition completed`,
       );
     } catch (error) {
+      if (error instanceof TomatoBusyException && !controller.signal.aborted) {
+        await this.repository.finish(job.id, this.workerId, { status: 'queued', error: null });
+        return;
+      }
       if (error instanceof ImportReviewRequiredException) {
         await this.repository.finish(job.id, this.workerId, { status: 'awaiting_choice', reviewId: error.review.id, retryable: true, error: null });
         this.logger.log(

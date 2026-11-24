@@ -1,5 +1,7 @@
 # 定制补丁与上游升级索引
 
+2026-11-24：BO-C11 连载追更已完成代码实现及本机检查，尚未部署。包含独立状态、完结标签、周期调度、持久队列、原书文件追加和任务中心。番茄为首个适配来源，群晖 PG18 隔离升级与正式 SPK 交付待验，详见[维护与升级记录](SERIALIZED_BOOK_FOLLOW.md)。
+
 当前部署基线为 2026-11-24 验收的 3.9.0-10066 自用正式版。保留全部已有定制范围，并适配官方书库暂存区、后台任务与 AI 密钥持久化。新增体裁、任务中心、配置概览、AI 和暂存区中文补齐，以及批量重命名设置入口；后续完成 15,504 个简体中文词条的完整覆盖，见[中文检查记录](LOCALIZATION_ZH_AUDIT_20261123.md)。3.9 升级结果见[验收记录](UPGRADE_V3_9_0_ACCEPTANCE.md)。下方保留历史记录。
 
 2026-10-26：正式基线v3.5.0（c59dd011），分支custom/bookorbit-v3.5.0。生产r21。需求由CUSTOMIZATION_REQUIREMENTS.md定义，状态和限制见CUSTOM_FEATURE_MATRIX.md及CUSTOMIZATION_REMAINING.md。
@@ -18,6 +20,7 @@
 | BO-C08  | 中文及状态反馈                 | client/locales、reader、settings、book/status、source-errors                                                                         | 语言切换、默认HTTP提示、阅读状态及前端权限                               |
 | BO-C09  | 群晖构建及原生验证             | Dockerfile、scripts/synology、docs/SYNOLOGY_NATIVE.md                                                                                | 镜像依赖、普通用户、Node/Sharp/媒体、实际服务启动                        |
 | BO-C10  | 原生共享PG迁移辅助             | scripts/synology/native/backup-container-db.py、stage-native-pg-app.py、prepare-native-pg-migration.py、apply-native-pg-migration.py | 一致快照、逐表核对、非超级用户、连接池额度、只读书籍、隔离网络与私有凭据 |
+| BO-C11  | 连载追更与完结标签             | book-follow.*、fanqie-follow-catalog、BookFollowCard、db/schema/book-follow、metadata.synchronizeCompletedTag                        | 状态覆盖、完结末章、队列与任务中心、定位保护、标签来源、迁移与 PG18 验收 |
 | PG-独立 | 共享数据库和扩展套件           | ../postgresql-spk                                                                                                                    | 独立项目维护，不作为BookOrbit上游补丁混入                                |
 
 路径以server/src/modules或client/src/features为前缀的缩写；实际测试与部署证据见SYNOLOGY_DEPLOYMENT.md。

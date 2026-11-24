@@ -1,0 +1,143 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Test } from '@nestjs/testing';
+import { BookFollowWorker } from './book-follow-worker.service';
+import { BookFollowRepository } from './book-follow.repository';
+import { AuthService } from '../auth/auth.service';
+import { BookService } from '../book/book.service';
+import { MetadataService } from '../metadata/metadata.service';
+import { ImportReviewService } from '../import-review/import-review.service';
+import { ImportFileCommitService } from '../upload/import-file-commit.service';
+import { JobChangesService } from '../jobs/job-changes.service';
+import { DownloadSourcePolicy } from './download-source-policy.service';
+import { FanqieFollowCatalog } from './fanqie-follow-catalog';
+import { TomatoRuntimeService } from './tomato-runtime.service';
+import { storageConfig } from '../../config/config';
+
+describe('book follow worker orchestration', () => {
+  const chapters = [{ id: '101', title: '第一章', href: 'OEBPS/101.xhtml', sha256: 'chapter-hash' }];
+  const follow = {
+    id: 2,
+    bookId: 10,
+    userId: 1,
+    fileId: 20,
+    sourceBookId: '1234567890123456',
+    sourceStatus: 'ongoing',
+    statusOverride: null,
+    autoEnabled: true,
+    chapters,
+    baselineSha256: 'file-hash',
+    availableChapters: 0,
+  };
+  const job = { id: 3, followId: 2, bookId: 10, userId: 1, operation: 'check', status: 'running', cancelRequested: false };
+  const repo = { claim: vi.fn(), target: vi.fn(), patch: vi.fn(), finish: vi.fn(), due: vi.fn(), enqueue: vi.fn(), heartbeat: vi.fn() };
+  const auth = { findActingUser: vi.fn() };
+  const books = { verifyBookAccess: vi.fn(), verifyFileAccess: vi.fn() };
+  const metadata = { synchronizeCompletedTag: vi.fn() };
+  const versions = { fileVersion: vi.fn() };
+  const commits = { replace: vi.fn() };
+  const policy = { assertEnabled: vi.fn() };
+  const catalogs = { fetch: vi.fn() };
+  const tomato = { download: vi.fn() };
+  let worker: BookFollowWorker;
+  beforeEach(async () => {
+    for (const object of [repo, auth, books, metadata, versions, commits, policy, catalogs, tomato])
+      for (const mock of Object.values(object)) mock.mockReset();
+    repo.claim.mockResolvedValue(job);
+    repo.target.mockResolvedValue(follow);
+    repo.due.mockResolvedValue([]);
+    auth.findActingUser.mockResolvedValue({ id: 1, active: true, isSuperuser: true });
+    books.verifyFileAccess.mockResolvedValue({ id: 20, bookId: 10, format: 'epub', absolutePath: '/not-read-for-established-mapping.epub' });
+    versions.fileVersion.mockResolvedValue({ sha256: 'file-hash' });
+    catalogs.fetch.mockResolvedValue({
+      status: 'completed',
+      statusEvidence: '已完结',
+      restrictedChapters: 0,
+      chapters: chapters.map(({ id, title }) => ({ id, title })),
+    });
+    const module = await Test.createTestingModule({
+      providers: [
+        BookFollowWorker,
+        { provide: BookFollowRepository, useValue: repo },
+        { provide: AuthService, useValue: auth },
+        { provide: BookService, useValue: books },
+        { provide: MetadataService, useValue: metadata },
+        { provide: ImportReviewService, useValue: versions },
+        { provide: ImportFileCommitService, useValue: commits },
+        { provide: JobChangesService, useValue: { notify: vi.fn() } },
+        { provide: DownloadSourcePolicy, useValue: policy },
+        { provide: FanqieFollowCatalog, useValue: catalogs },
+        { provide: TomatoRuntimeService, useValue: tomato },
+        { provide: storageConfig.KEY, useValue: { appDataPath: '/unused' } },
+      ],
+    }).compile();
+    worker = module.get(BookFollowWorker);
+  });
+  async function run() {
+    await worker.tick();
+    await vi.waitFor(() => expect(repo.finish).toHaveBeenCalled());
+  }
+  it('tags explicitly completed books and stops a caught-up subscription without downloading or changing files', async () => {
+    await run();
+    expect(metadata.synchronizeCompletedTag).toHaveBeenCalledWith(10, true);
+    expect(repo.patch).toHaveBeenCalledWith(2, 1, { autoEnabled: false, nextCheckAt: null });
+    expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed');
+    expect(tomato.download).not.toHaveBeenCalled();
+    expect(commits.replace).not.toHaveBeenCalled();
+  });
+  it('leaves existing completion tags alone when the source status is unknown', async () => {
+    repo.claim.mockResolvedValue({ ...job, operation: 'automatic' });
+    catalogs.fetch.mockResolvedValue({ status: 'unknown', statusEvidence: null, restrictedChapters: 0, chapters });
+    await run();
+    expect(metadata.synchronizeCompletedTag).not.toHaveBeenCalled();
+    expect(tomato.download).not.toHaveBeenCalled();
+    expect(repo.patch).toHaveBeenCalledWith(2, 1, { autoEnabled: false, nextCheckAt: null });
+  });
+  it('detects new final chapters during a manual check without prematurely ending the subscription', async () => {
+    catalogs.fetch.mockResolvedValue({
+      status: 'completed',
+      statusEvidence: '已完结',
+      restrictedChapters: 0,
+      chapters: [...chapters, { id: '102', title: '结局' }],
+    });
+    await run();
+    expect(repo.patch).toHaveBeenCalledWith(2, 1, expect.objectContaining({ availableChapters: 1, reviewReason: null, sourceStatus: 'completed' }));
+    expect(repo.patch).not.toHaveBeenCalledWith(2, 1, { autoEnabled: false, nextCheckAt: null });
+    expect(tomato.download).not.toHaveBeenCalled();
+  });
+  it('blocks writes when the local file changed and exposes a needs-review outcome', async () => {
+    versions.fileVersion.mockResolvedValue({ sha256: 'locally-edited' });
+    await run();
+    expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'needs-you', expect.any(String));
+    expect(repo.patch).toHaveBeenCalledWith(2, 1, expect.objectContaining({ autoEnabled: false, reviewReason: expect.any(String) }));
+    expect(commits.replace).not.toHaveBeenCalled();
+  });
+  it('rechecks account permissions before querying or downloading', async () => {
+    auth.findActingUser.mockResolvedValue({ id: 1, active: true, isSuperuser: false, permissions: [] });
+    await run();
+    expect(catalogs.fetch).not.toHaveBeenCalled();
+    expect(commits.replace).not.toHaveBeenCalled();
+  });
+  it('rechecks permission after a provider request before writing completion tags', async () => {
+    auth.findActingUser.mockResolvedValueOnce({ id: 1, active: true, isSuperuser: true }).mockResolvedValue(null);
+    await run();
+    expect(catalogs.fetch).toHaveBeenCalled();
+    expect(metadata.synchronizeCompletedTag).not.toHaveBeenCalled();
+    expect(commits.replace).not.toHaveBeenCalled();
+  });
+  it('does not schedule unknown, complete or manually completed subscriptions', async () => {
+    repo.due.mockResolvedValue([
+      { ...follow, sourceStatus: 'unknown' },
+      { ...follow, sourceStatus: 'completed' },
+      { ...follow, statusOverride: 'completed' },
+    ]);
+    await worker.schedule();
+    expect(repo.enqueue).not.toHaveBeenCalled();
+    expect(repo.patch).toHaveBeenCalledTimes(3);
+  });
+  it('schedules an outstanding final update for a previously enabled subscription', async () => {
+    const pending = { ...follow, sourceStatus: 'completed', availableChapters: 1 };
+    repo.due.mockResolvedValue([pending]);
+    await worker.schedule();
+    expect(repo.enqueue).toHaveBeenCalledWith(pending, 'automatic');
+  });
+});

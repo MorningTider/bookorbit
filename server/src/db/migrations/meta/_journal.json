@@ -967,6 +967,13 @@
       "when": 1795351450324,
       "tag": "0137_upstream_v3_9_custom",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1795502064040,
+      "tag": "0138_book_follow",
+      "breakpoints": true
     }
   ]
 }

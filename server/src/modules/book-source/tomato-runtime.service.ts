@@ -23,11 +23,20 @@ const RELEASE_HASHES: Record<string, string> = {
 };
 const MAX_BOOK_BYTES = 64 * 1024 * 1024;
 
+export class TomatoBusyException extends ConflictException {
+  constructor() {
+    super('已有番茄下载正在执行，请等待当前任务完成');
+  }
+}
+
 @Injectable()
 export class TomatoRuntimeService {
   private busy = false;
   private activeRoot: string | undefined;
   private readonly logger = new Logger(TomatoRuntimeService.name);
+  get isDownloading(): boolean {
+    return this.busy;
+  }
   constructor(
     @Inject(bookSourceConfig.KEY) private readonly config: ConfigType<typeof bookSourceConfig>,
     @Inject(storageConfig.KEY) private readonly storage: ConfigType<typeof storageConfig>,
@@ -39,7 +48,7 @@ export class TomatoRuntimeService {
     onProgress?: (progress: BookSourceJobProgress) => void,
   ): Promise<{ content: Buffer; title: string }> {
     tomatoBookId(bookId);
-    if (this.busy) throw new ConflictException('已有番茄下载正在执行，请等待当前任务完成');
+    if (this.busy) throw new TomatoBusyException();
     this.busy = true;
     const startedAt = Date.now();
     this.logger.log(`[book_source.tomato_download] [start] bookId=${bookId} idleTimeoutMs=${this.config.timeoutMs} - download started`);

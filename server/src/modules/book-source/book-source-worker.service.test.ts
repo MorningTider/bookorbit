@@ -8,6 +8,7 @@ import { AuthService } from '../auth/auth.service';
 import { BookSourceService } from './book-source.service';
 import { BookSourceJobRepository } from './book-source-job.repository';
 import { BookSourceWorker } from './book-source-worker.service';
+import { TomatoBusyException } from './tomato-runtime.service';
 
 const repository = { reconcileReviews: vi.fn(), claim: vi.fn(), heartbeat: vi.fn(), beginImport: vi.fn(), finish: vi.fn() };
 const sources = { acquireQidian: vi.fn(), acquireTomato: vi.fn(), acquireRuleChapters: vi.fn(), acquireGithub: vi.fn() };
@@ -34,6 +35,13 @@ describe('BookSourceWorker durable orchestration', () => {
     repository.heartbeat.mockResolvedValue({ ...job, cancelRequested: false });
     repository.beginImport.mockResolvedValue(true);
     auth.findActingUser.mockResolvedValue({ ...user });
+  });
+  it('waits in the queue when serial updates temporarily occupy the downloader', async () => {
+    sources.acquireTomato.mockRejectedValue(new TomatoBusyException());
+    const instance = await worker();
+    await instance.tick();
+    await vi.waitFor(() => expect(repository.finish).toHaveBeenCalledWith(1, expect.any(String), { status: 'queued', error: null }));
+    await instance.onModuleDestroy();
   });
   it('retains a downloaded artifact for user choice instead of marking it failed or redownloading', async () => {
     sources.acquireTomato.mockRejectedValue(new ImportReviewRequiredException({ id: 'review-uuid' } as never));

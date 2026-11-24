@@ -1,0 +1,269 @@
+import { ConflictException, Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
+import { Interval } from '@nestjs/schedule';
+import type { ConfigType } from '@nestjs/config';
+import { createHash, randomUUID } from 'node:crypto';
+import { chmod, copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createReadStream } from 'node:fs';
+import { storageConfig } from '../../config/config';
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { AuthService } from '../auth/auth.service';
+import { BookService } from '../book/book.service';
+import { MetadataService } from '../metadata/metadata.service';
+import { ImportReviewService } from '../import-review/import-review.service';
+import { ImportFileCommitService } from '../upload/import-file-commit.service';
+import { JobChangesService } from '../jobs/job-changes.service';
+import { BookFollowRepository } from './book-follow.repository';
+import { requireFollowPermission } from './book-follow.service';
+import { DownloadSourcePolicy } from './download-source-policy.service';
+import { FanqieFollowCatalog } from './fanqie-follow-catalog';
+import { TomatoBusyException, TomatoRuntimeService } from './tomato-runtime.service';
+import { shouldScheduleFollow, compareFollowCatalog, effectiveSerializationStatus } from './book-follow-policy';
+import { appendFollowEpub, establishFollowBaseline } from './book-follow-epub';
+
+@Injectable()
+export class BookFollowWorker implements OnModuleDestroy {
+  private readonly logger = new Logger(BookFollowWorker.name);
+  private readonly workerId = randomUUID();
+  private busy = false;
+  private scheduling = false;
+  private stopping = false;
+  private active: { id: number; controller: AbortController; promise: Promise<void> } | null = null;
+  constructor(
+    private readonly repository: BookFollowRepository,
+    private readonly auth: AuthService,
+    private readonly books: BookService,
+    private readonly metadata: MetadataService,
+    private readonly versions: ImportReviewService,
+    private readonly commits: ImportFileCommitService,
+    private readonly changes: JobChangesService,
+    private readonly policy: DownloadSourcePolicy,
+    private readonly catalogs: FanqieFollowCatalog,
+    private readonly tomato: TomatoRuntimeService,
+    @Inject(storageConfig.KEY) private readonly storage: ConfigType<typeof storageConfig>,
+  ) {}
+
+  private async user(userId: number, bookId: number) {
+    const user = await this.auth.findActingUser(userId);
+    if (!user) throw new ConflictException('账号已停用');
+    requireFollowPermission(user);
+    await this.books.verifyBookAccess(bookId, user, 'editor');
+    await this.policy.assertEnabled('fanqie');
+    return user;
+  }
+
+  @Interval(60000)
+  async schedule() {
+    if (this.stopping || this.scheduling) return;
+    this.scheduling = true;
+    const startedAt = Date.now();
+    let queued = 0;
+    let disabled = 0;
+    let deferred = 0;
+    try {
+      const due = await this.repository.due();
+      if (!due.length) return;
+      this.logger.log(`[book_follow.schedule] [start] batchSize=${due.length} - scheduling due subscriptions`);
+      for (const follow of due) {
+        try {
+          if (!shouldScheduleFollow(follow.sourceStatus, follow.statusOverride, follow.autoEnabled, follow.availableChapters)) {
+            await this.repository.patch(follow.id, follow.userId, { autoEnabled: false, nextCheckAt: null });
+            disabled++;
+            continue;
+          }
+          await this.user(follow.userId, follow.bookId);
+          await this.repository.enqueue(follow, 'automatic');
+          queued++;
+          this.changes.notify({ type: 'book-follow', ownerId: follow.userId, state: true });
+        } catch (error) {
+          deferred++;
+          await this.repository.patch(follow.id, follow.userId, { nextCheckAt: new Date(Date.now() + 6 * 3600000) });
+          this.logger.warn(
+            `[book_follow.schedule] [fail] bookId=${follow.bookId} userId=${follow.userId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - scheduling deferred`,
+          );
+        }
+      }
+      this.logger.log(
+        `[book_follow.schedule] [end] durationMs=${Date.now() - startedAt} queued=${queued} disabled=${disabled} deferred=${deferred} - due subscriptions processed`,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `[book_follow.schedule] [fail] durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - scheduling batch failed`,
+      );
+    } finally {
+      this.scheduling = false;
+    }
+  }
+
+  @Interval(2000)
+  async tick() {
+    if (this.stopping || this.busy) return;
+    this.busy = true;
+    try {
+      if (this.active) {
+        const job = await this.repository.heartbeat(this.active.id, this.workerId);
+        if (!job || job.cancelRequested) this.active.controller.abort();
+        return;
+      }
+      if (this.tomato.isDownloading) return;
+      const job = await this.repository.claim(this.workerId);
+      if (!job) return;
+      const controller = new AbortController();
+      const promise = this.run(job, controller.signal)
+        .catch((error: unknown) => {
+          this.logger.error(
+            `[book_follow.queue] [fail] jobId=${job.id} durationMs=0 errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(String(error))}" - task outcome could not be persisted`,
+          );
+        })
+        .finally(() => {
+          this.active = null;
+        });
+      this.active = { id: job.id, controller, promise };
+    } catch (error) {
+      this.active?.controller.abort();
+      this.logger.warn(
+        `[book_follow.queue] [fail] durationMs=0 errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(String(error))}" - queue poll failed`,
+      );
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async run(job: NonNullable<Awaited<ReturnType<BookFollowRepository['claim']>>>, signal: AbortSignal) {
+    const startedAt = Date.now();
+    let directory: string | null = null;
+    let committing = false;
+    this.logger.log(
+      `[book_follow.job] [start] jobId=${job.id} bookId=${job.bookId} userId=${job.userId} operation=${job.operation} - follow task started`,
+    );
+    this.changes.notify({ type: 'book-follow', ownerId: job.userId, state: true });
+    try {
+      const user = await this.user(job.userId, job.bookId);
+      const follow = await this.repository.target(job.followId, job.userId);
+      if (
+        job.operation === 'automatic' &&
+        !shouldScheduleFollow(follow.sourceStatus, follow.statusOverride, follow.autoEnabled, follow.availableChapters)
+      ) {
+        await this.repository.finish(job.id, this.workerId, 'cancelled');
+        return;
+      }
+      const file = await this.books.verifyFileAccess(follow.fileId, user);
+      if (file.bookId !== job.bookId || file.format !== 'epub') throw new ConflictException('追更目标已改变');
+      const version = await this.versions.fileVersion(follow.fileId, user);
+      const catalog = await this.catalogs.fetch(follow.sourceBookId, signal);
+      signal.throwIfAborted();
+      await this.user(job.userId, job.bookId);
+      signal.throwIfAborted();
+      // Unknown is absence of evidence, not evidence that a previously completed book reopened.
+      if (catalog.status !== 'unknown')
+        await this.metadata.synchronizeCompletedTag(job.bookId, effectiveSerializationStatus(catalog.status, follow.statusOverride) === 'completed');
+      if (catalog.restrictedChapters) throw new ConflictException('目录包含受限章节，未更新原文件');
+      let baseline = follow.chapters;
+      if (!baseline.length) {
+        baseline = await establishFollowBaseline(file.absolutePath, catalog);
+        if ((await this.versions.fileVersion(follow.fileId, user)).sha256 !== version.sha256)
+          throw new ConflictException('建立目录映射时文件发生变化');
+        await this.repository.patch(follow.id, job.userId, { chapters: baseline, baselineSha256: version.sha256 });
+      } else if (follow.baselineSha256 !== version.sha256) throw new ConflictException('本地文件发生变化，请重新核对目录映射');
+      const comparison = compareFollowCatalog(baseline, catalog);
+      if (comparison.state === 'needs-review') throw new ConflictException(comparison.reason);
+      await this.repository.patch(follow.id, job.userId, {
+        sourceStatus: catalog.status,
+        statusEvidence: catalog.statusEvidence,
+        checkedAt: new Date(),
+        availableChapters: comparison.added.length,
+        reviewReason: null,
+      });
+      const completed = effectiveSerializationStatus(catalog.status, follow.statusOverride) === 'completed';
+      if (job.operation === 'automatic' && effectiveSerializationStatus(catalog.status, follow.statusOverride) === 'unknown') {
+        await this.repository.patch(follow.id, job.userId, { autoEnabled: false, nextCheckAt: null });
+        await this.repository.finish(job.id, this.workerId, 'completed');
+        return;
+      }
+      if (!comparison.added.length || job.operation === 'check') {
+        if (completed && !comparison.added.length) await this.repository.patch(follow.id, job.userId, { autoEnabled: false, nextCheckAt: null });
+        await this.repository.finish(job.id, this.workerId, 'completed');
+        return;
+      }
+      const parent = join(this.storage.appDataPath, 'follow-staging');
+      await mkdir(parent, { recursive: true, mode: 0o700 });
+      directory = await mkdtemp(join(parent, `${job.id}-`));
+      await this.repository.progress(job.id, this.workerId, { phase: 'downloading', done: 0, total: catalog.chapters.length });
+      const downloaded = await this.tomato.download(follow.sourceBookId, signal, (progress) => {
+        if (progress.completedChapters !== undefined)
+          void this.repository
+            .progress(job.id, this.workerId, { done: progress.completedChapters, total: progress.totalChapters ?? catalog.chapters.length })
+            .catch(() => {});
+      });
+      await this.repository.progress(job.id, this.workerId, { phase: 'validating' });
+      const incoming = join(directory, 'incoming.epub');
+      const output = join(directory, 'updated.epub');
+      await writeFile(incoming, downloaded.content, { mode: 0o600 });
+      const fresh = await this.catalogs.fetch(follow.sourceBookId, signal);
+      if (JSON.stringify(fresh.chapters) !== JSON.stringify(catalog.chapters)) throw new ConflictException('下载期间源目录已变化，请重新检查');
+      const snapshot = await appendFollowEpub(file.absolutePath, incoming, output, baseline, catalog);
+      signal.throwIfAborted();
+      const currentUser = await this.user(job.userId, job.bookId);
+      const currentJob = await this.repository.heartbeat(job.id, this.workerId);
+      if (!currentJob || currentJob.cancelRequested) {
+        signal.throwIfAborted();
+        throw new DOMException('任务已取消', 'AbortError');
+      }
+      const backupRoot = join(this.storage.appDataPath, 'follow-backups', `${job.bookId}-${follow.fileId}`);
+      await mkdir(backupRoot, { recursive: true, mode: 0o700 });
+      const backup = join(backupRoot, 'previous.epub');
+      const temporaryBackup = join(backupRoot, 'pending.epub');
+      await copyFile(file.absolutePath, temporaryBackup);
+      await chmod(temporaryBackup, 0o600);
+      const hash = createHash('sha256');
+      for await (const chunk of createReadStream(temporaryBackup)) hash.update(chunk as Buffer);
+      if (hash.digest('hex') !== version.sha256) throw new ConflictException('备份期间文件发生变化，未更新原书');
+      await rename(temporaryBackup, backup);
+      if (!(await this.repository.beginCommit(job.id, this.workerId))) throw new DOMException('任务已取消', 'AbortError');
+      committing = true;
+      await this.commits.replace(
+        { bookId: job.bookId, fileId: follow.fileId, expectedSha256: version.sha256, incoming: output, format: 'epub' },
+        currentUser,
+      );
+      const updated = await this.versions.fileVersion(follow.fileId, currentUser);
+      await this.repository.patch(follow.id, job.userId, {
+        chapters: snapshot,
+        baselineSha256: updated.sha256,
+        availableChapters: 0,
+        reviewReason: null,
+        ...(completed ? { autoEnabled: false, nextCheckAt: null } : {}),
+      });
+      await this.repository.finish(job.id, this.workerId, 'completed');
+    } catch (error) {
+      if (error instanceof TomatoBusyException) {
+        await this.repository.defer(job.id, this.workerId);
+        return;
+      }
+      const message = error instanceof Error ? error.message : '追更失败';
+      const status =
+        committing || error instanceof ConflictException
+          ? 'needs-you'
+          : signal.aborted || (error instanceof Error && error.name === 'AbortError')
+            ? 'cancelled'
+            : 'failed';
+      await this.repository.finish(job.id, this.workerId, status, sanitizeLogValue(message).slice(0, 500));
+      if (status === 'needs-you')
+        await this.repository.patch(job.followId, job.userId, { reviewReason: message.slice(0, 100), autoEnabled: false, nextCheckAt: null });
+      this.logger.warn(
+        `[book_follow.job] [fail] jobId=${job.id} bookId=${job.bookId} userId=${job.userId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(message)}" - follow task did not complete`,
+      );
+    } finally {
+      if (directory) await rm(directory, { recursive: true, force: true });
+      this.changes.notify({ type: 'book-follow', ownerId: job.userId, state: true });
+      this.logger.log(
+        `[book_follow.job] [end] jobId=${job.id} bookId=${job.bookId} userId=${job.userId} durationMs=${Date.now() - startedAt} fileCommitStarted=${committing} - follow task finished`,
+      );
+    }
+  }
+
+  async onModuleDestroy() {
+    this.stopping = true;
+    this.active?.controller.abort();
+    await this.active?.promise;
+  }
+}

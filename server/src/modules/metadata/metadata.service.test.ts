@@ -2568,6 +2568,7 @@ describe('MetadataService', () => {
     const bookTagLinks: Array<{ bookId: number; tagId: number }> = [];
 
     const executor = {
+      execute: vi.fn().mockResolvedValue({ rows: [] }),
       delete: vi.fn((table: unknown) => {
         if (table === bookGenres) return { where: genreDeleteWhere };
         if (table === bookTags) return { where: tagDeleteWhere };
@@ -2623,6 +2624,7 @@ describe('MetadataService', () => {
     await service.replaceGenres(41, ['Mystery'], { executor: executor as never });
     await service.replaceTags(41, ['Shelf'], { executor: executor as never });
 
+    expect(executor.execute).toHaveBeenCalledTimes(1);
     expect(transaction).not.toHaveBeenCalled();
     expect(genreDeleteWhere).toHaveBeenCalledTimes(1);
     expect(tagDeleteWhere).toHaveBeenCalledTimes(1);

@@ -1,0 +1,112 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import * as unzipper from 'unzipper';
+import { load } from 'cheerio';
+import type { FollowCatalog } from '@bookorbit/types';
+import { writeZipArchive } from '../../common/utils/zip-rewrite';
+import { appendFollowEpub, establishFollowBaseline } from './book-follow-epub';
+
+const catalog: FollowCatalog = {
+  provider: 'fanqie',
+  sourceBookId: '1234567890123456',
+  title: '作品',
+  status: 'ongoing',
+  statusEvidence: '连载中',
+  restrictedChapters: 0,
+  chapters: [
+    { id: '101', title: '第一章' },
+    { id: '102', title: '第二章' },
+    { id: '103', title: '第三章' },
+  ],
+};
+let directory: string;
+async function fixture(
+  name: string,
+  count: number,
+  options: { revised?: boolean; title?: string; identifier?: string; asset?: string; reordered?: boolean } = {},
+) {
+  const path = join(directory, name);
+  const chapters = catalog.chapters.slice(0, count);
+  const order = options.reordered ? [...chapters].reverse() : chapters;
+  const opf = `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${options.title ?? '作品'}</dc:title><dc:identifier id="uid">${options.identifier ?? 'original-uid'}</dc:identifier><dc:creator>原作者</dc:creator><dc:description>保留的简介</dc:description></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="style" href="style.css" media-type="text/css"/>${chapters.map((chapter) => `<item id="c${chapter.id}" href="${chapter.id}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine toc="ncx">${order.map((chapter) => `<itemref idref="c${chapter.id}"/>`).join('')}</spine></package>`;
+  const entries = [
+    { name: 'mimetype', source: Buffer.from('application/epub+zip'), store: true },
+    {
+      name: 'META-INF/container.xml',
+      source: Buffer.from('<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>'),
+    },
+    { name: 'OEBPS/content.opf', source: Buffer.from(opf) },
+    { name: 'OEBPS/style.css', source: Buffer.from(options.asset ?? 'p { margin: 0; }') },
+    {
+      name: 'OEBPS/nav.xhtml',
+      source: Buffer.from(
+        `<html xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>${order.map((chapter) => `<li><a href="${chapter.id}.xhtml">${chapter.title}</a></li>`).join('')}</ol></nav></body></html>`,
+      ),
+    },
+    {
+      name: 'OEBPS/toc.ncx',
+      source: Buffer.from(
+        `<ncx><navMap>${order.map((chapter) => `<navPoint id="n${chapter.id}"><navLabel><text>${chapter.title}</text></navLabel><content src="${chapter.id}.xhtml"/></navPoint>`).join('')}</navMap></ncx>`,
+      ),
+    },
+    ...chapters.map((chapter, i) => ({
+      name: `OEBPS/${chapter.id}.xhtml`,
+      source: Buffer.from(
+        `<html><head><link href="style.css"/></head><body><h1>${chapter.title}</h1><p id="anchor-${chapter.id}">${options.revised && i === 0 ? '修订正文' : '原始正文'}</p></body></html>`,
+      ),
+    })),
+  ];
+  await writeZipArchive(path, entries);
+  return path;
+}
+beforeEach(async () => {
+  directory = await mkdtemp(join(tmpdir(), 'book-follow-'));
+});
+afterEach(async () => {
+  await rm(directory, { recursive: true, force: true });
+});
+
+describe('EPUB follow append integrity', () => {
+  it('appends both navigation formats while keeping old chapter bytes, anchors and metadata', async () => {
+    const original = await fixture('old.epub', 2);
+    const incoming = await fixture('incoming.epub', 3, { identifier: 'remote-new-id' });
+    const before = await readFile(original);
+    const baseline = await establishFollowBaseline(original, catalog);
+    const output = join(directory, 'updated.epub');
+    const snapshot = await appendFollowEpub(original, incoming, output, baseline, catalog);
+    const oldZip = await unzipper.Open.file(original);
+    const result = await unzipper.Open.file(output);
+    for (const name of ['OEBPS/101.xhtml', 'OEBPS/102.xhtml', 'OEBPS/style.css']) {
+      expect(await result.files.find((entry) => entry.path === name)!.buffer()).toEqual(
+        await oldZip.files.find((entry) => entry.path === name)!.buffer(),
+      );
+    }
+    const opf = load((await result.files.find((entry) => entry.path.endsWith('.opf'))!.buffer()).toString(), { xml: true });
+    expect(opf('dc\\:identifier').text()).toBe('original-uid');
+    expect(opf('dc\\:description').text()).toBe('保留的简介');
+    expect(opf('spine > itemref').length).toBe(3);
+    const nav = (await result.files.find((entry) => entry.path.endsWith('nav.xhtml'))!.buffer()).toString();
+    const ncx = (await result.files.find((entry) => entry.path.endsWith('toc.ncx'))!.buffer()).toString();
+    expect(load(nav, { xml: true })('nav').text()).toContain('第三章');
+    expect(load(ncx, { xml: true })('navMap').text()).toContain('第三章');
+    expect(snapshot).toHaveLength(3);
+    expect(await readFile(original)).toEqual(before);
+  });
+  it.each([{ revised: true }, { asset: 'p { margin: 10px; }' }, { reordered: true }])(
+    'refuses changed existing content or resources: %j',
+    async (options) => {
+      const original = await fixture('old.epub', 2);
+      const incoming = await fixture('incoming.epub', 3, options);
+      const before = await readFile(original);
+      await expect(
+        appendFollowEpub(original, incoming, join(directory, 'output.epub'), await establishFollowBaseline(original, catalog), catalog),
+      ).rejects.toThrow();
+      expect(await readFile(original)).toEqual(before);
+    },
+  );
+  it('does not bind a split book to the full source catalogue', async () => {
+    await expect(establishFollowBaseline(await fixture('split.epub', 2, { title: '作品·第一册' }), catalog)).rejects.toThrow('分册');
+  });
+});

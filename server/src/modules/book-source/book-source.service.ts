@@ -33,6 +33,7 @@ export class BookSourceService {
     private readonly qidian: QidianChapterSource,
     private readonly rules: ChapterRuleRegistry,
     @Optional() private readonly github?: GithubSourceService,
+    @Optional() private readonly follows?: BookFollowService,
   ) {}
 
   async status(): Promise<BookSourceStatus> {
@@ -157,6 +158,15 @@ export class BookSourceService {
         user,
         { ...(importResolution ? { resolution: importResolution } : {}), origin: { provider: 'fanqie', id: bookId } },
       );
+      if (this.follows) {
+        try {
+          await this.follows.afterImport(result.bookId, bookId, user);
+        } catch (error) {
+          this.logger.warn(
+            `[book_follow.initialize] [fail] bookId=${result.bookId} userId=${user.id} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - book imported but initial catalogue check was not queued`,
+          );
+        }
+      }
       this.logger.log(
         `[book_source.acquire] [end] userId=${user.id} libraryId=${libraryId} bookId=${bookId} durationMs=${Date.now() - startedAt} importedBookId=${result.bookId} - acquisition imported`,
       );
@@ -169,3 +179,4 @@ export class BookSourceService {
     }
   }
 }
+import { BookFollowService } from './book-follow.service';

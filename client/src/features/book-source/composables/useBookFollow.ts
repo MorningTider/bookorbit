@@ -1,0 +1,153 @@
+import { computed, onUnmounted, ref, watch, type Ref } from 'vue'
+import { Permission, type BookFollowResponse, type SerializationStatus } from '@bookorbit/types'
+import { api } from '@/lib/api'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
+import { useI18n } from 'vue-i18n'
+import { sourceErrorMessage } from './source-errors'
+
+export function useBookFollow(bookId: Ref<number>) {
+  const { t } = useI18n()
+  const { hasPermission } = usePermissions()
+  const canEdit = computed(() => [Permission.LibraryUpload, Permission.BookRequestSelfFulfill, Permission.LibraryEditMetadata].every(hasPermission))
+  const response = ref<BookFollowResponse | null>(null)
+  const busy = ref(false)
+  const error = ref('')
+  const fileId = ref('')
+  const sourceBookId = ref('')
+  const statusOverride = ref('source')
+  const autoEnabled = ref(false)
+  const revision = ref(0)
+  let controller: AbortController | null = null
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let disposed = false
+  const active = computed(() => ['queued', 'running'].includes(response.value?.job?.status ?? ''))
+  const visible = computed(() => !!response.value?.follow || !!response.value?.candidates.length)
+  const canAuto = computed(() => (statusOverride.value === 'source' ? response.value?.follow?.sourceStatus : statusOverride.value) === 'ongoing')
+  const saveDisabled = computed(
+    () =>
+      busy.value || active.value || !fileId.value || !sourceBookId.value || (canAuto.value && autoEnabled.value && !response.value?.downloadEnabled),
+  )
+  const downloadDisabled = computed(() => busy.value || active.value || !fileId.value || !sourceBookId.value || !response.value?.downloadEnabled)
+  const autoDisabled = computed(() => busy.value || active.value || (!autoEnabled.value && (!canAuto.value || !response.value?.downloadEnabled)))
+
+  async function load(preserveError = false) {
+    if (timer) clearTimeout(timer)
+    timer = null
+    controller?.abort()
+    const own = new AbortController()
+    controller = own
+    const id = bookId.value
+    try {
+      const result = await api(`/api/v1/books/${id}/follow`, { signal: own.signal })
+      if (!result.ok) throw new Error(t('bookFollow.loadError'))
+      const data = (await result.json()) as BookFollowResponse
+      if (own.signal.aborted || id !== bookId.value || disposed) return
+      if (!preserveError) error.value = ''
+      const previous = response.value
+      if (
+        previous &&
+        data.job &&
+        !['queued', 'running'].includes(data.job.status) &&
+        (data.job.id !== previous.job?.id || data.job.status !== previous.job?.status)
+      )
+        revision.value++
+      response.value = data
+      if (!busy.value) {
+        fileId.value = String(data.follow?.fileId ?? data.files[0]?.id ?? '')
+        sourceBookId.value = data.follow?.sourceBookId ?? data.candidates[0]?.sourceBookId ?? ''
+        statusOverride.value = data.follow?.statusOverride ?? 'source'
+        autoEnabled.value = data.follow?.autoEnabled ?? false
+      }
+      if (active.value && !disposed) timer = setTimeout(load, 3000)
+      else if (data.follow?.autoEnabled && !disposed) timer = setTimeout(load, 60000)
+    } catch (cause) {
+      if (!own.signal.aborted && !disposed) {
+        error.value = sourceErrorMessage(cause, 'bookFollow.loadError')
+        if (active.value || response.value?.follow?.autoEnabled) timer = setTimeout(load, 5000)
+      }
+    }
+  }
+
+  async function mutate(operation: 'save' | 'check' | 'update' | 'recheck') {
+    if (busy.value || active.value || !canEdit.value) return
+    if (operation !== 'save' && !response.value?.downloadEnabled) return
+    busy.value = true
+    error.value = ''
+    const id = bookId.value
+    try {
+      const settingsResponse = await api(`/api/v1/books/${id}/follow`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileId: Number(fileId.value),
+          sourceBookId: sourceBookId.value,
+          statusOverride: statusOverride.value === 'source' ? null : (statusOverride.value as SerializationStatus),
+          autoEnabled: canAuto.value && autoEnabled.value,
+          ...(operation === 'recheck' ? { resetBaseline: true } : {}),
+        }),
+      })
+      if (!settingsResponse.ok) throw new Error(t('bookFollow.saveError'))
+      if (operation !== 'save') {
+        const result = await api(`/api/v1/books/${id}/follow/jobs`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ operation: operation === 'recheck' ? 'check' : operation }),
+        })
+        if (!result.ok) throw new Error(t('bookFollow.jobError'))
+      }
+    } catch (cause) {
+      error.value = sourceErrorMessage(cause, 'bookFollow.jobError')
+    } finally {
+      busy.value = false
+      if (id === bookId.value && !disposed) await load(true)
+    }
+  }
+  function save() {
+    return mutate('save')
+  }
+  function check() {
+    return mutate('check')
+  }
+  function update() {
+    return mutate('update')
+  }
+  function recheck() {
+    return mutate('recheck')
+  }
+  watch(
+    bookId,
+    () => {
+      if (timer) clearTimeout(timer)
+      response.value = null
+      error.value = ''
+      void load()
+    },
+    { immediate: true },
+  )
+  onUnmounted(() => {
+    disposed = true
+    controller?.abort()
+    if (timer) clearTimeout(timer)
+  })
+  return {
+    response,
+    revision,
+    busy,
+    error,
+    fileId,
+    sourceBookId,
+    statusOverride,
+    autoEnabled,
+    canEdit,
+    canAuto,
+    active,
+    visible,
+    saveDisabled,
+    downloadDisabled,
+    autoDisabled,
+    save,
+    check,
+    update,
+    recheck,
+  }
+}

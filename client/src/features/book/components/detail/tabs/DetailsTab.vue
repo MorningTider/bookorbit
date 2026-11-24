@@ -91,6 +91,7 @@ import HardcoverBookSyncGridItem from '@/features/hardcover/components/Hardcover
 import StorygraphBookSyncGridItem from '@/features/storygraph/components/StorygraphBookSyncGridItem.vue'
 import BookEditionsCard, { type EditionProgress } from '@/features/book/components/detail/details/BookEditionsCard.vue'
 import BookReadingActivityCard from '@/features/book/components/detail/details/BookReadingActivityCard.vue'
+import BookFollowCard from '@/features/book-source/components/BookFollowCard.vue'
 import ReadAloudSyncMeter from '@/features/book/components/detail/details/ReadAloudSyncMeter.vue'
 import StoryGuideCard from '@/features/story-guide/components/StoryGuideCard.vue'
 import BookMissingFormatRequest from '@/features/book-requests/components/BookMissingFormatRequest.vue'
@@ -1125,6 +1126,14 @@ async function handleConversionComplete() {
   conversionOpen.value = false
   const response = await api(`/api/v1/books/${props.book.id}`)
   if (response.ok) emit('saved', await response.json())
+}
+
+async function handleFollowChanged() {
+  const bookId = props.book.id
+  const response = await api(`/api/v1/books/${bookId}`)
+  if (!response.ok) return
+  const updated = (await response.json()) as BookDetail
+  if (bookId === props.book.id) emit('saved', updated)
 }
 
 function handleMoveOpenChange(open: boolean) {
@@ -2238,6 +2247,7 @@ watch(
       </section>
 
       <BookReadingActivityCard :stats="readingStats" :sessions="readingSessions" :loading="readingLogLoading" />
+      <BookFollowCard :book-id="props.book.id" :editable="canEditMetadata" @changed="handleFollowChanged" />
     </div>
 
     <!-- Detail rail -->

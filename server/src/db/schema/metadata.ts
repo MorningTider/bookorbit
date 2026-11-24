@@ -411,6 +411,7 @@ export const bookTags = pgTable(
     tagId: integer('tag_id')
       .notNull()
       .references(() => tags.id, { onDelete: 'cascade' }),
+    origin: varchar('origin', { length: 30 }).notNull().default('manual'),
   },
   (t) => [primaryKey({ columns: [t.bookId, t.tagId] }), index('book_tags_tag_id_idx').on(t.tagId)],
 );

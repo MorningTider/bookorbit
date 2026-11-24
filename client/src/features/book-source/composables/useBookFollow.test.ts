@@ -1,0 +1,112 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, ref } from 'vue'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import type { BookFollowResponse } from '@bookorbit/types'
+import { i18n } from '@/i18n'
+
+const mocks = vi.hoisted(() => ({ api: vi.fn<typeof import('@/lib/api').api>(), hasPermission: vi.fn<(permission: string) => boolean>() }))
+vi.mock('@/lib/api', () => ({ api: mocks.api }))
+vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: mocks.hasPermission }) }))
+const { useBookFollow } = await import('./useBookFollow')
+const response: BookFollowResponse = {
+  downloadEnabled: true,
+  follow: null,
+  candidates: [{ sourceBookId: '1234567890123456' }],
+  files: [{ id: 20, name: '原书.epub' }],
+  job: null,
+}
+let wrapper: VueWrapper | null = null
+let state: ReturnType<typeof useBookFollow>
+function render() {
+  wrapper = mount(
+    defineComponent({
+      setup() {
+        state = useBookFollow(ref(10))
+        return () => h('div')
+      },
+    }),
+    { global: { plugins: [i18n] } },
+  )
+  return flushPromises()
+}
+beforeEach(() => {
+  mocks.api.mockReset()
+  mocks.hasPermission.mockReturnValue(true)
+  mocks.api.mockImplementation(() => Promise.resolve(new Response(JSON.stringify(response), { status: 200 })))
+})
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+  vi.useRealTimers()
+})
+
+describe('book follow settings and jobs', () => {
+  it('does not enable automatic updates for unknown source status', async () => {
+    await render()
+    expect(state.visible.value).toBe(true)
+    expect(state.canAuto.value).toBe(false)
+    expect(state.autoEnabled.value).toBe(false)
+    await state.check()
+    const writes = mocks.api.mock.calls.filter(([, init]) => init?.method)
+    expect(writes.map(([path, init]) => [path, init?.method])).toEqual([
+      ['/api/v1/books/10/follow', 'PUT'],
+      ['/api/v1/books/10/follow/jobs', 'POST'],
+    ])
+    expect(JSON.parse(String(writes[0]![1]?.body))).toEqual({
+      fileId: 20,
+      sourceBookId: '1234567890123456',
+      statusOverride: null,
+      autoEnabled: false,
+    })
+    expect(JSON.parse(String(writes[1]![1]?.body))).toEqual({ operation: 'check' })
+  })
+  it('saves manual state before queueing and uses the same contract for rechecking a changed file', async () => {
+    await render()
+    state.statusOverride.value = 'ongoing'
+    state.autoEnabled.value = true
+    await state.recheck()
+    const writes = mocks.api.mock.calls.filter(([, init]) => init?.method)
+    expect(JSON.parse(String(writes[0]![1]?.body))).toMatchObject({ statusOverride: 'ongoing', resetBaseline: true })
+    expect(JSON.parse(String(writes[1]![1]?.body))).toEqual({ operation: 'check' })
+  })
+  it('does not send mutations without every required permission', async () => {
+    mocks.hasPermission.mockReturnValue(false)
+    await render()
+    await state.save()
+    await state.update()
+    expect(mocks.api.mock.calls.every(([, init]) => !init?.method)).toBe(true)
+  })
+  it('disables downloads when the provider download switch is off', async () => {
+    mocks.api.mockResolvedValue(new Response(JSON.stringify({ ...response, downloadEnabled: false }), { status: 200 }))
+    await render()
+    expect(state.downloadDisabled.value).toBe(true)
+    await state.check()
+    await state.update()
+    expect(mocks.api.mock.calls.every(([, init]) => !init?.method)).toBe(true)
+  })
+  it('does not queue an update after a failed settings save', async () => {
+    await render()
+    mocks.api.mockImplementation((_path, init) =>
+      Promise.resolve(new Response(JSON.stringify(response), { status: init?.method === 'PUT' ? 400 : 200 })),
+    )
+    await state.check()
+    expect(state.error.value).not.toBe('')
+    expect(mocks.api.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+  })
+  it('recovers polling after a transient failure and refreshes book data when a job finishes', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const job = { id: 3, status: 'running', phase: 'checking', done: 0, total: null, error: null }
+    mocks.api.mockResolvedValue(new Response(JSON.stringify({ ...response, job }), { status: 200 }))
+    await render()
+    mocks.api
+      .mockRejectedValueOnce(new Error('network unavailable'))
+      .mockResolvedValue(new Response(JSON.stringify({ ...response, job: { ...job, status: 'completed' } }), { status: 200 }))
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(state.error.value).not.toBe('')
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(state.revision.value).toBe(1)
+    expect(state.error.value).toBe('')
+    expect(state.active.value).toBe(false)
+  })
+})

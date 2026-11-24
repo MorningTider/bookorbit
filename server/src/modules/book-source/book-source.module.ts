@@ -20,11 +20,25 @@ import { UploadModule } from '../upload/upload.module';
 import { TomatoRuntimeService } from './tomato-runtime.service';
 import { BookSourceService } from './book-source.service';
 import { BookSourceController } from './book-source.controller';
+import { BookModule } from '../book/book.module';
+import { MetadataModule } from '../metadata/metadata.module';
+import { JobsModule } from '../jobs/jobs.module';
+import { BookFollowController } from './book-follow.controller';
+import { BookFollowRepository } from './book-follow.repository';
+import { BookFollowService } from './book-follow.service';
+import { BookFollowWorker } from './book-follow-worker.service';
+import { BookFollowJobSource } from './book-follow-job-source';
+import { FanqieFollowCatalog } from './fanqie-follow-catalog';
 
 @Module({
-  imports: [ImportReviewModule, LibraryModule, UploadModule, AuthModule, MetadataPreferencesModule],
-  controllers: [BookSourceController, ChapterRulesController, GithubSourceConfigController, GithubSourceSearchController],
+  imports: [ImportReviewModule, LibraryModule, UploadModule, AuthModule, MetadataPreferencesModule, BookModule, MetadataModule, JobsModule],
+  controllers: [BookSourceController, ChapterRulesController, GithubSourceConfigController, GithubSourceSearchController, BookFollowController],
   providers: [
+    BookFollowRepository,
+    BookFollowService,
+    BookFollowWorker,
+    BookFollowJobSource,
+    FanqieFollowCatalog,
     GithubSourceClient,
     GithubSourceRepository,
     GithubSourceService,

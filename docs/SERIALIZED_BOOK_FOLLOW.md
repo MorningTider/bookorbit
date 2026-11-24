@@ -1,0 +1,81 @@
+# BO-C11 连载书籍追更
+
+2026-11-24 确认，列入需要随上游升级保留的定制功能。
+
+## 当前状态
+
+代码已实现并完成本机检查，未部署。本轮未修改群晖，沿用上次确认的 3.9.0-10066 部署基线。包含来源状态、手动覆盖、初次检查、周期追更、持久队列、任务中心、EPUB 追加及完结标签。首个支持来源是番茄；其他书源不宣称已适配。群晖 PG18 隔离升级、实际 HTTP 入库与正式 SPK 交付尚未执行，不能将本机通过等同于生产上线。
+
+## 已确认需求
+
+- 来源明确完结时自动添加“已完结”标签，遵守标签字段锁。`book_tags.origin` 记录系统添加；用户原有或手动保存的标签保持 `manual`，来源更正只撤销系统添加的关联。来源未知不增删完结标签，其他标签保持。
+- 新番茄下载入库后自动排入一次目录检查，不自动开启周期追更。历史书籍仅使用原始导入身份关联，不按同名书猜测。
+- 状态为连载中、已完结、未知，独立于标签、体裁及个人阅读状态。保存来源状态、证据、获取时间和用户覆盖值，用户覆盖优先。
+- 缺少状态显示未知，不根据长时间无更新、目录末章标题或标签猜测完结。已完结及未知默认不自动调度，允许手动检查。
+- 来源由连载变为完结时，已订阅书籍先同步尚未获取的最后章节，再停止自动追更；同步失败保留失败记录。用户手动标为完结则立即停止后续调度。
+- 使用原下载来源和来源书籍编号，不按书名猜测同名版本。保存文件 ID、章节稳定编号与 EPUB 路径、内容哈希及检查时间。
+- 历史书籍先核实章节映射。分册、目录重编、缺少基准、删章、插章、重排及改名均进入待确认，不覆盖现有正文。
+- 保留书目 ID、文件 ID、元数据、封面、阅读位置、书签、笔记及旧 EPUB 正文路径和定位锚点。文件提交使用已有锁、预期哈希和原子替换事务。
+- 更新前保留每个书目/文件的最近一次 `previous.epub` 回滚副本，失败、取消、磁盘不足及并发编辑冲突不得破坏现有书籍；原子提交失败由既有事务恢复原文件，成功后的上一次文件供人工恢复。阅读位置使用原定位锚点，百分比可能随全文增长变化。
+- 来源下载开关关闭后不得开始或重试正文下载；元数据查询与正文下载授权分别处理。
+
+## 任务中心与调度
+
+加入现有任务中心，类型为“连载追更”。检查目录、下载、校验、更新均有进度；目录矛盾进入“需要处理”，失败与成功保留历史。任务归属发起用户，后台重新核对账号及书库编辑、下载权限。
+
+手动检查只查询更新，确认后才更新文件。自动追更仅调度明确开启的连载书。分页查询到期订阅、有界并发、同书活动任务去重，不能全量加载书库。应用重启恢复队列，提交结果不确定时先核对，不盲目重放。
+
+## 来源边界
+
+首个适配来源为番茄。其他章节来源需要逐项验证作品编号、稳定章节 ID、完整目录、访问边界及状态字段。GitHub 原文件仓库提供文件版本变化，不能将仓库修改日期作为小说连载状态。
+
+番茄目录使用固定官方域名、有界响应及超时，只解析 JSON，不执行远端 JavaScript。校验作品身份、目录总数和章节唯一性。状态取明确状态标识，未核实的数字字段不猜测含义。
+
+现有番茄下载器输出整本 EPUB，不能宣称网络层已支持仅下载新增章节。即使需要重新获取源文件，应用端合并仍须保持已有章节定位，界面如实说明。
+
+## 上游升级必验
+
+1. 状态共享契约、用户覆盖优先、未知和完结不自动调度。
+2. 原来源身份及完整目录，历史书和分册不会误关联。
+3. 下载开关、账号归属、书库编辑权限和后台权限撤销。
+4. 队列持久化、取消重试、去重、有界调度和进程恢复。
+5. 任务中心注册、分页计数、事件、操作权限和中英文文案。
+6. EPUB 路径、锚点及书目、文件 ID 不变，阅读记录和元数据保持。
+7. 源站修订、并发冲突、失败回滚、备份清理。
+8. Drizzle 生成迁移、原生 SPK 迁移审查、隔离升级及实际阅读位置恢复。生产验收后才更新部署状态。
+
+## 实现入口
+
+- 共享契约：`packages/types/src/book-follow.ts`、`jobs.ts`。
+- 服务：`book-follow.service.ts`、`book-follow.repository.ts`、`book-follow-worker.service.ts`，均位于 `server/src/modules/book-source/`。
+- API：同目录 `book-follow.controller.ts`、`dto/book-follow.dto.ts`。
+- 状态与章节：`book-follow-policy.ts`、`fanqie-follow-catalog.ts`、`book-follow-epub.ts`。
+- 任务中心：`book-follow-job-source.ts`，导入现有 JobsModule，通过 JobChangesService 通知状态变化。
+- 标签：`MetadataService.synchronizeCompletedTag()`，标签手动保存与自动标记共用书目行锁。
+- 数据：`server/src/db/schema/book-follow.ts`、`metadata.ts`；Drizzle 生成 `0138_book_follow.sql`。
+- 界面：`BookFollowCard.vue`、`useBookFollow.ts`，书籍详情页显示，中英文资源齐全。完成后通过现有 saved 事件刷新标签和文件信息；轮询失败后重试，不依赖手动刷新元数据。书库只读和来源禁用在界面同步限制操作。
+- ZIP 流式写入公共工具：`server/src/common/utils/zip-rewrite.ts`，原 file-write 路径保留再导出。
+
+## 本机验证
+
+- 新增状态策略、官方目录解析、EPUB 追加、后台权限、调度、API 契约和 PostgreSQL 集成测试。
+- 独立本机 PostgreSQL 16 临时数据库真实执行 Drizzle 迁移，验证任务并发、用户隔离、微秒游标分页、中断恢复、取消与文件提交互斥、下载器占用后重新排队以及手动标签保护。此结果不代替群晖 PG18 验收。
+- 相关书源、元数据、文件写入、原子替换和任务中心后端回归；既有另外两组专用数据库测试因未配置它们的测试库而跳过，新增追更数据库测试已实际执行。
+- 前端书源和任务中心相关测试通过，类型检查、ESLint、25 份语言资源校验和样式令牌检查通过。
+- 只读样本核对：本地保存的《清明上河图密码》原全集 EPUB 与番茄官方页面目录对应，源目录 396 章、映射 396 章，状态为明确“已完结”。没有改写或重新导入该书。
+- EPUB 合成样本验证新章同时进入导航与正文，旧章节字节、路径及锚点、原元数据保持；修订、重排、共享资源变化与分册标题不匹配均拒绝自动合并。
+
+常用检查命令：
+
+```sh
+pnpm --filter @bookorbit/types build
+pnpm --dir server exec tsc --noEmit -p tsconfig.build.json
+pnpm --dir client exec node --max-old-space-size=6144 ./node_modules/vue-tsc/bin/vue-tsc.js --build tsconfig.app.json tsconfig.node.json tsconfig.vitest.json
+pnpm --dir server exec vitest run src/modules/book-source src/modules/metadata/metadata.service.test.ts src/modules/upload/atomic-file-replacement.test.ts src/modules/file-write/formats
+pnpm --dir server exec vitest run src/modules/jobs
+pnpm --dir client exec vitest run src/features/book-source src/features/jobs/lib/job-copy.test.ts src/features/jobs/lib/jobs-filter.test.ts
+pnpm --dir client validate:locales
+pnpm --dir client validate:styles
+```
+
+追更数据库测试需先设置 `BOOK_FOLLOW_TEST_DATABASE_URL`，只接受 localhost 或 127.0.0.1 上名为 `bookorbit_follow_test` 的隔离库，不可指向正式数据库。前端检查逐一构建 app、node 和 vitest 项目，使用仓库脚本同等的 6GB 堆限制，避免只检查无源文件的根引用配置。

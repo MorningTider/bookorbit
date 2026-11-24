@@ -18980,6 +18980,25 @@
           "error": "Stopped on an error.",
           "unknown-kind": "This server can't run this kind of bulk action."
         }
+      },
+      "book-follow": {
+        "label": "Serial updates",
+        "title": "Serial updates",
+        "kinds": {
+          "check": "Check for updates",
+          "update": "Update chapters",
+          "automatic": "Check and update every 6 hours"
+        },
+        "phases": {
+          "checking": "Checking catalogue",
+          "downloading": "Downloading source file",
+          "validating": "Validating chapters",
+          "committing": "Updating book"
+        },
+        "reasons": {
+          "review": "Chapters or files changed. Review the book details.",
+          "failed": "Update failed. Open the book details for the error."
+        }
       }
     },
     "reasons": {
@@ -19462,5 +19481,45 @@
         "email": "Email"
       }
     }
+  },
+  "bookFollow": {
+    "title": "Serial updates",
+    "description": "Check chapters against the original download source. Completed books and unknown statuses are not followed automatically. An explicit completion status adds a Completed tag. Updates may download the source file again while preserving existing reading locations.",
+    "statusLabel": "Publication status",
+    "status": {
+      "unknown": "Unknown",
+      "ongoing": "Ongoing",
+      "completed": "Completed"
+    },
+    "chapters": "{count} mapped chapters",
+    "available": "{count} new chapters",
+    "source": "Original Fanqie book ID",
+    "file": "File to update",
+    "override": "Status override",
+    "sourceStatus": "Use source status",
+    "auto": "Check and update every 6 hours",
+    "save": "Save settings",
+    "check": "Check for updates",
+    "update": "Update chapters",
+    "jobs": "Open Jobs",
+    "loadError": "Could not load update settings",
+    "saveError": "Could not save. Check the source, file and permissions.",
+    "jobError": "Could not queue the job. Check download settings and chapter mapping.",
+    "jobStatus": {
+      "queued": "Queued",
+      "running": "Running",
+      "needs-you": "Needs review",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "phases": {
+      "checking": "Checking catalogue",
+      "downloading": "Downloading source file",
+      "validating": "Validating chapters",
+      "committing": "Updating book"
+    },
+    "recheck": "Recheck local chapter mapping",
+    "disabledSource": "Downloads from this provider are disabled. You can still turn off automatic updates."
   }
 }

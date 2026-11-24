@@ -1,0 +1,140 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Test } from '@nestjs/testing';
+import { Pool } from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { readFile } from 'node:fs/promises';
+import { DB } from '../../db/db.module';
+import * as schema from '../../db/schema';
+import { BookFollowRepository } from './book-follow.repository';
+import { MetadataService } from '../metadata/metadata.service';
+import { BookMetadataLockService } from '../book-metadata-lock/book-metadata-lock.service';
+
+const url = process.env.BOOK_FOLLOW_TEST_DATABASE_URL;
+describe.skipIf(!url)('book follow PostgreSQL integration', () => {
+  let pool: Pool;
+  let repository: BookFollowRepository;
+  let metadata: MetadataService;
+  const locks = { filterAutomatedBookUpdate: vi.fn((_bookId, dto) => Promise.resolve({ dto })) };
+  beforeAll(async () => {
+    const target = new URL(url!);
+    if (!['localhost', '127.0.0.1'].includes(target.hostname) || target.pathname !== '/bookorbit_follow_test')
+      throw new Error('Use a dedicated local bookorbit_follow_test database');
+    pool = new Pool({ connectionString: url });
+    await pool.query('DROP TABLE IF EXISTS book_follow_jobs, book_follows, book_tags, tags, book_files, books, users CASCADE');
+    await pool.query(
+      'CREATE TABLE users(id integer PRIMARY KEY, username text NOT NULL); CREATE TABLE books(id integer PRIMARY KEY); CREATE TABLE book_files(id integer PRIMARY KEY); CREATE TABLE tags(id serial PRIMARY KEY, name varchar(200) NOT NULL UNIQUE); CREATE TABLE book_tags(book_id integer NOT NULL, tag_id integer NOT NULL, PRIMARY KEY(book_id,tag_id))',
+    );
+    await pool.query("INSERT INTO books VALUES(10); INSERT INTO tags(name) VALUES('手动标签'); INSERT INTO book_tags SELECT 10,id FROM tags");
+    await pool.query(await readFile(new URL('../../db/migrations/0138_book_follow.sql', import.meta.url), 'utf8'));
+    expect((await pool.query('SELECT origin FROM book_tags')).rows[0].origin).toBe('manual');
+    const module = await Test.createTestingModule({
+      providers: [
+        BookFollowRepository,
+        MetadataService,
+        { provide: DB, useValue: drizzle(pool, { schema }) },
+        { provide: BookMetadataLockService, useValue: locks },
+      ],
+    })
+      .useMocker(() => ({}))
+      .compile();
+    repository = module.get(BookFollowRepository);
+    metadata = module.get(MetadataService);
+  });
+  beforeEach(async () => {
+    await pool.query('TRUNCATE book_follow_jobs, book_follows, book_tags, tags, book_files, books, users RESTART IDENTITY CASCADE');
+    await pool.query("INSERT INTO users VALUES(1,'one'),(2,'two'); INSERT INTO books VALUES(10),(11); INSERT INTO book_files VALUES(20),(21)");
+    locks.filterAutomatedBookUpdate.mockImplementation((_bookId, dto) => Promise.resolve({ dto }));
+  });
+  afterAll(async () => {
+    await pool?.end();
+  });
+  async function follow(userId = 1, bookId = 10, fileId = 20) {
+    return repository.save(userId, bookId, { fileId, sourceBookId: '1234567890123456', autoEnabled: false });
+  }
+
+  it('deduplicates concurrent enqueue, enforces ownership and prevents simultaneous workers', async () => {
+    const row = await follow();
+    const [a, b] = await Promise.all([repository.enqueue(row, 'check'), repository.enqueue(row, 'check')]);
+    expect(a.id).toBe(b.id);
+    expect(await repository.get(2, 10)).toBeNull();
+    await expect(repository.target(row.id, 2)).rejects.toThrow();
+    expect(await repository.cancel(a.id, 2)).toBeUndefined();
+    const results = await Promise.all([repository.claim('worker-a'), repository.claim('worker-b')]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    await expect(repository.save(1, 10, { fileId: 20, sourceBookId: '1234567890123456' })).rejects.toThrow('正在执行');
+  });
+  it('restores interrupted work as needs-review and refuses stale worker completion', async () => {
+    const row = await follow();
+    const job = await repository.enqueue(row, 'update');
+    await repository.claim('worker-old');
+    await pool.query("UPDATE book_follow_jobs SET lease_until = now() - interval '1 minute' WHERE id = $1", [job.id]);
+    expect(await repository.claim('worker-new')).toBeNull();
+    await repository.finish(job.id, 'worker-old', 'completed');
+    expect((await repository.latest(1, 10))?.status).toBe('needs-you');
+  });
+  it('makes cancellation and the file commit gate mutually exclusive', async () => {
+    const row = await follow();
+    const job = await repository.enqueue(row, 'update');
+    await repository.claim('worker');
+    await repository.cancel(job.id, 1);
+    expect(await repository.beginCommit(job.id, 'worker')).toBeUndefined();
+    await repository.finish(job.id, 'worker', 'cancelled');
+    const next = await repository.enqueue(row, 'update');
+    await repository.claim('worker');
+    expect(await repository.beginCommit(next.id, 'worker')).toBeDefined();
+    expect(await repository.cancel(next.id, 1)).toBeUndefined();
+  });
+  it('does not revive cancellation when a busy downloader releases the task', async () => {
+    const row = await follow();
+    const job = await repository.enqueue(row, 'update');
+    await repository.claim('worker');
+    await repository.cancel(job.id, 1);
+    await repository.defer(job.id, 'worker');
+    expect((await repository.latest(1, 10))?.status).toBe('cancelled');
+    expect(await repository.claim('other-worker')).toBeNull();
+  });
+  it('paginates task history with exact microsecond keys and user-filtered counts', async () => {
+    const one = await follow();
+    const two = await follow(2, 11, 21);
+    for (let i = 0; i < 3; i++) {
+      const job = await repository.enqueue(one, 'check');
+      await repository.claim('worker');
+      await repository.finish(job.id, 'worker', 'completed');
+    }
+    await repository.enqueue(two, 'check');
+    const query = { view: 'history' as const, owner: { id: 1, ownerless: false }, cutoffAt: new Date(0), after: null, typeIndex: 11, limit: 2 };
+    const first = await repository.pageForJobs(query);
+    const second = await repository.pageForJobs({ ...query, after: { ...first[1]!.key, typeIndex: 11 } });
+    expect(first).toHaveLength(2);
+    expect(second).toHaveLength(1);
+    expect(new Set([...first, ...second].map((row) => row.job.id)).size).toBe(3);
+    expect((await repository.countForJobs(query)).queue).toBe(0);
+    expect((await repository.countForJobs({ ...query, owner: { id: 2, ownerless: false } })).queue).toBe(1);
+  });
+  it('adds an idempotent system tag and retracts only its own association', async () => {
+    await metadata.synchronizeCompletedTag(10, true);
+    await metadata.synchronizeCompletedTag(10, true);
+    expect((await pool.query('SELECT * FROM book_tags WHERE book_id=10')).rows).toHaveLength(1);
+    expect((await pool.query('SELECT origin FROM book_tags WHERE book_id=10')).rows[0].origin).toBe('serialization');
+    await metadata.synchronizeCompletedTag(10, false);
+    expect((await pool.query('SELECT * FROM book_tags WHERE book_id=10')).rows).toHaveLength(0);
+    await pool.query("INSERT INTO book_tags(book_id,tag_id) SELECT 10,id FROM tags WHERE name='已完结'");
+    await metadata.synchronizeCompletedTag(10, true);
+    await metadata.synchronizeCompletedTag(10, false);
+    expect((await pool.query('SELECT origin FROM book_tags WHERE book_id=10')).rows[0].origin).toBe('manual');
+  });
+  it('preserves completion tags promoted to manual ownership and honors metadata locks', async () => {
+    await metadata.synchronizeCompletedTag(10, true);
+    await metadata.replaceTags(10, ['已完结', '探案']);
+    await metadata.synchronizeCompletedTag(10, false);
+    expect((await pool.query('SELECT origin FROM book_tags WHERE book_id=10')).rows.every((row) => row.origin === 'manual')).toBe(true);
+    locks.filterAutomatedBookUpdate.mockResolvedValue({ dto: {} });
+    await metadata.synchronizeCompletedTag(11, true);
+    expect((await pool.query('SELECT * FROM book_tags WHERE book_id=11')).rows).toHaveLength(0);
+  });
+  it('serializes explicit manual tags with concurrent completion detection', async () => {
+    await Promise.all([metadata.synchronizeCompletedTag(10, true), metadata.replaceTags(10, ['已完结'])]);
+    await metadata.synchronizeCompletedTag(10, false);
+    expect((await pool.query('SELECT origin FROM book_tags WHERE book_id=10')).rows[0].origin).toBe('manual');
+  });
+});

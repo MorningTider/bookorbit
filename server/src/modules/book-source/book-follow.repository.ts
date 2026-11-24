@@ -1,0 +1,316 @@
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { DB } from '../../db/db.module';
+import * as schema from '../../db/schema';
+import { bookFollows as follows, bookFollowJobs as jobs, bookFiles, bookImportIdentities, users } from '../../db/schema';
+import { afterPosition, keysetOrder, microseconds, type KeysetColumns } from '../jobs/job-keyset';
+import type { SourceCountQuery, SourceListQuery } from '../jobs/job-source';
+
+@Injectable()
+export class BookFollowRepository {
+  constructor(@Inject(DB) private readonly db: NodePgDatabase<typeof schema>) {}
+
+  async get(userId: number, bookId: number) {
+    const [row] = await this.db
+      .select()
+      .from(follows)
+      .where(and(eq(follows.userId, userId), eq(follows.bookId, bookId)))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async target(id: number, userId: number) {
+    const [row] = await this.db
+      .select()
+      .from(follows)
+      .where(and(eq(follows.id, id), eq(follows.userId, userId)))
+      .limit(1);
+    if (!row) throw new NotFoundException();
+    return row;
+  }
+
+  async candidates(bookId: number) {
+    return this.db
+      .select({ sourceBookId: bookImportIdentities.providerBookId })
+      .from(bookImportIdentities)
+      .where(and(eq(bookImportIdentities.bookId, bookId), eq(bookImportIdentities.provider, 'fanqie')))
+      .limit(10);
+  }
+
+  async files(bookId: number) {
+    return this.db
+      .select({ id: bookFiles.id, name: bookFiles.relPath })
+      .from(bookFiles)
+      .where(and(eq(bookFiles.bookId, bookId), eq(bookFiles.format, 'epub')))
+      .orderBy(bookFiles.id)
+      .limit(20);
+  }
+
+  async save(
+    userId: number,
+    bookId: number,
+    input: Pick<typeof follows.$inferInsert, 'fileId' | 'sourceBookId' | 'autoEnabled' | 'statusOverride'>,
+    resetBaseline = false,
+  ) {
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(814255, ${bookId})`);
+      const [active] = await tx
+        .select({ id: jobs.id })
+        .from(jobs)
+        .where(and(eq(jobs.bookId, bookId), inArray(jobs.status, ['queued', 'running'])))
+        .limit(1);
+      if (active) throw new ConflictException('追更任务正在执行，请先等待或取消');
+      const [existing] = await tx
+        .select()
+        .from(follows)
+        .where(and(eq(follows.bookId, bookId), eq(follows.userId, userId)))
+        .limit(1);
+      const changed = resetBaseline || (existing && (existing.fileId !== input.fileId || existing.sourceBookId !== input.sourceBookId));
+      const values = {
+        ...input,
+        updatedAt: new Date(),
+        nextCheckAt: input.autoEnabled ? new Date() : null,
+        ...(changed
+          ? {
+              chapters: [],
+              baselineSha256: null,
+              availableChapters: 0,
+              reviewReason: null,
+              sourceStatus: 'unknown' as const,
+              statusEvidence: null,
+              checkedAt: null,
+            }
+          : {}),
+      };
+      const [row] = existing
+        ? await tx.update(follows).set(values).where(eq(follows.id, existing.id)).returning()
+        : await tx
+            .insert(follows)
+            .values({ ...values, userId, bookId, provider: 'fanqie' })
+            .returning();
+      return row!;
+    });
+  }
+
+  async patch(id: number, userId: number, values: Partial<typeof follows.$inferInsert>) {
+    await this.db
+      .update(follows)
+      .set({ ...values, updatedAt: new Date() })
+      .where(and(eq(follows.id, id), eq(follows.userId, userId)));
+  }
+
+  async enqueue(follow: Pick<typeof follows.$inferSelect, 'id' | 'bookId' | 'userId'>, operation: 'check' | 'update' | 'automatic') {
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(814257, ${follow.userId})`);
+      await tx.execute(sql`select pg_advisory_xact_lock(814255, ${follow.bookId})`);
+      const [active] = await tx
+        .select()
+        .from(jobs)
+        .where(and(eq(jobs.bookId, follow.bookId), inArray(jobs.status, ['queued', 'running'])))
+        .limit(1);
+      if (active) {
+        if (active.userId !== follow.userId) throw new ConflictException('此书已有追更任务');
+        return active;
+      }
+      const [count] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(jobs)
+        .where(and(eq(jobs.userId, follow.userId), inArray(jobs.status, ['queued', 'running'])));
+      if ((count?.n ?? 0) >= 20) throw new ConflictException('活动追更任务已达20个');
+      const [row] = await tx.insert(jobs).values({ followId: follow.id, userId: follow.userId, bookId: follow.bookId, operation }).returning();
+      await tx
+        .update(follows)
+        .set({ nextCheckAt: sql`now() + interval '6 hours'` })
+        .where(eq(follows.id, follow.id));
+      return row!;
+    });
+  }
+
+  async latest(userId: number, bookId: number) {
+    const [row] = await this.db
+      .select()
+      .from(jobs)
+      .where(and(eq(jobs.userId, userId), eq(jobs.bookId, bookId)))
+      .orderBy(sql`${jobs.id} desc`)
+      .limit(1);
+    return row ?? null;
+  }
+
+  async due() {
+    return this.db
+      .select({
+        id: follows.id,
+        bookId: follows.bookId,
+        userId: follows.userId,
+        sourceStatus: follows.sourceStatus,
+        statusOverride: follows.statusOverride,
+        autoEnabled: follows.autoEnabled,
+        availableChapters: follows.availableChapters,
+      })
+      .from(follows)
+      .where(and(eq(follows.autoEnabled, true), sql`${follows.nextCheckAt} <= now()`))
+      .orderBy(follows.nextCheckAt, follows.id)
+      .limit(10);
+  }
+
+  async claim(workerId: string) {
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(814256, 1)`);
+      await tx
+        .update(jobs)
+        .set({ status: 'needs-you', error: '上次任务中断，请检查文件后重新发起', updatedAt: new Date(), workerId: null, leaseUntil: null })
+        .where(and(eq(jobs.status, 'running'), sql`${jobs.leaseUntil} < now()`));
+      const [running] = await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.status, 'running')).limit(1);
+      if (running) return null;
+      const [queued] = await tx.select().from(jobs).where(eq(jobs.status, 'queued')).orderBy(jobs.id).for('update', { skipLocked: true }).limit(1);
+      if (!queued) return null;
+      const [row] = await tx
+        .update(jobs)
+        .set({ status: 'running', workerId, updatedAt: new Date(), leaseUntil: sql`now() + interval '60 seconds'` })
+        .where(eq(jobs.id, queued.id))
+        .returning();
+      return row!;
+    });
+  }
+
+  async heartbeat(id: number, workerId: string) {
+    const [row] = await this.db
+      .update(jobs)
+      .set({ leaseUntil: sql`now() + interval '60 seconds'` })
+      .where(and(eq(jobs.id, id), eq(jobs.workerId, workerId), eq(jobs.status, 'running')))
+      .returning();
+    return row;
+  }
+
+  async progress(id: number, workerId: string, values: Pick<Partial<typeof jobs.$inferInsert>, 'phase' | 'done' | 'total'>) {
+    await this.db
+      .update(jobs)
+      .set({ ...values, updatedAt: new Date() })
+      .where(
+        and(
+          eq(jobs.id, id),
+          eq(jobs.workerId, workerId),
+          eq(jobs.status, 'running'),
+          values.phase ? sql`${jobs.phase} <> 'committing'` : eq(jobs.phase, 'downloading'),
+        ),
+      );
+  }
+
+  async beginCommit(id: number, workerId: string) {
+    const [row] = await this.db
+      .update(jobs)
+      .set({ phase: 'committing', updatedAt: new Date() })
+      .where(and(eq(jobs.id, id), eq(jobs.workerId, workerId), eq(jobs.status, 'running'), eq(jobs.cancelRequested, false)))
+      .returning();
+    return row;
+  }
+
+  async defer(id: number, workerId: string) {
+    await this.db
+      .update(jobs)
+      .set({
+        status: sql`case when ${jobs.cancelRequested} then 'cancelled' else 'queued' end`,
+        phase: 'checking',
+        workerId: null,
+        leaseUntil: null,
+        done: 0,
+        total: null,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(jobs.id, id), eq(jobs.workerId, workerId), eq(jobs.status, 'running')));
+  }
+
+  async finish(id: number, workerId: string, status: 'completed' | 'failed' | 'needs-you' | 'cancelled', error: string | null = null) {
+    await this.db
+      .update(jobs)
+      .set({ status, error, workerId: null, leaseUntil: null, updatedAt: new Date() })
+      .where(and(eq(jobs.id, id), eq(jobs.workerId, workerId), eq(jobs.status, 'running')));
+  }
+
+  async cancel(id: number, userId: number) {
+    const [row] = await this.db
+      .update(jobs)
+      .set({
+        cancelRequested: true,
+        updatedAt: new Date(),
+        status: sql`case when ${jobs.status} = 'queued' then 'cancelled' else ${jobs.status} end`,
+      })
+      .where(and(eq(jobs.id, id), eq(jobs.userId, userId), inArray(jobs.status, ['queued', 'running']), sql`${jobs.phase} <> 'committing'`))
+      .returning();
+    return row;
+  }
+
+  private viewWhere(query: SourceCountQuery, view: SourceListQuery['view']) {
+    const condition =
+      view === 'queue'
+        ? inArray(jobs.status, ['queued', 'running'])
+        : view === 'needs-you'
+          ? eq(jobs.status, 'needs-you')
+          : view === 'failed'
+            ? and(eq(jobs.status, 'failed'), sql`${jobs.updatedAt} > ${query.cutoffAt}`)
+            : sql`(${jobs.status} in ('completed','cancelled') or (${jobs.status} = 'failed' and ${jobs.updatedAt} <= ${query.cutoffAt}))`;
+    return and(query.owner ? eq(jobs.userId, query.owner.id) : undefined, condition);
+  }
+
+  async pageForJobs(query: SourceListQuery) {
+    const rank = sql`case when ${jobs.status} = 'running' then 0 else 1 end`;
+    const columns: KeysetColumns = {
+      prefix:
+        query.view === 'queue'
+          ? [
+              { kind: 'number', expr: rank },
+              { kind: 'number', expr: sql`0` },
+            ]
+          : [{ kind: 'time', expr: sql`${jobs.updatedAt}` }],
+      suffix: query.view === 'queue' ? [{ kind: 'time', expr: sql`${jobs.createdAt}` }] : [],
+      id: { kind: 'number', expr: sql`${jobs.id}` },
+    };
+    const rows = await this.db
+      .select({
+        job: jobs,
+        name: users.username,
+        createdMicros: microseconds(sql`${jobs.createdAt}`),
+        updatedMicros: microseconds(sql`${jobs.updatedAt}`),
+      })
+      .from(jobs)
+      .innerJoin(users, eq(users.id, jobs.userId))
+      .where(and(this.viewWhere(query, query.view), query.after ? afterPosition(columns, query.view, query.after, query.typeIndex) : undefined))
+      .orderBy(...keysetOrder(columns, query.view))
+      .limit(query.limit);
+    return rows.map((row) => ({
+      ...row,
+      key: {
+        prefix: query.view === 'queue' ? [row.job.status === 'running' ? 0 : 1, 0] : [row.updatedMicros],
+        suffix: query.view === 'queue' ? [row.createdMicros] : [],
+        id: row.job.id,
+      },
+    }));
+  }
+
+  async countForJobs(query: SourceCountQuery) {
+    const [row] = await this.db
+      .select({
+        queue: sql<number>`count(*) filter (where ${jobs.status} in ('queued','running'))::int`,
+        needsYou: sql<number>`count(*) filter (where ${jobs.status} = 'needs-you')::int`,
+        failed: sql<number>`count(*) filter (where ${jobs.status} = 'failed' and ${jobs.updatedAt} > ${query.cutoffAt})::int`,
+        running: sql<number>`count(*) filter (where ${jobs.status} = 'running')::int`,
+        queued: sql<number>`count(*) filter (where ${jobs.status} = 'queued')::int`,
+      })
+      .from(jobs)
+      .where(
+        and(
+          query.owner ? eq(jobs.userId, query.owner.id) : undefined,
+          or(inArray(jobs.status, ['queued', 'running', 'needs-you']), and(eq(jobs.status, 'failed'), sql`${jobs.updatedAt} > ${query.cutoffAt}`)),
+        ),
+      );
+    return {
+      queue: row?.queue ?? 0,
+      needsYou: row?.needsYou ?? 0,
+      failed: row?.failed ?? 0,
+      running: row?.running ?? 0,
+      queued: row?.queued ?? 0,
+      paused: 0,
+    };
+  }
+}

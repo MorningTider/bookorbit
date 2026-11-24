@@ -18782,6 +18782,25 @@
           "error": "因错误停止。",
           "unknown-kind": "此服务器无法运行这种批量操作。"
         }
+      },
+      "book-follow": {
+        "label": "连载追更",
+        "title": "连载追更",
+        "kinds": {
+          "check": "检查更新",
+          "update": "更新章节",
+          "automatic": "每6小时自动检查并更新"
+        },
+        "phases": {
+          "checking": "检查目录",
+          "downloading": "下载源文件",
+          "validating": "校验章节",
+          "committing": "更新书籍"
+        },
+        "reasons": {
+          "review": "章节或文件发生变化，请到书籍详情核对。",
+          "failed": "追更失败，请到书籍详情查看错误。"
+        }
       }
     },
     "reasons": {
@@ -19462,5 +19481,45 @@
     "subtitle": "图书 AI 生成任务及其进度。",
     "settingsLink": "AI 设置",
     "sectionsLabel": "AI 功能"
+  },
+  "bookFollow": {
+    "title": "连载追更",
+    "description": "按原下载来源检查章节。已完结和状态未知默认不自动追更；明确完结时自动添加“已完结”标签。更新可能需要重新下载源文件，并保留原有阅读定位。",
+    "statusLabel": "连载状态",
+    "status": {
+      "unknown": "未知",
+      "ongoing": "连载中",
+      "completed": "已完结"
+    },
+    "chapters": "已映射 {count} 章",
+    "available": "待更新 {count} 章",
+    "source": "番茄原书编号",
+    "file": "更新文件",
+    "override": "手动指定状态",
+    "sourceStatus": "使用来源状态",
+    "auto": "每6小时自动检查并更新",
+    "save": "保存设置",
+    "check": "检查更新",
+    "update": "更新章节",
+    "jobs": "查看任务中心",
+    "loadError": "无法读取追更设置",
+    "saveError": "保存失败，请核对来源、文件及权限",
+    "jobError": "创建任务失败，请核对下载开关和章节映射",
+    "jobStatus": {
+      "queued": "等待中",
+      "running": "执行中",
+      "needs-you": "需要核对",
+      "completed": "已完成",
+      "failed": "失败",
+      "cancelled": "已取消"
+    },
+    "phases": {
+      "checking": "检查目录",
+      "downloading": "下载源文件",
+      "validating": "校验章节",
+      "committing": "更新书籍"
+    },
+    "recheck": "重新核对本地目录",
+    "disabledSource": "当前书源的下载开关已关闭，仍可关闭自动追更。"
   }
 }

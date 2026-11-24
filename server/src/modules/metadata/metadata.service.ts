@@ -854,6 +854,35 @@ export class MetadataService {
 
   // ── Tags ─────────────────────────────────────────────────────────────────────
 
+  async synchronizeCompletedTag(bookId: number, completed: boolean): Promise<void> {
+    const startedAt = Date.now();
+    this.logger.log(`[metadata.completed_tag] [start] bookId=${bookId} completed=${completed} - synchronizing explicit completion tag`);
+    try {
+      await this.db.transaction(async (tx) => {
+        await tx.execute(sql`select id from books where id = ${bookId} for update`);
+        const { dto } = await this.bookMetadataLockService.filterAutomatedBookUpdate(bookId, { tags: ['已完结'] }, tx);
+        if (!dto.tags?.includes('已完结')) return;
+        if (completed) {
+          await tx.insert(tags).values({ name: '已完结' }).onConflictDoNothing();
+          const [tag] = await tx.select({ id: tags.id }).from(tags).where(eq(tags.name, '已完结')).limit(1);
+          if (tag) await tx.insert(bookTags).values({ bookId, tagId: tag.id, origin: 'serialization' }).onConflictDoNothing();
+        } else {
+          const [tag] = await tx.select({ id: tags.id }).from(tags).where(eq(tags.name, '已完结')).limit(1);
+          if (tag)
+            await tx.delete(bookTags).where(and(eq(bookTags.bookId, bookId), eq(bookTags.tagId, tag.id), eq(bookTags.origin, 'serialization')));
+        }
+      });
+      this.logger.log(
+        `[metadata.completed_tag] [end] bookId=${bookId} completed=${completed} durationMs=${Date.now() - startedAt} - completion tag synchronized`,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `[metadata.completed_tag] [fail] bookId=${bookId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - completion tag synchronization failed`,
+      );
+      throw error;
+    }
+  }
+
   async replaceTags(bookId: number, userTags: string[], options: RelationMutationOptions = {}) {
     const uniqueTags = this.normalizeUniqueRelationNames(userTags);
 
@@ -1011,6 +1040,7 @@ export class MetadataService {
   }
 
   private async replaceTagsInExecutor(executor: RelationMutationExecutor, bookId: number, uniqueTags: string[]): Promise<void> {
+    await executor.execute(sql`select id from books where id = ${bookId} for update`);
     await executor.delete(bookTags).where(eq(bookTags.bookId, bookId));
     await this.addTagsInExecutor(executor, bookId, uniqueTags);
   }
