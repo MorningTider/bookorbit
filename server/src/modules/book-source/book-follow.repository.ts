@@ -260,7 +260,7 @@ export class BookFollowRepository {
         query.view === 'queue'
           ? [
               { kind: 'number', expr: rank },
-              { kind: 'number', expr: sql`0` },
+              { kind: 'number', expr: sql`0::integer` },
             ]
           : [{ kind: 'time', expr: sql`${jobs.updatedAt}` }],
       suffix: query.view === 'queue' ? [{ kind: 'time', expr: sql`${jobs.createdAt}` }] : [],

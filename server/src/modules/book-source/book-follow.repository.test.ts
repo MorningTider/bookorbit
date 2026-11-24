@@ -111,6 +111,19 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
     expect((await repository.countForJobs(query)).queue).toBe(0);
     expect((await repository.countForJobs({ ...query, owner: { id: 2, ownerless: false } })).queue).toBe(1);
   });
+  it('lists and paginates the queue with running tasks first and ownership enforced', async () => {
+    const one = await follow();
+    const two = await follow(1, 11, 21);
+    const running = await repository.enqueue(one, 'check');
+    await repository.claim('worker');
+    const queued = await repository.enqueue(two, 'check');
+    const query = { view: 'queue' as const, owner: { id: 1, ownerless: false }, cutoffAt: new Date(0), after: null, typeIndex: 11, limit: 1 };
+    const first = await repository.pageForJobs(query);
+    expect(first.map((row) => row.job.id)).toEqual([running.id]);
+    const second = await repository.pageForJobs({ ...query, after: { ...first[0]!.key, typeIndex: 11 } });
+    expect(second.map((row) => row.job.id)).toEqual([queued.id]);
+    expect(await repository.pageForJobs({ ...query, owner: { id: 2, ownerless: false } })).toEqual([]);
+  });
   it('adds an idempotent system tag and retracts only its own association', async () => {
     await metadata.synchronizeCompletedTag(10, true);
     await metadata.synchronizeCompletedTag(10, true);
