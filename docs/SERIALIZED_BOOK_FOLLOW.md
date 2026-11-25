@@ -103,3 +103,11 @@ pnpm --dir client validate:styles
 历史来源状态分批检查脚本 local/follow-20261124/backfill-source-status.py 已准备，仅针对听雨书斋 library_id=2 的原始番茄导入身份，每批25条，通过现有权限 API 保存并检查，跳过手动状态覆盖和正在自动追更的订阅，不请求正文更新。脚本尚未执行。
 
 部署连接100.86.77.124:1022及192.168.50.235:1022均未连通，本轮不能记为已部署，生产仍为3.9.0-10071；历史书籍未补查，三个旧提醒未在生产清理。
+
+## 2026-11-25 第二轮修复正式部署完成
+
+3.9.0-10073 已安装，DSM 返回 beta=false、running、installReboot=false。Tailscale 上传中断后通过已授权内网192.168.50.235完成安装。来源29903698，原生PG18隔离22项、最终正式接口14项通过，书库124本。正式包SHA256：a5f051b574545009dd0aa2c3489b1008be59ea21113b0d3b0d78ab35dc2fbed3。
+
+历史补查脚本已在新版本执行：25本原始番茄来源书，24本确认完结并正常完成检查，1本来源连载中，0失败、0未知、0跳过；全部autoEnabled=false，未请求正文更新。来源书籍183《追凶神探》的3条旧needs-you已归档为cancelled历史，新检查completed；184《追凶神探2》检查completed。
+
+剩余bookId77《来自一位盗墓者的自传》保留1条needs-you，原因为文件书名与原来源不同，可能为分册或其他版本；未强行建立映射或改写正文。补查范围是library_id=2的原始番茄导入身份，不把无来源书或其他提供商条目据标签推断为完结。证据：local/follow-20261124/api-10073.json、backfill-source-status.ndjson、native-follow-status-report.json。
