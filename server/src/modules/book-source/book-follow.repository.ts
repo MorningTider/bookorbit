@@ -222,10 +222,19 @@ export class BookFollowRepository {
   }
 
   async finish(id: number, workerId: string, status: 'completed' | 'failed' | 'needs-you' | 'cancelled', error: string | null = null) {
-    await this.db
-      .update(jobs)
-      .set({ status, error, workerId: null, leaseUntil: null, updatedAt: new Date() })
-      .where(and(eq(jobs.id, id), eq(jobs.workerId, workerId), eq(jobs.status, 'running')));
+    await this.db.transaction(async (tx) => {
+      const [finished] = await tx
+        .update(jobs)
+        .set({ status, error, workerId: null, leaseUntil: null, updatedAt: new Date() })
+        .where(and(eq(jobs.id, id), eq(jobs.workerId, workerId), eq(jobs.status, 'running')))
+        .returning({ userId: jobs.userId, followId: jobs.followId });
+      if (finished && status === 'completed') {
+        await tx
+          .update(jobs)
+          .set({ status: 'cancelled', updatedAt: new Date() })
+          .where(and(eq(jobs.userId, finished.userId), eq(jobs.followId, finished.followId), eq(jobs.status, 'needs-you'), sql`${jobs.id} < ${id}`));
+      }
+    });
   }
 
   async cancel(id: number, userId: number) {

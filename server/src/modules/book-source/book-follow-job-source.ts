@@ -44,7 +44,14 @@ export class BookFollowJobSource implements JobSource<FollowJobRow>, OnModuleIni
         kind: job.operation,
         shape: 'job',
         status: job.status as JobStatus,
-        reason: job.status === 'needs-you' ? 'review' : job.status === 'failed' ? 'failed' : null,
+        reason:
+          job.status === 'needs-you'
+            ? job.error === '目录包含受限章节，未更新原文件'
+              ? 'restricted'
+              : 'review'
+            : job.status === 'failed'
+              ? 'failed'
+              : null,
         phase: job.status === 'running' ? job.phase : null,
         done: job.done,
         total: job.total,

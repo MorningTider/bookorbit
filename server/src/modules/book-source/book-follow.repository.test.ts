@@ -124,6 +124,20 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
     expect(second.map((row) => row.job.id)).toEqual([queued.id]);
     expect(await repository.pageForJobs({ ...query, owner: { id: 2, ownerless: false } })).toEqual([]);
   });
+  it('archives earlier review tasks only after a successful recheck of the same subscription', async () => {
+    const row = await follow();
+    const old = await repository.enqueue(row, 'check');
+    await repository.claim('worker');
+    await repository.finish(old.id, 'worker', 'needs-you', '目录包含受限章节，未更新原文件');
+    const next = await repository.enqueue(row, 'check');
+    await repository.claim('worker');
+    await repository.finish(next.id, 'wrong-worker', 'completed');
+    expect((await pool.query('SELECT status FROM book_follow_jobs WHERE id=$1', [old.id])).rows[0].status).toBe('needs-you');
+    await repository.finish(next.id, 'worker', 'completed');
+    const archived = (await pool.query('SELECT status,error FROM book_follow_jobs WHERE id=$1', [old.id])).rows[0];
+    expect(archived.status).toBe('cancelled');
+    expect(archived.error).toContain('受限章节');
+  });
   it('adds an idempotent system tag and retracts only its own association', async () => {
     await metadata.synchronizeCompletedTag(10, true);
     await metadata.synchronizeCompletedTag(10, true);

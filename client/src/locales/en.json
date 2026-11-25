@@ -18997,7 +18997,8 @@
         },
         "reasons": {
           "review": "Chapters or files changed. Review the book details.",
-          "failed": "Update failed. Open the book details for the error."
+          "failed": "Update failed. Open the book details for the error.",
+          "restricted": "The source catalog contains restricted chapters. The local file was not updated; completion status is unaffected. Review the book details."
         }
       }
     },
