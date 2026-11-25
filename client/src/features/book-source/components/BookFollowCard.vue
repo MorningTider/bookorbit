@@ -43,6 +43,8 @@ const completed = computed(() => response.value?.follow?.effectiveStatus === 'co
       <span v-if="response?.follow">{{ t('bookFollow.chapters', { count: response.follow.chapterCount }) }}</span>
       <span v-if="response?.follow?.availableChapters">{{ t('bookFollow.available', { count: response.follow.availableChapters }) }}</span>
     </div>
+    <p v-if="completed" class="mt-2 text-sm text-muted-foreground">{{ t('bookFollow.completedHint') }}</p>
+    <p v-else-if="response?.follow?.effectiveStatus !== 'ongoing'" class="mt-2 text-sm text-muted-foreground">{{ t('bookFollow.unknownHint') }}</p>
     <details v-if="canEdit && props.editable" :open="!completed || active || Boolean(response?.follow?.availableChapters)">
       <summary class="mt-3 cursor-pointer text-sm text-muted-foreground">{{ t('bookFollow.settings') }}</summary>
       <form class="mt-3 grid gap-3 sm:grid-cols-2" @submit.prevent="save">

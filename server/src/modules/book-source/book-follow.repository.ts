@@ -228,7 +228,7 @@ export class BookFollowRepository {
         .set({ status, error, workerId: null, leaseUntil: null, updatedAt: new Date() })
         .where(and(eq(jobs.id, id), eq(jobs.workerId, workerId), eq(jobs.status, 'running')))
         .returning({ userId: jobs.userId, followId: jobs.followId });
-      if (finished && status === 'completed') {
+      if (finished && (status === 'completed' || status === 'needs-you')) {
         await tx
           .update(jobs)
           .set({ status: 'cancelled', updatedAt: new Date() })

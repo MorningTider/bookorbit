@@ -46,7 +46,7 @@ export class BookFollowJobSource implements JobSource<FollowJobRow>, OnModuleIni
         status: job.status as JobStatus,
         reason:
           job.status === 'needs-you'
-            ? job.error === '目录包含受限章节，未更新原文件'
+            ? ['目录包含受限章节，未更新原文件', '新增目录包含受限章节，未更新原文件'].includes(job.error ?? '')
               ? 'restricted'
               : 'review'
             : job.status === 'failed'

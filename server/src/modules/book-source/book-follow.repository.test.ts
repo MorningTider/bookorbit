@@ -138,6 +138,20 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
     expect(archived.status).toBe('cancelled');
     expect(archived.error).toContain('受限章节');
   });
+  it('keeps only the latest review task for each user subscription', async () => {
+    const row = await follow();
+    const first = await repository.enqueue(row, 'check');
+    await repository.claim('worker');
+    await repository.finish(first.id, 'worker', 'needs-you', 'restriction');
+    const second = await repository.enqueue(row, 'check');
+    await repository.claim('worker');
+    await repository.finish(second.id, 'worker', 'needs-you', 'restriction');
+    const rows = (await pool.query('SELECT id,status FROM book_follow_jobs ORDER BY id')).rows;
+    expect(rows).toEqual([
+      { id: first.id, status: 'cancelled' },
+      { id: second.id, status: 'needs-you' },
+    ]);
+  });
   it('adds an idempotent system tag and retracts only its own association', async () => {
     await metadata.synchronizeCompletedTag(10, true);
     await metadata.synchronizeCompletedTag(10, true);

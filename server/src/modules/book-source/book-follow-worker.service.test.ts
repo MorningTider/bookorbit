@@ -131,6 +131,15 @@ describe('book follow worker orchestration', () => {
     expect(metadata.synchronizeCompletedTag).toHaveBeenCalledWith(10, true);
     expect(commits.replace).not.toHaveBeenCalled();
   });
+  it('confirms a completed unsubscribed book without mapping or flagging old restricted chapters', async () => {
+    repo.target.mockResolvedValue({ ...follow, autoEnabled: false, chapters: [] });
+    catalogs.fetch.mockResolvedValue({ status: 'completed', statusEvidence: '已完结', restrictedChapters: 1, chapters });
+    await run();
+    expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed');
+    expect(repo.patch).toHaveBeenCalledWith(2, 1, { reviewReason: null, autoEnabled: false, nextCheckAt: null });
+    expect(tomato.download).not.toHaveBeenCalled();
+    expect(commits.replace).not.toHaveBeenCalled();
+  });
   it('does not schedule unknown, complete or manually completed subscriptions', async () => {
     repo.due.mockResolvedValue([
       { ...follow, sourceStatus: 'unknown' },

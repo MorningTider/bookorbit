@@ -3,6 +3,7 @@ export type SerializationStatus = "unknown" | "ongoing" | "completed";
 export interface FollowChapter {
   id: string;
   title: string;
+  restricted?: boolean;
 }
 
 export interface FollowCatalog {

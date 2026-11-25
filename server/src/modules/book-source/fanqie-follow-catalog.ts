@@ -64,9 +64,10 @@ export function parseFanqieFollowCatalog(html: string, sourceBookId: string): Fo
         throw new BadGatewayException('番茄章节标题无效');
       ids.add(chapter.itemId);
       if (ids.size > 10000) throw new BadGatewayException('番茄目录超过10000章');
-      if (chapter.needPay !== 0 || chapter.isChapterLock !== false || chapter.isPaidPublication !== false || chapter.isPaidStory !== false)
-        restrictedChapters++;
-      chapters.push({ id: chapter.itemId, title: chapter.title.trim() });
+      const restricted =
+        chapter.needPay !== 0 || chapter.isChapterLock !== false || chapter.isPaidPublication !== false || chapter.isPaidStory !== false;
+      if (restricted) restrictedChapters++;
+      chapters.push({ id: chapter.itemId, title: chapter.title.trim(), ...(restricted ? { restricted: true } : {}) });
     }
   }
   if (!chapters.length || page.chapterTotal !== chapters.length) throw new BadGatewayException('番茄目录数量不完整');

@@ -162,7 +162,11 @@ export class BookFollowWorker implements OnModuleDestroy {
         statusEvidence: catalog.statusEvidence,
         checkedAt: new Date(),
       });
-      if (catalog.restrictedChapters) throw new ConflictException('目录包含受限章节，未更新原文件');
+      if (job.operation === 'check' && !follow.autoEnabled && effectiveSerializationStatus(catalog.status, follow.statusOverride) === 'completed') {
+        await this.repository.patch(follow.id, job.userId, { reviewReason: null, autoEnabled: false, nextCheckAt: null });
+        await this.repository.finish(job.id, this.workerId, 'completed');
+        return;
+      }
       let baseline = follow.chapters;
       if (!baseline.length) {
         baseline = await establishFollowBaseline(file.absolutePath, catalog);
@@ -190,6 +194,11 @@ export class BookFollowWorker implements OnModuleDestroy {
         await this.repository.finish(job.id, this.workerId, 'completed');
         return;
       }
+      if (
+        comparison.added.some((chapter) => chapter.restricted) ||
+        (catalog.restrictedChapters && !catalog.chapters.some((chapter) => chapter.restricted !== undefined))
+      )
+        throw new ConflictException('新增目录包含受限章节，未更新原文件');
       const parent = join(this.storage.appDataPath, 'follow-staging');
       await mkdir(parent, { recursive: true, mode: 0o700 });
       directory = await mkdtemp(join(parent, `${job.id}-`));

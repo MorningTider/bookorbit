@@ -19522,6 +19522,8 @@
     },
     "recheck": "Recheck local chapter mapping",
     "disabledSource": "Downloads from this provider are disabled. You can still turn off automatic updates.",
-    "settings": "Follow settings"
+    "settings": "Follow settings",
+    "completedHint": "Completed books are not checked on a schedule. Source status does not verify local content completeness.",
+    "unknownHint": "Check the source status first. Automatic updates are available for ongoing books."
   }
 }
