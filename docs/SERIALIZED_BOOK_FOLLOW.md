@@ -83,3 +83,9 @@ pnpm --dir client validate:styles
 ```
 
 追更数据库测试需先设置 `BOOK_FOLLOW_TEST_DATABASE_URL`，只接受 localhost 或 127.0.0.1 上名为 `bookorbit_follow_test` 的隔离库，不可指向正式数据库。前端检查逐一构建 app、node 和 vitest 项目，使用仓库脚本同等的 6GB 堆限制，避免只检查无源文件的根引用配置。
+
+## 2026-11-25 完结状态修复待部署
+
+提交 861261e3 修复受限章节使来源完结状态未保存的问题：来源状态、证据和检查时间在目录映射及访问限制校验之前保存，正文仍受原校验保护。已完结默认收起设置，状态和需要核对的提示保留，有新增章节或活动任务时展开。后端相关 9 项、前端相关 6 项、类型检查和 Linux 原生载荷构建通过。
+
+新载荷位于 local/synology-native/stages/v39-follow-completion-complete，尚未部署；原 SSH 连接断开，100.86.77.124:1022 重连超时。生产仍为 3.9.0-10069，不能将本机构建标作已上线。
