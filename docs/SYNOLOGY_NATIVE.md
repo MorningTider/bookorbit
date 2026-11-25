@@ -738,3 +738,9 @@ Linux 原生载荷构建、30 项前端测试、5 项验收脚本测试通过。
 已通过 100.86.77.124 安装，DSM 确认 beta=false、running、installReboot=false。正式接口 14 项全部通过，书库 124 本。来源提交 3fb59465，原生 PG18 受控来源隔离验收 20 项通过。首个支持来源为番茄，周期追更默认关闭；支持完结标签、保留旧章节追加和任务中心。维护与升级必验项见 [BO-C11](SERIALIZED_BOOK_FOLLOW.md)。
 
 正式包 SHA256：f4254f0e07eb1d860f27b36c7cc3e20aedbabba2bc6fabc2049bc977933e3c59。验收期间观察到 NAS 自行重启，PostgreSQL 未启动后已恢复；本任务未执行 NAS 重启。升级期间有原书系列及阅读记录变化，未回滚这些变化。
+
+## 2026-11-25：3.9.0-10071 完结状态与待处理任务修复
+
+已通过 100.86.77.124 安装，DSM 返回 beta=false、running、installReboot=false。来源提交 4d8dfe63，原生 PG18 隔离22项、最终正式接口14项通过，书库124本。实际核对《追凶神探》已显示 completed，未请求正文更新；目录限制仍保留待处理，不伪装为解决。修复内容和证据见 [BO-C11](SERIALIZED_BOOK_FOLLOW.md)。
+
+正式包 SHA256：eebed10005853bcd24dc3417d7ec5b20271cc9d365ff6ea75bd4d2d9a8d98486。
