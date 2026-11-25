@@ -93,3 +93,13 @@ pnpm --dir client validate:styles
 本机 PostgreSQL 及 worker 19 项测试通过，前端相关 6 项、类型检查、ESLint 和 Linux 原生构建通过。群晖原生 PG18 受控样本隔离 22 项通过，含受限状态保留和成功核对归档。安装验收包后正式接口 14 项通过，书库 124 本。实际对书籍 183《追凶神探》执行一次 check：sourceStatus=completed、effectiveStatus=completed、任务因受限保持 needs-you，未请求正文更新。
 
 最终交付正式包 3.9.0-10071，SHA256 eebed10005853bcd24dc3417d7ec5b20271cc9d365ff6ea75bd4d2d9a8d98486。已安装到群晖，DSM 确认 beta=false、running、installReboot=false；最终正式接口 14 项全部通过。
+
+## 2026-11-25 第二轮修复待部署
+
+来源提交 29903698：确认已完结且未开启追更的手动 check 仅确认来源状态、清理旧提醒，不建立正文映射、不因目录限制产生 needs-you。界面说明完结不自动追更、未知须先检查，并明确来源状态不等于本地全文完整性验证。目录解析保存逐章 restricted 标记，仅在更新新增章节时检查相关限制，旧章节限制不再一票阻断；缺少逐章标记的旧适配结果仍保守阻止下载。
+
+同一用户同一订阅的新 needs-you 会将旧 needs-you 移入 cancelled 历史，保留原错误，避免重复提醒累积；成功检查仍归档旧记录。验证：worker 与目录解析15项、本机专用 PostgreSQL11项、前端相关6项通过；ESLint、前端类型检查和 Linux 原生构建完成。载荷 local/synology-native/stages/v39-follow-status-complete。
+
+历史来源状态分批检查脚本 local/follow-20261124/backfill-source-status.py 已准备，仅针对听雨书斋 library_id=2 的原始番茄导入身份，每批25条，通过现有权限 API 保存并检查，跳过手动状态覆盖和正在自动追更的订阅，不请求正文更新。脚本尚未执行。
+
+部署连接100.86.77.124:1022及192.168.50.235:1022均未连通，本轮不能记为已部署，生产仍为3.9.0-10071；历史书籍未补查，三个旧提醒未在生产清理。
