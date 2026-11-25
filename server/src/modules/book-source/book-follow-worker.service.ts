@@ -157,6 +157,11 @@ export class BookFollowWorker implements OnModuleDestroy {
       // Unknown is absence of evidence, not evidence that a previously completed book reopened.
       if (catalog.status !== 'unknown')
         await this.metadata.synchronizeCompletedTag(job.bookId, effectiveSerializationStatus(catalog.status, follow.statusOverride) === 'completed');
+      await this.repository.patch(follow.id, job.userId, {
+        sourceStatus: catalog.status,
+        statusEvidence: catalog.statusEvidence,
+        checkedAt: new Date(),
+      });
       if (catalog.restrictedChapters) throw new ConflictException('目录包含受限章节，未更新原文件');
       let baseline = follow.chapters;
       if (!baseline.length) {

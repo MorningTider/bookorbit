@@ -19520,6 +19520,7 @@
       "committing": "更新书籍"
     },
     "recheck": "重新核对本地目录",
-    "disabledSource": "当前书源的下载开关已关闭，仍可关闭自动追更。"
+    "disabledSource": "当前书源的下载开关已关闭，仍可关闭自动追更。",
+    "settings": "追更设置"
   }
 }

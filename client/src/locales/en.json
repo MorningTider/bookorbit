@@ -19520,6 +19520,7 @@
       "committing": "Updating book"
     },
     "recheck": "Recheck local chapter mapping",
-    "disabledSource": "Downloads from this provider are disabled. You can still turn off automatic updates."
+    "disabledSource": "Downloads from this provider are disabled. You can still turn off automatic updates.",
+    "settings": "Follow settings"
   }
 }

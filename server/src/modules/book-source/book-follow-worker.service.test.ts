@@ -124,6 +124,13 @@ describe('book follow worker orchestration', () => {
     expect(metadata.synchronizeCompletedTag).not.toHaveBeenCalled();
     expect(commits.replace).not.toHaveBeenCalled();
   });
+  it('persists completion status even when restricted chapters prevent file updates', async () => {
+    catalogs.fetch.mockResolvedValue({ status: 'completed', statusEvidence: '已完结', restrictedChapters: 1, chapters });
+    await run();
+    expect(repo.patch).toHaveBeenCalledWith(2, 1, expect.objectContaining({ sourceStatus: 'completed', statusEvidence: '已完结' }));
+    expect(metadata.synchronizeCompletedTag).toHaveBeenCalledWith(10, true);
+    expect(commits.replace).not.toHaveBeenCalled();
+  });
   it('does not schedule unknown, complete or manually completed subscriptions', async () => {
     repo.due.mockResolvedValue([
       { ...follow, sourceStatus: 'unknown' },
