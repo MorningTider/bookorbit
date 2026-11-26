@@ -121,6 +121,7 @@ export async function appendFollowEpub(
   output: string,
   baseline: FollowChapterSnapshot[],
   catalog: FollowCatalog,
+  wordCounts: ReadonlyMap<string, number> = new Map(),
 ) {
   const old = await open(original);
   const next = await open(incoming);
@@ -140,6 +141,14 @@ export async function appendFollowEpub(
         .digest('hex') !== saved.sha256
     )
       throw new ConflictException('已有章节被修订或本地文件已修改，需要人工核对');
+  }
+  for (const chapter of nextSnapshot.slice(baseline.length)) {
+    if (!chapter.webReaderLocked) continue;
+    const expected = wordCounts.get(chapter.id);
+    const $ = load((await next.read(chapter.href)).toString('utf8'), { xml: true });
+    $('h1,h2,h3').first().remove();
+    const actual = $('body').text().replace(/\s/g, '').length;
+    if (!expected || actual !== expected) throw new ConflictException('新增章节正文与来源字数不符，可能为预览或不完整内容，未更新原文件');
   }
   if (next.spine.length <= old.spine.length || old.spine.some((item, i) => next.spine[i]?.path !== item.path || next.spine[i]?.id !== item.id))
     throw new ConflictException('新文件阅读顺序不是原目录的追加');

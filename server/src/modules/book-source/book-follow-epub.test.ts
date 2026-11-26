@@ -81,6 +81,16 @@ describe('EPUB follow append integrity', () => {
     expect(await establishFollowBaseline(await fixture('volume.epub', 3, { volumeText: '' }), catalog)).toHaveLength(3);
     await expect(establishFollowBaseline(await fixture('volume-body.epub', 3, { volumeText: '<p>实际正文</p>' }), catalog)).rejects.toThrow();
   });
+  it('requires exact full-body source word counts for new web-preview chapters', async () => {
+    const original = await fixture('word-old.epub', 2);
+    const incoming = await fixture('word-new.epub', 3);
+    const baseline = await establishFollowBaseline(original, catalog);
+    const withPreview = { ...catalog, chapters: catalog.chapters.map((chapter, i) => (i === 2 ? { ...chapter, webReaderLocked: true } : chapter)) };
+    const output = join(directory, 'word-output.epub');
+    await expect(appendFollowEpub(original, incoming, output, baseline, withPreview)).rejects.toThrow('字数');
+    await expect(appendFollowEpub(original, incoming, output, baseline, withPreview, new Map([['103', 2382]]))).rejects.toThrow('字数');
+    expect(await appendFollowEpub(original, incoming, output, baseline, withPreview, new Map([['103', 4]]))).toHaveLength(3);
+  });
   it('verifies an old title against the source file without changing original bytes', async () => {
     const original = await fixture('alias.epub', 2, { title: '旧书名' });
     const reference = await fixture('reference.epub', 3);

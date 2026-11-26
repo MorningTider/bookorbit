@@ -1,8 +1,9 @@
-import { BadGatewayException, Injectable } from '@nestjs/common';
+import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { load } from 'cheerio';
-import type { FollowCatalog } from '@bookorbit/types';
+import type { FollowCatalog, FollowChapter } from '@bookorbit/types';
 import { safeFetch } from '../../common/utils/safe-fetch';
 import { readBoundedText } from '../../common/utils/bounded-response';
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { tomatoBookId } from './tomato-protocol';
 
 function record(value: unknown): Record<string, unknown> {
@@ -65,9 +66,14 @@ export function parseFanqieFollowCatalog(html: string, sourceBookId: string): Fo
       ids.add(chapter.itemId);
       if (ids.size > 10000) throw new BadGatewayException('番茄目录超过10000章');
       const restricted =
-        chapter.needPay !== 0 || chapter.isChapterLock !== false || chapter.isPaidPublication !== false || chapter.isPaidStory !== false;
+        chapter.needPay !== 0 || typeof chapter.isChapterLock !== 'boolean' || chapter.isPaidPublication !== false || chapter.isPaidStory !== false;
       if (restricted) restrictedChapters++;
-      chapters.push({ id: chapter.itemId, title: chapter.title.trim(), ...(restricted ? { restricted: true } : {}) });
+      chapters.push({
+        id: chapter.itemId,
+        title: chapter.title.trim(),
+        ...(restricted ? { restricted: true } : {}),
+        ...(chapter.isChapterLock === true ? { webReaderLocked: true } : {}),
+      });
     }
   }
   if (!chapters.length || page.chapterTotal !== chapters.length) throw new BadGatewayException('番茄目录数量不完整');
@@ -87,8 +93,55 @@ export function parseFanqieFollowCatalog(html: string, sourceBookId: string): Fo
   };
 }
 
+export function parseFanqieChapterWordCount(html: string, sourceBookId: string, chapter: FollowChapter): number {
+  const $ = load(html);
+  const script = $('script')
+    .toArray()
+    .filter((node) => $(node).text().includes('window.__INITIAL_STATE__='));
+  if (script.length !== 1) throw new BadGatewayException('章节访问状态无法确认');
+  const data = record(record(initialState($(script[0]!).text()).reader).chapterData);
+  if (data.bookId !== sourceBookId || data.itemId !== chapter.id || data.title !== chapter.title)
+    throw new BadGatewayException('章节访问信息与来源不匹配');
+  if (data.needPay !== 0 || data.isPaidPublication !== false || data.isPaidStory !== false || typeof data.isChapterLock !== 'boolean')
+    throw new BadGatewayException('新增章节需要额外访问权限，未更新原文件');
+  const expected = Number(data.chapterWordNumber);
+  if (!/^\d+$/.test(String(data.chapterWordNumber)) || !Number.isSafeInteger(expected) || expected < 1 || expected > 2000000)
+    throw new BadGatewayException('新增章节字数无法确认，未更新原文件');
+  return expected;
+}
+
 @Injectable()
 export class FanqieFollowCatalog {
+  private readonly logger = new Logger(FanqieFollowCatalog.name);
+  async chapterWordCount(sourceBookId: string, chapter: FollowChapter, signal: AbortSignal): Promise<number> {
+    tomatoBookId(sourceBookId);
+    if (!/^[1-9]\d{0,24}$/.test(chapter.id)) throw new BadGatewayException('番茄章节编号无效');
+    const started = Date.now();
+    this.logger.log(`[book_source.chapter_access] [start] sourceBookId=${sourceBookId} chapterId=${chapter.id} - chapter access check started`);
+    try {
+      const response = await safeFetch(
+        `https://fanqienovel.com/reader/${chapter.id}`,
+        {
+          redirect: 'error',
+          signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+          headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'text/html' },
+        },
+        { pinResolvedAddress: true },
+      );
+      if (!response.ok) throw new BadGatewayException(`章节访问检查失败 (HTTP ${response.status})`);
+      const wordCount = parseFanqieChapterWordCount(await readBoundedText(response, 4 * 1024 * 1024), sourceBookId, chapter);
+      this.logger.log(
+        `[book_source.chapter_access] [end] sourceBookId=${sourceBookId} chapterId=${chapter.id} durationMs=${Date.now() - started} wordCount=${wordCount} - chapter access check ended`,
+      );
+      return wordCount;
+    } catch (error) {
+      this.logger.warn(
+        `[book_source.chapter_access] [fail] sourceBookId=${sourceBookId} chapterId=${chapter.id} durationMs=${Date.now() - started} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - chapter access check failed`,
+      );
+      throw error;
+    }
+  }
+
   async fetch(sourceBookId: string, signal: AbortSignal): Promise<FollowCatalog> {
     tomatoBookId(sourceBookId);
     const response = await safeFetch(

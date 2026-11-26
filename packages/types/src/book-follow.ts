@@ -20,6 +20,7 @@ export interface FollowChapter {
   id: string;
   title: string;
   restricted?: boolean;
+  webReaderLocked?: boolean;
 }
 
 export interface FollowCatalog {

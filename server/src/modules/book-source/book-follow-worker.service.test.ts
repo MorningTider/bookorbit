@@ -37,7 +37,7 @@ describe('book follow worker orchestration', () => {
   const versions = { fileVersion: vi.fn() };
   const commits = { replace: vi.fn() };
   const policy = { assertEnabled: vi.fn() };
-  const catalogs = { fetch: vi.fn() };
+  const catalogs = { fetch: vi.fn(), chapterWordCount: vi.fn() };
   const tomato = { download: vi.fn() };
   let worker: BookFollowWorker;
   beforeEach(async () => {
@@ -78,6 +78,19 @@ describe('book follow worker orchestration', () => {
     await worker.tick();
     await vi.waitFor(() => expect(repo.finish).toHaveBeenCalled());
   }
+  it('checks web-preview chapter access before downloading and preserves the file on failure', async () => {
+    repo.claim.mockResolvedValue({ ...job, operation: 'update' });
+    catalogs.fetch.mockResolvedValue({
+      status: 'ongoing',
+      restrictedChapters: 0,
+      chapters: [...chapters, { id: '102', title: '新章', webReaderLocked: true }],
+    });
+    catalogs.chapterWordCount.mockRejectedValue(new Error('access denied'));
+    await run();
+    expect(catalogs.chapterWordCount).toHaveBeenCalledWith(follow.sourceBookId, expect.objectContaining({ id: '102' }), expect.any(AbortSignal));
+    expect(tomato.download).not.toHaveBeenCalled();
+    expect(commits.replace).not.toHaveBeenCalled();
+  });
   it('tags explicitly completed books and stops a caught-up subscription without downloading or changing files', async () => {
     await run();
     expect(metadata.synchronizeSerializationTags).toHaveBeenCalledWith(10, 'completed');

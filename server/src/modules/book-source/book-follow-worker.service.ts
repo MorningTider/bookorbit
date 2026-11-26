@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { chmod, copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createReadStream } from 'node:fs';
+import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import { storageConfig } from '../../config/config';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AuthService } from '../auth/auth.service';
@@ -226,6 +227,13 @@ export class BookFollowWorker implements OnModuleDestroy {
         (catalog.restrictedChapters && !catalog.chapters.some((chapter) => chapter.restricted !== undefined))
       )
         throw new ConflictException('新增目录包含受限章节，未更新原文件');
+      const wordCounts = new Map(
+        await mapWithConcurrency(
+          comparison.added.filter((chapter) => chapter.webReaderLocked),
+          3,
+          async (chapter) => [chapter.id, await this.catalogs.chapterWordCount(follow.sourceBookId, chapter, signal)] as const,
+        ),
+      );
       const parent = join(this.storage.appDataPath, 'follow-staging');
       await mkdir(parent, { recursive: true, mode: 0o700 });
       directory ??= await mkdtemp(join(parent, `${job.id}-`));
@@ -242,7 +250,7 @@ export class BookFollowWorker implements OnModuleDestroy {
       await writeFile(incoming, downloaded.content, { mode: 0o600 });
       const fresh = await this.catalogs.fetch(follow.sourceBookId, signal);
       if (JSON.stringify(fresh.chapters) !== JSON.stringify(catalog.chapters)) throw new ConflictException('下载期间源目录已变化，请重新检查');
-      const snapshot = await appendFollowEpub(file.absolutePath, incoming, output, baseline, catalog);
+      const snapshot = await appendFollowEpub(file.absolutePath, incoming, output, baseline, catalog, wordCounts);
       signal.throwIfAborted();
       const currentUser = await this.user(job.userId, job.bookId);
       const currentJob = await this.repository.heartbeat(job.id, this.workerId);

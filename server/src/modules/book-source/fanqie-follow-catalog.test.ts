@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseFanqieFollowCatalog } from './fanqie-follow-catalog';
+import { parseFanqieFollowCatalog, parseFanqieChapterWordCount } from './fanqie-follow-catalog';
 
 const bookId = '6985039308499454990';
 const chapter = { itemId: '7667155509568343064', title: '第一章', needPay: 0, isChapterLock: false, isPaidPublication: false, isPaidStory: false };
@@ -30,7 +30,7 @@ describe('Fanqie follow catalogue contract', () => {
   it('treats unknown or restricted chapter access as restricted, without silently dropping chapters', () => {
     for (const value of [
       { ...chapter, needPay: 1 },
-      { ...chapter, isChapterLock: true },
+      { ...chapter, isChapterLock: undefined },
       { ...chapter, isPaidStory: undefined },
     ]) {
       expect(parseFanqieFollowCatalog(html({ ...page, chapterListWithVolume: [[value]] }), bookId)).toMatchObject({
@@ -38,6 +38,26 @@ describe('Fanqie follow catalogue contract', () => {
         chapters: [{ id: chapter.itemId }],
       });
     }
+  });
+  it('distinguishes a free web preview lock from paid or unknown source access', () => {
+    const value = parseFanqieFollowCatalog(html({ ...page, chapterListWithVolume: [[{ ...chapter, isChapterLock: true }]] }), bookId);
+    expect(value.restrictedChapters).toBe(0);
+    expect(value.chapters[0]).toMatchObject({ webReaderLocked: true });
+    expect(value.chapters[0]?.restricted).toBeUndefined();
+  });
+  it('validates chapter identity, free access and a usable source word count', () => {
+    const data = { ...chapter, bookId, chapterWordNumber: '2382' };
+    const reader = (value: object) => `<script>window.__INITIAL_STATE__=${JSON.stringify({ reader: { chapterData: value } })}</script>`;
+    expect(parseFanqieChapterWordCount(reader({ ...data, isChapterLock: true }), bookId, { id: chapter.itemId, title: chapter.title })).toBe(2382);
+    for (const patch of [
+      { bookId: '9999999999999999999' },
+      { needPay: 1 },
+      { isPaidStory: true },
+      { isPaidPublication: undefined },
+      { chapterWordNumber: 0 },
+      { chapterWordNumber: 'invalid' },
+    ])
+      expect(() => parseFanqieChapterWordCount(reader({ ...data, ...patch }), bookId, { id: chapter.itemId, title: chapter.title })).toThrow();
   });
   it('never executes remote JavaScript', () => {
     const input = '<script>window.__INITIAL_STATE__=(()=>{throw new Error("executed")})()</script>';
