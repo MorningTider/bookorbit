@@ -13,6 +13,11 @@ import { QidianChapterSource } from './qidian-chapter-source';
 import { AuthModule } from '../auth/auth.module';
 import { BookSourceJobRepository } from './book-source-job.repository';
 import { BookSourceJobService } from './book-source-job.service';
+import { BookSourceBulkService } from './book-source-bulk.service';
+import { BookSourceAliasController } from './book-source-alias.controller';
+import { BookSourceAliasService } from './book-source-alias.service';
+import { BookSerializationService } from './book-serialization.service';
+import { BookSerializationController } from './book-serialization.controller';
 import { BookSourceWorker } from './book-source-worker.service';
 import { Module } from '@nestjs/common';
 import { LibraryModule } from '../library/library.module';
@@ -32,7 +37,15 @@ import { FanqieFollowCatalog } from './fanqie-follow-catalog';
 
 @Module({
   imports: [ImportReviewModule, LibraryModule, UploadModule, AuthModule, MetadataPreferencesModule, BookModule, MetadataModule, JobsModule],
-  controllers: [BookSourceController, ChapterRulesController, GithubSourceConfigController, GithubSourceSearchController, BookFollowController],
+  controllers: [
+    BookSourceController,
+    ChapterRulesController,
+    GithubSourceConfigController,
+    GithubSourceSearchController,
+    BookFollowController,
+    BookSourceAliasController,
+    BookSerializationController,
+  ],
   providers: [
     BookFollowRepository,
     BookFollowService,
@@ -50,6 +63,9 @@ import { FanqieFollowCatalog } from './fanqie-follow-catalog';
     BookSourceService,
     BookSourceJobRepository,
     BookSourceJobService,
+    BookSourceBulkService,
+    BookSourceAliasService,
+    BookSerializationService,
     BookSourceWorker,
     BookSourceProgress,
   ],

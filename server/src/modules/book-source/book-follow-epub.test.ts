@@ -6,7 +6,7 @@ import * as unzipper from 'unzipper';
 import { load } from 'cheerio';
 import type { FollowCatalog } from '@bookorbit/types';
 import { writeZipArchive } from '../../common/utils/zip-rewrite';
-import { appendFollowEpub, establishFollowBaseline } from './book-follow-epub';
+import { appendFollowEpub, establishFollowBaseline, establishFollowBaselineFromReference } from './book-follow-epub';
 
 const catalog: FollowCatalog = {
   provider: 'fanqie',
@@ -25,7 +25,7 @@ let directory: string;
 async function fixture(
   name: string,
   count: number,
-  options: { revised?: boolean; title?: string; identifier?: string; asset?: string; reordered?: boolean } = {},
+  options: { revised?: boolean; title?: string; identifier?: string; asset?: string; reordered?: boolean; volumeText?: string } = {},
 ) {
   const path = join(directory, name);
   const chapters = catalog.chapters.slice(0, count);
@@ -58,6 +58,14 @@ async function fixture(
       ),
     })),
   ];
+  if (options.volumeText !== undefined) {
+    entries[2]!.source = Buffer.from(
+      opf
+        .replace('</manifest>', '<item id="volume" href="aux_00001.xhtml" media-type="application/xhtml+xml"/></manifest>')
+        .replace('<spine toc="ncx">', '<spine toc="ncx"><itemref idref="volume"/>'),
+    );
+    entries.push({ name: 'OEBPS/aux_00001.xhtml', source: Buffer.from(`<html><body><h1>第一卷 初始</h1>${options.volumeText}</body></html>`) });
+  }
   await writeZipArchive(path, entries);
   return path;
 }
@@ -69,6 +77,25 @@ afterEach(async () => {
 });
 
 describe('EPUB follow append integrity', () => {
+  it('skips generated volume heading pages only when they contain no body text', async () => {
+    expect(await establishFollowBaseline(await fixture('volume.epub', 3, { volumeText: '' }), catalog)).toHaveLength(3);
+    await expect(establishFollowBaseline(await fixture('volume-body.epub', 3, { volumeText: '<p>实际正文</p>' }), catalog)).rejects.toThrow();
+  });
+  it('verifies an old title against the source file without changing original bytes', async () => {
+    const original = await fixture('alias.epub', 2, { title: '旧书名' });
+    const reference = await fixture('reference.epub', 3);
+    const bytes = await readFile(original);
+    expect(await establishFollowBaselineFromReference(original, reference, catalog)).toHaveLength(2);
+    expect(await readFile(original)).toEqual(bytes);
+  });
+  it('refuses a renamed book whose existing chapter content differs from the source', async () => {
+    const original = await fixture('alias-revised.epub', 2, { title: '旧书名', revised: true });
+    await expect(establishFollowBaselineFromReference(original, await fixture('reference.epub', 3), catalog)).rejects.toThrow('正文');
+  });
+  it('does not use a source reference to accept an explicitly split book', async () => {
+    const original = await fixture('alias-split.epub', 2, { title: '旧书名·第一册' });
+    await expect(establishFollowBaselineFromReference(original, await fixture('reference.epub', 3), catalog)).rejects.toThrow('分册');
+  });
   it('appends both navigation formats while keeping old chapter bytes, anchors and metadata', async () => {
     const original = await fixture('old.epub', 2);
     const incoming = await fixture('incoming.epub', 3, { identifier: 'remote-new-id' });

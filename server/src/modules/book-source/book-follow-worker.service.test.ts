@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { BookFollowWorker } from './book-follow-worker.service';
+import { BookSerializationService } from './book-serialization.service';
 import { BookFollowRepository } from './book-follow.repository';
 import { AuthService } from '../auth/auth.service';
 import { BookService } from '../book/book.service';
@@ -32,7 +33,7 @@ describe('book follow worker orchestration', () => {
   const repo = { claim: vi.fn(), target: vi.fn(), patch: vi.fn(), finish: vi.fn(), due: vi.fn(), enqueue: vi.fn(), heartbeat: vi.fn() };
   const auth = { findActingUser: vi.fn() };
   const books = { verifyBookAccess: vi.fn(), verifyFileAccess: vi.fn() };
-  const metadata = { synchronizeCompletedTag: vi.fn() };
+  const metadata = { synchronizeSerializationTags: vi.fn() };
   const versions = { fileVersion: vi.fn() };
   const commits = { replace: vi.fn() };
   const policy = { assertEnabled: vi.fn() };
@@ -67,6 +68,7 @@ describe('book follow worker orchestration', () => {
         { provide: DownloadSourcePolicy, useValue: policy },
         { provide: FanqieFollowCatalog, useValue: catalogs },
         { provide: TomatoRuntimeService, useValue: tomato },
+        { provide: BookSerializationService, useValue: { observe: vi.fn(), applied: vi.fn() } },
         { provide: storageConfig.KEY, useValue: { appDataPath: '/unused' } },
       ],
     }).compile();
@@ -78,7 +80,7 @@ describe('book follow worker orchestration', () => {
   }
   it('tags explicitly completed books and stops a caught-up subscription without downloading or changing files', async () => {
     await run();
-    expect(metadata.synchronizeCompletedTag).toHaveBeenCalledWith(10, true);
+    expect(metadata.synchronizeSerializationTags).toHaveBeenCalledWith(10, 'completed');
     expect(repo.patch).toHaveBeenCalledWith(2, 1, { autoEnabled: false, nextCheckAt: null });
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed');
     expect(tomato.download).not.toHaveBeenCalled();
@@ -88,7 +90,7 @@ describe('book follow worker orchestration', () => {
     repo.claim.mockResolvedValue({ ...job, operation: 'automatic' });
     catalogs.fetch.mockResolvedValue({ status: 'unknown', statusEvidence: null, restrictedChapters: 0, chapters });
     await run();
-    expect(metadata.synchronizeCompletedTag).not.toHaveBeenCalled();
+    expect(metadata.synchronizeSerializationTags).not.toHaveBeenCalled();
     expect(tomato.download).not.toHaveBeenCalled();
     expect(repo.patch).toHaveBeenCalledWith(2, 1, { autoEnabled: false, nextCheckAt: null });
   });
@@ -121,14 +123,14 @@ describe('book follow worker orchestration', () => {
     auth.findActingUser.mockResolvedValueOnce({ id: 1, active: true, isSuperuser: true }).mockResolvedValue(null);
     await run();
     expect(catalogs.fetch).toHaveBeenCalled();
-    expect(metadata.synchronizeCompletedTag).not.toHaveBeenCalled();
+    expect(metadata.synchronizeSerializationTags).not.toHaveBeenCalled();
     expect(commits.replace).not.toHaveBeenCalled();
   });
   it('persists completion status even when restricted chapters prevent file updates', async () => {
     catalogs.fetch.mockResolvedValue({ status: 'completed', statusEvidence: '已完结', restrictedChapters: 1, chapters });
     await run();
     expect(repo.patch).toHaveBeenCalledWith(2, 1, expect.objectContaining({ sourceStatus: 'completed', statusEvidence: '已完结' }));
-    expect(metadata.synchronizeCompletedTag).toHaveBeenCalledWith(10, true);
+    expect(metadata.synchronizeSerializationTags).toHaveBeenCalledWith(10, 'completed');
     expect(commits.replace).not.toHaveBeenCalled();
   });
   it('confirms a completed unsubscribed book without mapping or flagging old restricted chapters', async () => {

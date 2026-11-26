@@ -86,6 +86,7 @@ import KoreaderResetHoldNotice from '@/features/koreader/components/KoreaderRese
 import { RATING_STARS, getRatingStarClass } from '@/features/book/lib/rating-stars'
 import { formatCommunityRatingValue } from '@/features/book/lib/community-rating'
 import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
+import SerializationBadge from '@/features/book-source/components/SerializationBadge.vue'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import HardcoverBookSyncGridItem from '@/features/hardcover/components/HardcoverBookSyncGridItem.vue'
 import StorygraphBookSyncGridItem from '@/features/storygraph/components/StorygraphBookSyncGridItem.vue'
@@ -1506,6 +1507,7 @@ watch(
                 </TooltipTrigger>
                 <TooltipContent>{{ t('book.detail.details.editCover') }}</TooltipContent>
               </Tooltip>
+              <SerializationBadge :book-id="book.id" inset-for-edit />
               <BookCoverArtwork
                 :src="coverSrc"
                 :has-cover="hasCover"

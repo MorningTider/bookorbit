@@ -16935,7 +16935,33 @@
     "importReviewTitle": "重新下载前核对书库",
     "importReviewDescription": "请先在目标书库核对《{title}》及其文件。只有确认尚未入库且没有残留文件时才重新下载；已入库请取消，以免重复。",
     "confirmImportRetry": "已核对未入库，重新下载",
-    "viewImportedBook": "查看已入库书籍"
+    "viewImportedBook": "查看已入库书籍",
+    "bulkRetry": "批量重试（{count}）",
+    "bulkDelete": "批量删除（{count}）",
+    "deleteScope": "删除范围",
+    "deleteRecords": "仅删除下载记录",
+    "deleteBooks": "仅删除已入库图书和文件",
+    "deleteBoth": "删除图书文件和下载记录",
+    "selectPage": "选择本页任务",
+    "selectTask": "选择任务 {id}",
+    "bulkOutcome": {
+      "completed": "已完成",
+      "skipped": "已跳过",
+      "failed": "失败"
+    },
+    "bulkConfirm": {
+      "delete-records": "删除所选 {count} 条下载记录，保留书库中的图书和文件。",
+      "delete-books": "删除所选 {count} 条任务关联的已入库图书及全部文件，保留下载记录。此操作无法撤销。",
+      "delete-both": "删除所选 {count} 条下载记录及其关联的已入库图书和全部文件。此操作无法撤销。"
+    },
+    "aliasHint": "已根据此书库的原始下载编号找到来源现名，可用现名重新搜索。",
+    "searchCurrentTitle": "搜索现名：{title}",
+    "bulkReason": {
+      "not-retryable": "任务不可重试，或需要单独确认入库状态。",
+      "active-task": "活动任务或待确认入库任务不能删除。",
+      "no-imported-book": "记录没有关联已入库图书。",
+      "shared-cache-retained": "文件已删除；仍在使用或被其他任务引用的下载缓存已保留。"
+    }
   },
   "uiText": {
     "sheetContent": {
@@ -19524,6 +19550,8 @@
     "disabledSource": "当前书源的下载开关已关闭，仍可关闭自动追更。",
     "settings": "追更设置",
     "completedHint": "已完结，不再定时追更。来源状态确认不代表已核验本地正文完整性。",
-    "unknownHint": "请先检查来源状态，确认连载中后才能开启自动追更。"
+    "unknownHint": "请先检查来源状态，确认连载中后才能开启自动追更。",
+    "badgeUpdated": "更新",
+    "badgeOngoing": "连载"
   }
 }

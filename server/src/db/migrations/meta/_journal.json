@@ -974,6 +974,20 @@
       "when": 1795502064040,
       "tag": "0138_book_follow",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1795660057319,
+      "tag": "0139_source-serialization",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1795660162890,
+      "tag": "0140_source-serialization-indexes",
+      "breakpoints": true
     }
   ]
 }

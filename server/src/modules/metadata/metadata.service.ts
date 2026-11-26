@@ -883,6 +883,34 @@ export class MetadataService {
     }
   }
 
+  async synchronizeSerializationTags(bookId: number, status: import('@bookorbit/types').SerializationStatus): Promise<void> {
+    if (status === 'unknown') return;
+    const startedAt = Date.now();
+    this.logger.log(`[metadata.serialization_tags] [start] bookId=${bookId} status=${status} - source status tags started`);
+    try {
+      await this.db.transaction(async (tx) => {
+        await tx.execute(sql`select id from books where id = ${bookId} for update`);
+        const { dto } = await this.bookMetadataLockService.filterAutomatedBookUpdate(bookId, { tags: ['已完结', '连载中'] }, tx);
+        if (!dto.tags?.includes('已完结') || !dto.tags.includes('连载中')) return;
+        const name = status === 'completed' ? '已完结' : '连载中';
+        const previous = status === 'completed' ? '连载中' : '已完结';
+        await tx.insert(tags).values({ name }).onConflictDoNothing();
+        const [tag] = await tx.select({ id: tags.id }).from(tags).where(eq(tags.name, name)).limit(1);
+        if (tag) await tx.insert(bookTags).values({ bookId, tagId: tag.id, origin: 'serialization' }).onConflictDoNothing();
+        const [old] = await tx.select({ id: tags.id }).from(tags).where(eq(tags.name, previous)).limit(1);
+        if (old) await tx.delete(bookTags).where(and(eq(bookTags.bookId, bookId), eq(bookTags.tagId, old.id), eq(bookTags.origin, 'serialization')));
+      });
+      this.logger.log(
+        `[metadata.serialization_tags] [end] bookId=${bookId} status=${status} durationMs=${Date.now() - startedAt} - source status tags ended`,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `[metadata.serialization_tags] [fail] bookId=${bookId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - source status tags failed`,
+      );
+      throw error;
+    }
+  }
+
   async replaceTags(bookId: number, userTags: string[], options: RelationMutationOptions = {}) {
     const uniqueTags = this.normalizeUniqueRelationNames(userTags);
 

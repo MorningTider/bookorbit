@@ -1,0 +1,2 @@
+CREATE INDEX "book_serialization_aliases_idx" ON "book_serialization" USING gin ("aliases");--> statement-breakpoint
+CREATE INDEX "book_serialization_reads_file_idx" ON "book_serialization_reads" USING btree ("file_id");

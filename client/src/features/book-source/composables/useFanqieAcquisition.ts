@@ -19,6 +19,8 @@ import type {
   MetadataCandidate,
   GithubSourceCandidate,
   GithubSourceSearchPage,
+  BookSourceAliasHint,
+  BookSourceAliasHints,
 } from '@bookorbit/types'
 import { useMetadataSearch } from '@/features/book/composables/useMetadataSearch'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
@@ -62,6 +64,8 @@ export function sourceJobPercent(job: BookSourceJob): number | undefined {
 }
 export function useFanqieAcquisition() {
   const metadata = useMetadataSearch()
+  const aliasHints = ref<BookSourceAliasHint[]>([])
+  const aliasLoading = ref(false)
   const destinations = useRequestDestinationDefault()
   const { libraries, fetchLibraries } = useLibraries()
   const { hasPermission } = usePermissions()
@@ -341,6 +345,8 @@ export function useFanqieAcquisition() {
     error.value = null
     searched.value = true
     searchSequence++
+    const sequence = searchSequence
+    aliasHints.value = []
     githubQuery = title.value.trim()
     githubResults.value = []
     githubCursor.value = null
@@ -351,9 +357,28 @@ export function useFanqieAcquisition() {
           : []),
         ...(status.value?.github?.enabled ? [searchGithub(githubQuery)] : []),
       ])
+      if (
+        !stopped &&
+        sequence === searchSequence &&
+        !results.value.length &&
+        libraryId.value &&
+        enabledSources.value.includes(MetadataProviderKey.FANQIE)
+      ) {
+        const destination = libraryId.value
+        aliasLoading.value = true
+        const query = new URLSearchParams({ title: githubQuery, libraryId: String(destination) })
+        const hints = await readResponse<BookSourceAliasHints>(await api(`/api/v1/book-sources/title-hints?${query}`))
+        if (!stopped && sequence === searchSequence && libraryId.value === destination) aliasHints.value = hints.hints
+      }
     } catch {
       error.value = i18n.global.t('chapterSources.searchFailed')
+    } finally {
+      if (sequence === searchSequence) aliasLoading.value = false
     }
+  }
+  function searchAlias(currentTitle: string) {
+    title.value = currentTitle
+    return search()
   }
 
   async function acquire(candidate: MetadataCandidate) {
@@ -531,6 +556,8 @@ export function useFanqieAcquisition() {
     checkSequence++
   })
   return {
+    aliasHints,
+    searchAlias,
     title,
     checkingImports,
     importCheckError,
@@ -583,7 +610,7 @@ export function useFanqieAcquisition() {
     moreGithub,
     firstGithub,
     githubPaged,
-    isSearching: computed(() => metadata.isStreaming.value || githubLoading.value),
+    isSearching: computed(() => metadata.isStreaming.value || githubLoading.value || aliasLoading.value),
     hasSearched: computed(() => metadata.hasSearched.value || searched.value),
     providerErrors: metadata.interruptedProviders,
     load,

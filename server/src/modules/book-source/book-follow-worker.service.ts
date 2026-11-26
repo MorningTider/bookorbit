@@ -17,9 +17,16 @@ import { BookFollowRepository } from './book-follow.repository';
 import { requireFollowPermission } from './book-follow.service';
 import { DownloadSourcePolicy } from './download-source-policy.service';
 import { FanqieFollowCatalog } from './fanqie-follow-catalog';
+import { BookSerializationService } from './book-serialization.service';
 import { TomatoBusyException, TomatoRuntimeService } from './tomato-runtime.service';
 import { shouldScheduleFollow, compareFollowCatalog, effectiveSerializationStatus } from './book-follow-policy';
-import { appendFollowEpub, establishFollowBaseline } from './book-follow-epub';
+import {
+  appendFollowEpub,
+  establishFollowBaseline,
+  establishFollowBaselineFromReference,
+  followEpubTitle,
+  FollowBaselineReferenceRequired,
+} from './book-follow-epub';
 
 @Injectable()
 export class BookFollowWorker implements OnModuleDestroy {
@@ -40,6 +47,7 @@ export class BookFollowWorker implements OnModuleDestroy {
     private readonly policy: DownloadSourcePolicy,
     private readonly catalogs: FanqieFollowCatalog,
     private readonly tomato: TomatoRuntimeService,
+    private readonly serialization: BookSerializationService,
     @Inject(storageConfig.KEY) private readonly storage: ConfigType<typeof storageConfig>,
   ) {}
 
@@ -154,9 +162,10 @@ export class BookFollowWorker implements OnModuleDestroy {
       signal.throwIfAborted();
       await this.user(job.userId, job.bookId);
       signal.throwIfAborted();
+      await this.serialization.observe(job.bookId, follow.fileId, catalog, version.sha256);
       // Unknown is absence of evidence, not evidence that a previously completed book reopened.
       if (catalog.status !== 'unknown')
-        await this.metadata.synchronizeCompletedTag(job.bookId, effectiveSerializationStatus(catalog.status, follow.statusOverride) === 'completed');
+        await this.metadata.synchronizeSerializationTags(job.bookId, effectiveSerializationStatus(catalog.status, follow.statusOverride));
       await this.repository.patch(follow.id, job.userId, {
         sourceStatus: catalog.status,
         statusEvidence: catalog.statusEvidence,
@@ -169,7 +178,25 @@ export class BookFollowWorker implements OnModuleDestroy {
       }
       let baseline = follow.chapters;
       if (!baseline.length) {
-        baseline = await establishFollowBaseline(file.absolutePath, catalog);
+        try {
+          baseline = await establishFollowBaseline(file.absolutePath, catalog);
+        } catch (error) {
+          if (!(error instanceof FollowBaselineReferenceRequired)) throw error;
+          const identities = await this.repository.candidates(job.bookId);
+          if (!identities.some((identity) => identity.sourceBookId === follow.sourceBookId))
+            throw new ConflictException('原始来源身份缺失，不能按书名关联');
+          await this.user(job.userId, job.bookId);
+          await mkdir(join(this.storage.appDataPath, 'follow-staging'), { recursive: true, mode: 0o700 });
+          directory = await mkdtemp(join(this.storage.appDataPath, 'follow-staging', `${job.id}-`));
+          await this.repository.progress(job.id, this.workerId, { phase: 'downloading', done: 0, total: catalog.chapters.length });
+          const reference = await this.tomato.download(follow.sourceBookId, signal);
+          signal.throwIfAborted();
+          await this.user(job.userId, job.bookId);
+          const path = join(directory, 'reference.epub');
+          await writeFile(path, reference.content, { mode: 0o600 });
+          baseline = await establishFollowBaselineFromReference(file.absolutePath, path, catalog);
+          await this.serialization.rememberAlias(job.bookId, follow.fileId, follow.sourceBookId, await followEpubTitle(file.absolutePath));
+        }
         if ((await this.versions.fileVersion(follow.fileId, user)).sha256 !== version.sha256)
           throw new ConflictException('建立目录映射时文件发生变化');
         await this.repository.patch(follow.id, job.userId, { chapters: baseline, baselineSha256: version.sha256 });
@@ -201,7 +228,7 @@ export class BookFollowWorker implements OnModuleDestroy {
         throw new ConflictException('新增目录包含受限章节，未更新原文件');
       const parent = join(this.storage.appDataPath, 'follow-staging');
       await mkdir(parent, { recursive: true, mode: 0o700 });
-      directory = await mkdtemp(join(parent, `${job.id}-`));
+      directory ??= await mkdtemp(join(parent, `${job.id}-`));
       await this.repository.progress(job.id, this.workerId, { phase: 'downloading', done: 0, total: catalog.chapters.length });
       const downloaded = await this.tomato.download(follow.sourceBookId, signal, (progress) => {
         if (progress.completedChapters !== undefined)
@@ -240,6 +267,7 @@ export class BookFollowWorker implements OnModuleDestroy {
         currentUser,
       );
       const updated = await this.versions.fileVersion(follow.fileId, currentUser);
+      await this.serialization.applied(job.bookId, follow.fileId, updated.sha256);
       await this.repository.patch(follow.id, job.userId, {
         chapters: snapshot,
         baselineSha256: updated.sha256,

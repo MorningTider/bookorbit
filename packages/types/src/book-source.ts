@@ -1,4 +1,26 @@
 import type { ImportResolution } from "./import-review";
+
+export type BookSourceBulkAction = "retry" | "delete-records" | "delete-books" | "delete-both";
+export interface BookSourceBulkRequest {
+  ids: number[];
+  action: BookSourceBulkAction;
+  confirmed?: boolean;
+}
+export interface BookSourceBulkResult {
+  results: {
+    id: number;
+    outcome: "completed" | "skipped" | "failed";
+    message?: string;
+    reason?: "not-retryable" | "active-task" | "no-imported-book" | "shared-cache-retained";
+  }[];
+}
+export interface BookSourceAliasHint {
+  sourceBookId: string;
+  title: string;
+}
+export interface BookSourceAliasHints {
+  hints: BookSourceAliasHint[];
+}
 export interface FanqieAcquisitionRequest {
   bookId: string;
   folderId?: number;

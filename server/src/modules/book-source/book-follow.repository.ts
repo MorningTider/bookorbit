@@ -3,7 +3,16 @@ import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DB } from '../../db/db.module';
 import * as schema from '../../db/schema';
-import { bookFollows as follows, bookFollowJobs as jobs, bookFiles, bookImportIdentities, users } from '../../db/schema';
+import {
+  bookFollows as follows,
+  bookFollowJobs as jobs,
+  bookFiles,
+  bookImportIdentities,
+  users,
+  books,
+  bookMetadata,
+  bookSerialization,
+} from '../../db/schema';
 import { afterPosition, keysetOrder, microseconds, type KeysetColumns } from '../jobs/job-keyset';
 import type { SourceCountQuery, SourceListQuery } from '../jobs/job-source';
 
@@ -36,6 +45,27 @@ export class BookFollowRepository {
       .from(bookImportIdentities)
       .where(and(eq(bookImportIdentities.bookId, bookId), eq(bookImportIdentities.provider, 'fanqie')))
       .limit(10);
+  }
+
+  async sourceIdentitiesByTitle(libraryId: number, title: string) {
+    return this.db
+      .selectDistinct({ sourceBookId: bookImportIdentities.providerBookId })
+      .from(bookImportIdentities)
+      .innerJoin(books, eq(books.id, bookImportIdentities.bookId))
+      .innerJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
+      .leftJoin(
+        bookSerialization,
+        and(eq(bookSerialization.bookId, books.id), eq(bookSerialization.sourceBookId, bookImportIdentities.providerBookId)),
+      )
+      .where(
+        and(
+          eq(books.libraryId, libraryId),
+          or(eq(bookMetadata.title, title), sql`${bookSerialization.aliases} ? ${title}`),
+          eq(bookImportIdentities.provider, 'fanqie'),
+        ),
+      )
+      .orderBy(bookImportIdentities.providerBookId)
+      .limit(3);
   }
 
   async files(bookId: number) {

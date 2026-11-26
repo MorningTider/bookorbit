@@ -10,6 +10,21 @@ import { bookSourceJobs as jobs } from '../../db/schema';
 export class BookSourceJobRepository {
   constructor(@Inject(DB) private readonly db: NodePgDatabase<typeof schema>) {}
 
+  async hasOtherCacheConsumers(id: number, sourceBookId: string) {
+    const [row] = await this.db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(
+        and(
+          ne(jobs.id, id),
+          eq(jobs.sourceBookId, sourceBookId),
+          inArray(jobs.status, ['queued', 'downloading', 'importing', 'awaiting_choice', 'failed', 'cancelled']),
+        ),
+      )
+      .limit(1);
+    return !!row;
+  }
+
   async enqueue(
     userId: number,
     libraryId: number,

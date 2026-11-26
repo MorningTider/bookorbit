@@ -11,6 +11,7 @@ import SourceBookPreview from './SourceBookPreview.vue'
 import ChapterRuleManager from './ChapterRuleManager.vue'
 import { githubSourceError } from './composables/github-source-errors'
 import { useFanqieAcquisition } from './composables/useFanqieAcquisition'
+import { useSourceJobBulk } from './composables/useSourceJobBulk'
 
 const { t, locale } = useI18n()
 function taskTime(value: string) {
@@ -48,6 +49,8 @@ const {
   cancelImportReview,
   confirmImportRetry,
   title,
+  aliasHints,
+  searchAlias,
   libraryId,
   editableLibraries,
   canAcquire,
@@ -55,6 +58,7 @@ const {
   fanqieEnabled,
   pendingId,
   jobs,
+  refreshJobs,
   nextCursor,
   cursor,
   taskError,
@@ -81,6 +85,23 @@ const {
   acquire,
   cancel,
 } = useFanqieAcquisition()
+const {
+  ids: selectedJobs,
+  scope: deleteScope,
+  confirming: bulkConfirming,
+  confirmedIds: bulkConfirmedIds,
+  results: bulkResults,
+  error: bulkError,
+  canDeleteBooks,
+  allSelected,
+  disabled: bulkDisabled,
+  toggle: toggleJob,
+  toggleAll: toggleAllJobs,
+  requestDelete: requestBulkDelete,
+  cancelDelete: cancelBulkDelete,
+  retrySelected,
+  confirmDelete: confirmBulkDelete,
+} = useSourceJobBulk(jobs, pendingId, refreshJobs)
 function fileSize(bytes: number | null | undefined) {
   if (bytes === null || bytes === undefined) return t('githubSources.unknownSize')
   return (
@@ -163,6 +184,12 @@ onMounted(load)
       >
         {{ t('chapterSources.noResults') }}
       </p>
+      <div v-if="aliasHints.length" class="space-y-2 rounded-md border border-border p-3 text-sm">
+        <p>{{ t('chapterSources.aliasHint') }}</p>
+        <Button v-for="hint in aliasHints" :key="hint.sourceBookId" variant="outline" :disabled="isSearching" @click="searchAlias(hint.title)">
+          {{ t('chapterSources.searchCurrentTitle', { title: hint.title }) }}
+        </Button>
+      </div>
       <ul class="grid gap-4 lg:grid-cols-2">
         <li
           v-for="book in results"
@@ -196,12 +223,47 @@ onMounted(load)
     <section v-if="canAcquire" class="space-y-3" :aria-label="t('chapterSources.tasks')">
       <h3 class="font-medium">{{ t('chapterSources.tasks') }}</h3>
       <p class="text-sm text-muted-foreground">{{ t('chapterSources.taskNote') }}</p>
+      <div v-if="jobs.length" class="flex flex-wrap items-center gap-2">
+        <Button variant="outline" :disabled="bulkDisabled" @click="retrySelected">{{
+          t('chapterSources.bulkRetry', { count: selectedJobs.length })
+        }}</Button>
+        <select
+          v-model="deleteScope"
+          :disabled="pendingId !== null"
+          class="rounded-md border border-input bg-background p-2"
+          :aria-label="t('chapterSources.deleteScope')"
+        >
+          <option value="delete-records">{{ t('chapterSources.deleteRecords') }}</option>
+          <option v-if="canDeleteBooks" value="delete-books">{{ t('chapterSources.deleteBooks') }}</option>
+          <option v-if="canDeleteBooks" value="delete-both">{{ t('chapterSources.deleteBoth') }}</option>
+        </select>
+        <Button variant="outline" :disabled="bulkDisabled" @click="requestBulkDelete">{{
+          t('chapterSources.bulkDelete', { count: selectedJobs.length })
+        }}</Button>
+      </div>
+      <p v-if="bulkError" role="alert" class="text-sm text-destructive">{{ bulkError }}</p>
+      <ul v-if="bulkResults.length" class="text-sm text-muted-foreground">
+        <li v-for="item in bulkResults" :key="item.id">
+          #{{ item.id }}: {{ t(`chapterSources.bulkOutcome.${item.outcome}`)
+          }}<span v-if="item.reason">: {{ t(`chapterSources.bulkReason.${item.reason}`) }}</span
+          ><span v-else-if="item.message">: {{ item.message }}</span>
+        </li>
+      </ul>
       <p v-if="taskError" role="alert" class="text-sm text-destructive">{{ taskError }}</p>
       <p v-if="!jobs.length" class="text-sm text-muted-foreground">{{ t('chapterSources.noTasks') }}</p>
       <div v-if="jobs.length" class="overflow-x-auto rounded-lg border border-border">
         <table class="w-full text-left text-sm" :aria-label="t('chapterSources.taskList')">
           <thead class="bg-muted text-muted-foreground">
             <tr>
+              <th scope="col" class="p-3">
+                <input
+                  type="checkbox"
+                  :checked="allSelected"
+                  :disabled="pendingId !== null"
+                  :aria-label="t('chapterSources.selectPage')"
+                  @change="toggleAllJobs"
+                />
+              </th>
               <th scope="col" class="p-3">{{ t('chapterSources.taskBook') }}</th>
               <th scope="col" class="p-3">{{ t('chapterSources.source') }}</th>
               <th scope="col" class="p-3">{{ t('chapterSources.taskStatus') }}</th>
@@ -211,6 +273,15 @@ onMounted(load)
           </thead>
           <tbody class="divide-y divide-border">
             <tr v-for="job in jobs" :key="job.id">
+              <td class="p-3 align-top">
+                <input
+                  type="checkbox"
+                  :checked="selectedJobs.includes(job.id)"
+                  :disabled="pendingId !== null"
+                  :aria-label="t('chapterSources.selectTask', { id: job.id })"
+                  @change="toggleJob(job.id)"
+                />
+              </td>
               <td class="min-w-48 p-3 align-top">
                 <RouterLink v-if="job.resultBookId" :to="`/book/${job.resultBookId}`" class="font-medium text-primary hover:underline">{{
                   job.title || job.sourceBookId
@@ -334,6 +405,15 @@ onMounted(load)
       @cancel="cancelDuplicateReview"
     />
     <ChapterRuleManager v-if="canManageSources" @updated="loadChapterSources" />
+    <ConfirmDialog
+      :open="bulkConfirming"
+      :title="t('chapterSources.bulkDelete', { count: bulkConfirmedIds.length })"
+      :description="t(`chapterSources.bulkConfirm.${deleteScope}`, { count: bulkConfirmedIds.length })"
+      :confirm-label="t('chapterSources.bulkDelete', { count: bulkConfirmedIds.length })"
+      :busy="pendingId !== null"
+      @confirm="confirmBulkDelete"
+      @cancel="cancelBulkDelete"
+    />
     <ConfirmDialog
       :open="removingJob !== null"
       :title="t('chapterSources.removeTaskTitle')"

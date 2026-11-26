@@ -1,5 +1,21 @@
 export type SerializationStatus = "unknown" | "ongoing" | "completed";
 
+export interface BookSerializationBadge {
+  viewerId: number;
+  bookId: number;
+  fileId: number;
+  status: SerializationStatus;
+  revision: number;
+  fileHash: string;
+  unreadUpdate: boolean;
+}
+export interface BookSerializationReadRequest {
+  viewerId: number;
+  fileId: number;
+  revision: number;
+  fileHash: string;
+}
+
 export interface FollowChapter {
   id: string;
   title: string;

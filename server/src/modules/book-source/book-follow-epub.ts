@@ -8,6 +8,8 @@ import type { FollowChapterSnapshot, FollowCatalog } from '@bookorbit/types';
 import { assertSourceEpub } from './validate-source-epub';
 import { writeZipArchive, type ZipRewriteEntry } from '../../common/utils/zip-rewrite';
 
+export class FollowBaselineReferenceRequired extends ConflictException {}
+
 async function open(path: string) {
   await assertSourceEpub(path);
   const zip = await unzipper.Open.file(path);
@@ -63,14 +65,22 @@ async function open(path: string) {
 }
 
 export async function establishFollowBaseline(path: string, catalog: FollowCatalog): Promise<FollowChapterSnapshot[]> {
+  return readFollowBaseline(path, catalog, false);
+}
+
+async function readFollowBaseline(path: string, catalog: FollowCatalog, verifiedReference: boolean): Promise<FollowChapterSnapshot[]> {
   const epub = await open(path);
   const title = epub.$('metadata').find('dc\\:title,title').first().text().trim();
-  if (title !== catalog.title) throw new ConflictException('文件书名与原来源不同，可能是分册或其他版本');
+  if (title !== catalog.title && /(?:第[一二三四五六七八九十百千\d]+[册部卷]|[上下中][册部卷]|vol(?:ume)?\.?\s*\d+)/i.test(title))
+    throw new ConflictException('文件可能为分册，不能按整部作品自动关联');
+  if (!verifiedReference && title !== catalog.title) throw new FollowBaselineReferenceRequired('文件书名与原来源不同，需要核验来源参考文件');
   const snapshot: FollowChapterSnapshot[] = [];
   for (const item of epub.spine) {
     const body = await epub.read(item.path);
     const $ = load(body.toString('utf8'), { xml: true });
     const title = $('h1,h2,h3').first().text().trim();
+    const onlyHeading = $('body').text().replace(/\s+/g, '') === title.replace(/\s+/g, '');
+    if (/^aux_\d+\.xhtml$/.test(posix.basename(item.path)) && /^第[一二三四五六七八九十百千\d]+[卷部篇]/.test(title) && onlyHeading) continue;
     if (
       snapshot.length === 0 &&
       ((posix.basename(item.path) === 'aux_00000.xhtml' && title === '简介') ||
@@ -86,6 +96,25 @@ export async function establishFollowBaseline(path: string, catalog: FollowCatal
   return snapshot;
 }
 
+export async function establishFollowBaselineFromReference(original: string, reference: string, catalog: FollowCatalog) {
+  const expected = await readFollowBaseline(reference, catalog, true);
+  const actual = await readFollowBaseline(original, catalog, true);
+  if (expected.length !== catalog.chapters.length || actual.length > expected.length)
+    throw new ConflictException('来源参考文件不完整，无法确认作品版本');
+  for (let i = 0; i < actual.length; i++) {
+    const old = actual[i]!;
+    const fresh = expected[i]!;
+    if (old.id !== fresh.id || old.title !== fresh.title || old.href !== fresh.href || old.sha256 !== fresh.sha256)
+      throw new ConflictException('书名变化之外存在正文或章节布局差异，需要人工核对');
+  }
+  return actual;
+}
+
+export async function followEpubTitle(path: string) {
+  const epub = await open(path);
+  return epub.$('metadata').find('dc\\:title,title').first().text().trim();
+}
+
 export async function appendFollowEpub(
   original: string,
   incoming: string,
@@ -95,7 +124,7 @@ export async function appendFollowEpub(
 ) {
   const old = await open(original);
   const next = await open(incoming);
-  const nextSnapshot = await establishFollowBaseline(incoming, catalog);
+  const nextSnapshot = await readFollowBaseline(incoming, catalog, true);
   if (nextSnapshot.length !== catalog.chapters.length || nextSnapshot.length <= baseline.length || old.opfPath !== next.opfPath)
     throw new ConflictException('新文件目录不完整或 EPUB 布局发生变化');
   for (let i = 0; i < baseline.length; i++) {

@@ -1,11 +1,13 @@
 import { computed, onUnmounted, ref, unref, type MaybeRef, type Ref } from 'vue'
 import { i18n } from '@/i18n'
 import { fetchFileProgress, saveReadingProgress } from '@/lib/reading-progress'
+import { captureSerializationRevision, acknowledgeSerializationRevision } from '@/features/book-source/composables/useSerializationBadge'
 import type { FoliateRenderer, RelocateDetail } from '../../epub/composables/useFoliate'
 
 export type FooterDisplayMode = 0 | 1 | 2
 
 export interface ReaderProgressOptions {
+  acknowledgeSourceUpdates?: boolean
   trackingEnabled?: MaybeRef<boolean>
   /** Where a narrated sentence starts in the narration, in seconds, or null when it cannot be placed. */
   narrationSeconds?: (fragment: string, sectionIndex: number | null) => Promise<number | null>
@@ -85,6 +87,8 @@ export function useReaderProgress(
   initialFooterMode: FooterDisplayMode = 0,
   options: ReaderProgressOptions = {},
 ) {
+  const openedRevision = options.acknowledgeSourceUpdates ? captureSerializationRevision(bookId) : Promise.resolve(null)
+  let acknowledgedRevision = false
   const cfi = ref<string | null>(null)
   const pageNumber = ref<number | null>(null)
   const percentage = ref(0)
@@ -239,6 +243,14 @@ export function useReaderProgress(
       const safePercentage = updatePercentage(percentage.value)
       const savedFragment = pendingSource.value === 'narration' ? mediaOverlayFragment.value : null
       noteOwnWrite(await postProgress(safePercentage), savedFragment)
+      if (!acknowledgedRevision) {
+        void openedRevision.then((opened) => {
+          if (!acknowledgedRevision && opened?.fileId === fileId && opened.unreadUpdate) {
+            acknowledgedRevision = true
+            void acknowledgeSerializationRevision(opened)
+          }
+        })
+      }
     } finally {
       saving = false
     }

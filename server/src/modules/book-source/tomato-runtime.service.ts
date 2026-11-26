@@ -42,6 +42,34 @@ export class TomatoRuntimeService {
     @Inject(storageConfig.KEY) private readonly storage: ConfigType<typeof storageConfig>,
   ) {}
 
+  async removeResumeCache(bookId: string): Promise<boolean> {
+    tomatoBookId(bookId);
+    if (this.busy) return false;
+    this.busy = true;
+    const started = Date.now();
+    this.logger.log(`[book_source.cache_delete] [start] bookId=${bookId} - resume cache deletion started`);
+    try {
+      const path = join(this.storage.appDataPath, 'source-staging', `tomato-resume-${bookId}`);
+      const info = await lstat(path).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return null;
+        throw error;
+      });
+      if (info && (!info.isDirectory() || info.isSymbolicLink())) throw new ConflictException('Invalid download cache directory');
+      if (info) await rm(path, { recursive: true, force: true });
+      this.logger.log(
+        `[book_source.cache_delete] [end] bookId=${bookId} durationMs=${Date.now() - started} removed=${!!info} - resume cache deletion ended`,
+      );
+      return true;
+    } catch (error) {
+      this.logger.warn(
+        `[book_source.cache_delete] [fail] bookId=${bookId} durationMs=${Date.now() - started} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - resume cache deletion failed`,
+      );
+      throw error;
+    } finally {
+      this.busy = false;
+    }
+  }
+
   async download(
     bookId: string,
     signal: AbortSignal,

@@ -65,3 +65,4 @@ export * from './ai-jobs';
 export * from './story-guides';
 export * from './story-guide-fixes';
 export * from './book-follow';
+export * from './book-serialization';

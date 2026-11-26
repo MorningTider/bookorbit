@@ -1,9 +1,12 @@
 import { AcquireGithubDto } from './dto/github-book-source.dto';
 import { RetrySourceJobDto } from './dto/retry-source-job.dto';
+import { BulkSourceJobsDto } from './dto/bulk-source-jobs.dto';
+import { BookSourceBulkService } from './book-source-bulk.service';
 import { AcquireRuleChaptersDto } from './dto/public-chapter-rules.dto';
 import { AcquireQidianDto } from './dto/acquire-qidian.dto';
-import { Controller, Delete, Get, Param, ParseIntPipe, Post, Body, Query, HttpCode } from '@nestjs/common';
-import { Permission } from '@bookorbit/types';
+import { Controller, Delete, Get, Param, ParseIntPipe, Post, Body, Query, HttpCode, BadRequestException } from '@nestjs/common';
+import { Permission, AuditAction, AuditResource, type BookSourceBulkResult } from '@bookorbit/types';
+import { Auditable } from '../../common/decorators/auditable.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
@@ -18,6 +21,7 @@ export class BookSourceController {
   constructor(
     private readonly sources: BookSourceService,
     private readonly jobs: BookSourceJobService,
+    private readonly bulk: BookSourceBulkService,
   ) {}
 
   @Get('book-sources/status')
@@ -61,6 +65,27 @@ export class BookSourceController {
   @Get('book-sources/jobs')
   list(@Query() query: ListSourceJobsDto, @CurrentUser() user: RequestUser) {
     return this.jobs.list(user, query.cursor);
+  }
+
+  @Post('book-sources/jobs/bulk')
+  @HttpCode(200)
+  bulkAction(@Body() dto: BulkSourceJobsDto, @CurrentUser() user: RequestUser) {
+    if (dto.action === 'delete-books' || dto.action === 'delete-both') throw new BadRequestException('请使用图书删除接口');
+    return this.bulk.run(dto, user);
+  }
+
+  @Post('book-sources/jobs/bulk-books')
+  @HttpCode(200)
+  @RequirePermission(Permission.LibraryUpload, Permission.BookRequestSelfFulfill, Permission.LibraryDeleteBooks)
+  @Auditable({
+    action: AuditAction.BookBulkDelete,
+    resource: AuditResource.Book,
+    getMeta: (_req, body) => ({ sourceJobs: (body as BookSourceBulkResult).results }),
+    description: () => 'Deleted imported books selected through source download tasks',
+  })
+  bulkBookAction(@Body() dto: BulkSourceJobsDto, @CurrentUser() user: RequestUser) {
+    if (dto.action !== 'delete-books' && dto.action !== 'delete-both') throw new BadRequestException('此接口仅用于删除图书');
+    return this.bulk.run(dto, user);
   }
 
   @Get('book-sources/jobs/:id')

@@ -12,8 +12,10 @@ import type { PermissionService } from '../../common/services/permission.service
 import type { RequestUser } from '../../common/types/request-user';
 import { BookSourceController } from './book-source.controller';
 import { BookSourceJobService } from './book-source-job.service';
+import { BookSourceBulkService } from './book-source-bulk.service';
 import { BookSourceService } from './book-source.service';
 
+const bulk = { run: vi.fn() };
 const jobs = {
   remove: vi.fn(),
   enqueueRule: vi.fn(),
@@ -35,6 +37,7 @@ beforeAll(async () => {
       { provide: ChapterRuleRegistry, useValue: { all: vi.fn().mockResolvedValue([]), update: vi.fn().mockResolvedValue({ sources: [] }) } },
       { provide: BookSourceService, useValue: { status: () => ({ fanqie: { configured: true, format: 'epub' } }) } },
       { provide: BookSourceJobService, useValue: jobs },
+      { provide: BookSourceBulkService, useValue: bulk },
     ],
   }).compile();
   app = module.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), { logger: false });
@@ -154,4 +157,25 @@ it('deletes only through the permission-gated owned task route', async () => {
   expect(jobs.remove).not.toHaveBeenCalled();
   user.permissions = [...permissions];
   expect((await app.inject({ method: 'DELETE', url: '/api/v1/book-sources/jobs/invalid' })).statusCode).toBe(400);
+});
+
+it('validates bounded bulk requests and separates destructive book permission', async () => {
+  bulk.run.mockResolvedValue({ results: [{ id: 11, outcome: 'completed' }] });
+  const base = '/api/v1/book-sources/jobs';
+  expect((await app.inject({ method: 'POST', url: base + '/bulk', payload: { ids: [11], action: 'retry' } })).statusCode).toBe(200);
+  expect(bulk.run).toHaveBeenCalledWith({ ids: [11], action: 'retry' }, user);
+  for (const payload of [
+    { ids: [], action: 'retry' },
+    { ids: [11, 11], action: 'retry' },
+    { ids: Array.from({ length: 26 }, (_, i) => i + 1), action: 'retry' },
+    { ids: [11], action: 'delete-records', confirmed: false },
+    { ids: [11], action: 'retry', extra: true },
+  ])
+    expect((await app.inject({ method: 'POST', url: base + '/bulk', payload })).statusCode).toBe(400);
+  const payload = { ids: [11], action: 'delete-both', confirmed: true };
+  expect((await app.inject({ method: 'POST', url: base + '/bulk', payload })).statusCode).toBe(400);
+  expect((await app.inject({ method: 'POST', url: base + '/bulk-books', payload })).statusCode).toBe(403);
+  user.permissions.push(Permission.LibraryDeleteBooks);
+  expect((await app.inject({ method: 'POST', url: base + '/bulk-books', payload })).statusCode).toBe(200);
+  expect((await app.inject({ method: 'POST', url: base + '/bulk-books', payload: { ids: [11], action: 'retry' } })).statusCode).toBe(400);
 });

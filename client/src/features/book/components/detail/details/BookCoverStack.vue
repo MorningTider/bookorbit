@@ -7,6 +7,7 @@ import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import { COVER_STACK_ASPECT_RATIO } from '@/features/book/lib/cover-stack'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
+import SerializationBadge from '@/features/book-source/components/SerializationBadge.vue'
 
 const props = defineProps<{
   book: Pick<BookDetail, 'id' | 'title' | 'covers' | 'coverVersion'>
@@ -86,6 +87,7 @@ function handleEdit() {
         >
           <Pencil class="size-3" aria-hidden="true" />
         </button>
+        <SerializationBadge :book-id="book.id" inset-for-edit />
         <BookCoverArtwork
           :src="card.src"
           :has-cover="true"

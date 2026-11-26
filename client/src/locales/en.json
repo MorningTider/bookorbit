@@ -17078,7 +17078,33 @@
     "importReviewTitle": "Check the library before downloading again",
     "importReviewDescription": "Check the target library and files for “{title}”. Download again only after confirming it was not imported and no files remain. Cancel if it is already imported to avoid duplicates.",
     "confirmImportRetry": "Confirmed not imported, download again",
-    "viewImportedBook": "View imported book"
+    "viewImportedBook": "View imported book",
+    "bulkRetry": "Retry selected ({count})",
+    "bulkDelete": "Delete selected ({count})",
+    "deleteScope": "Deletion scope",
+    "deleteRecords": "Download records only",
+    "deleteBooks": "Imported books and files only",
+    "deleteBoth": "Books, files and download records",
+    "selectPage": "Select this page",
+    "selectTask": "Select task {id}",
+    "bulkOutcome": {
+      "completed": "Completed",
+      "skipped": "Skipped",
+      "failed": "Failed"
+    },
+    "bulkConfirm": {
+      "delete-records": "Delete {count} selected download records. Keep imported books and files.",
+      "delete-books": "Delete the imported books and all files linked to {count} selected tasks. Keep download records. This cannot be undone.",
+      "delete-both": "Delete {count} selected download records and their linked imported books and all files. This cannot be undone."
+    },
+    "aliasHint": "The original download identity in this library has a different current source title. Search using that title.",
+    "searchCurrentTitle": "Search current title: {title}",
+    "bulkReason": {
+      "not-retryable": "This task cannot be retried, or its import needs individual review.",
+      "active-task": "Active tasks and imports awaiting a decision cannot be deleted.",
+      "no-imported-book": "No imported book is linked to this record.",
+      "shared-cache-retained": "Files were deleted. Shared or active download cache was retained."
+    }
   },
   "uiText": {
     "sheetContent": {
@@ -19524,6 +19550,8 @@
     "disabledSource": "Downloads from this provider are disabled. You can still turn off automatic updates.",
     "settings": "Follow settings",
     "completedHint": "Completed books are not checked on a schedule. Source status does not verify local content completeness.",
-    "unknownHint": "Check the source status first. Automatic updates are available for ongoing books."
+    "unknownHint": "Check the source status first. Automatic updates are available for ongoing books.",
+    "badgeUpdated": "Updated",
+    "badgeOngoing": "Ongoing"
   }
 }

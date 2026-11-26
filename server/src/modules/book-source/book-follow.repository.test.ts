@@ -178,4 +178,20 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
     await metadata.synchronizeCompletedTag(10, false);
     expect((await pool.query('SELECT origin FROM book_tags WHERE book_id=10')).rows[0].origin).toBe('manual');
   });
+  it('transitions mutually exclusive system tags without taking manual ownership', async () => {
+    await metadata.synchronizeSerializationTags(10, 'ongoing');
+    await metadata.synchronizeSerializationTags(10, 'ongoing');
+    await metadata.synchronizeSerializationTags(10, 'unknown');
+    const names = async () =>
+      (await pool.query('SELECT t.name FROM book_tags bt JOIN tags t ON t.id=bt.tag_id WHERE bt.book_id=10 ORDER BY t.name')).rows.map((r) => r.name);
+    expect(await names()).toEqual(['连载中']);
+    await metadata.synchronizeSerializationTags(10, 'completed');
+    expect(await names()).toEqual(['已完结']);
+    await metadata.replaceTags(10, ['已完结']);
+    await metadata.synchronizeSerializationTags(10, 'ongoing');
+    expect(await names()).toEqual(['已完结', '连载中']);
+    locks.filterAutomatedBookUpdate.mockResolvedValue({ dto: {} });
+    await metadata.synchronizeSerializationTags(11, 'ongoing');
+    expect((await pool.query('SELECT * FROM book_tags WHERE book_id=11')).rows).toHaveLength(0);
+  });
 });

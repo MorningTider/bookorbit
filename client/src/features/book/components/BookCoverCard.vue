@@ -54,6 +54,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import SendBookDialog from '@/features/email/components/SendBookDialog.vue'
 import BookCoverArtwork from './BookCoverArtwork.vue'
 import BookCoverSurface from './BookCoverSurface.vue'
+import SerializationBadge from '@/features/book-source/components/SerializationBadge.vue'
 import { fetchAuthors } from '@/features/author/api/author'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
@@ -456,6 +457,7 @@ const secondaryLabelText = computed(() => resolveBookLabel(gridCardSecondaryLabe
         :is-comic="isComic"
         :style="{ aspectRatio: effectiveCoverAspectRatio }"
       >
+        <SerializationBadge v-if="!book.collapsedSeries" :book-id="book.id" />
         <!-- Missing border overlay: mirror selected overlay pattern so border is never clipped/hidden -->
         <div v-if="isMissing" class="absolute inset-0 z-30 pointer-events-none rounded-sm ring-2 ring-inset ring-amber-500" />
 

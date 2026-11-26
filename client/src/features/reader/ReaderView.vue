@@ -139,6 +139,7 @@ const { onActivity, elapsedMinutes } = useReadingSession(
 )
 
 const progress = useReaderProgress(bookId, fileId, elapsedMinutes, 0, {
+  acknowledgeSourceUpdates: true,
   trackingEnabled,
   narrationSeconds: narrationSecondsAt,
   onNarrationMovedBack: handleNarrationMovedBack,
