@@ -25,9 +25,9 @@ describe('serialization badge priority', () => {
   it('prioritizes an update even when the last chapters complete the book', () => {
     for (const status of ['ongoing', 'completed']) {
       state.current = { status, unreadUpdate: true }
-      const wrapper = mount(SerializationBadge, { props: { bookId: 1, insetForEdit: true } })
+      const wrapper = mount(SerializationBadge, { props: { bookId: 1 } })
       expect(wrapper.text()).toBe('bookFollow.badgeUpdated')
-      expect(wrapper.find('[role="status"]').classes()).toContain('right-12')
+      expect(wrapper.find('[role="status"]').classes()).toContain('left-2')
     }
   })
 })

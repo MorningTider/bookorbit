@@ -450,14 +450,14 @@ const secondaryLabelText = computed(() => resolveBookLabel(gridCardSecondaryLabe
     <!-- Cover -->
     <div class="group">
       <BookCoverSurface
-        class="book-cover-surface--spine-fitted relative w-full rounded-sm overflow-hidden transition-[box-shadow,transform,ring] duration-150 will-change-transform"
+        class="book-cover-surface--spine-fitted relative w-full rounded-sm overflow-hidden has-[[data-serialization-badge]]:[&_[data-read-badge]]:top-10 transition-[box-shadow,transform,ring] duration-150 will-change-transform"
         :class="isMissing || selectionMode ? '' : 'group-hover:[transform:var(--cover-hover-transform)] motion-reduce:group-hover:[transform:none]'"
         :interactive="!isMissing && !selectionMode"
         :disable-spine="isAudiobook"
         :is-comic="isComic"
         :style="{ aspectRatio: effectiveCoverAspectRatio }"
       >
-        <SerializationBadge v-if="!book.collapsedSeries" :book-id="book.id" />
+        <SerializationBadge v-if="!book.collapsedSeries && !selectionMode" :book-id="book.id" />
         <!-- Missing border overlay: mirror selected overlay pattern so border is never clipped/hidden -->
         <div v-if="isMissing" class="absolute inset-0 z-30 pointer-events-none rounded-sm ring-2 ring-inset ring-amber-500" />
 
@@ -486,6 +486,7 @@ const secondaryLabelText = computed(() => resolveBookLabel(gridCardSecondaryLabe
           <!-- Top-left overlay: read status -->
           <div
             v-if="showReadBadge && !isMissing"
+            data-read-badge
             class="absolute top-1.5 left-1.5 z-10 flex items-center justify-center rounded-full bg-black/60 p-1 pointer-events-none transition-opacity duration-150"
             :class="[overlayFadeClass, overlayFadeClass ? '' : showMobileOverlay ? 'opacity-0 pointer-events-none' : '']"
           >

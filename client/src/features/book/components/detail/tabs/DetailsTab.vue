@@ -1507,7 +1507,7 @@ watch(
                 </TooltipTrigger>
                 <TooltipContent>{{ t('book.detail.details.editCover') }}</TooltipContent>
               </Tooltip>
-              <SerializationBadge :book-id="book.id" inset-for-edit />
+              <SerializationBadge :book-id="book.id" />
               <BookCoverArtwork
                 :src="coverSrc"
                 :has-cover="hasCover"

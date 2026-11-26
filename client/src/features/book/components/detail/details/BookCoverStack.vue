@@ -80,14 +80,14 @@ function handleEdit() {
         <button
           v-if="editable && card.isFront"
           type="button"
-          class="absolute start-1.5 top-1.5 z-10 rounded-xs bg-cover-chip p-1 text-cover-chip-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+          class="absolute end-1.5 bottom-1.5 z-10 rounded-xs bg-cover-chip p-1 text-cover-chip-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
           :aria-label="t('book.detail.details.editCover')"
           data-test="cover-stack-edit"
           @click.stop="handleEdit"
         >
           <Pencil class="size-3" aria-hidden="true" />
         </button>
-        <SerializationBadge :book-id="book.id" inset-for-edit />
+        <SerializationBadge :book-id="book.id" />
         <BookCoverArtwork
           :src="card.src"
           :has-cover="true"
