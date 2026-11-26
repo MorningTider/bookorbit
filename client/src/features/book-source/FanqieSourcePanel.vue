@@ -23,10 +23,6 @@ function taskSource(source?: string) {
 }
 const {
   canRemove,
-  removingJob,
-  requestRemoval,
-  cancelRemoval,
-  confirmRemoval,
   checkImported,
   checkingImports,
   importCheckError,
@@ -98,6 +94,7 @@ const {
   toggle: toggleJob,
   toggleAll: toggleAllJobs,
   requestDelete: requestBulkDelete,
+  requestSingleDelete,
   cancelDelete: cancelBulkDelete,
   retrySelected,
   confirmDelete: confirmBulkDelete,
@@ -227,16 +224,6 @@ onMounted(load)
         <Button variant="outline" :disabled="bulkDisabled" @click="retrySelected">{{
           t('chapterSources.bulkRetry', { count: selectedJobs.length })
         }}</Button>
-        <select
-          v-model="deleteScope"
-          :disabled="pendingId !== null"
-          class="rounded-md border border-input bg-background p-2"
-          :aria-label="t('chapterSources.deleteScope')"
-        >
-          <option value="delete-records">{{ t('chapterSources.deleteRecords') }}</option>
-          <option v-if="canDeleteBooks" value="delete-books">{{ t('chapterSources.deleteBooks') }}</option>
-          <option v-if="canDeleteBooks" value="delete-both">{{ t('chapterSources.deleteBoth') }}</option>
-        </select>
         <Button variant="outline" :disabled="bulkDisabled" @click="requestBulkDelete">{{
           t('chapterSources.bulkDelete', { count: selectedJobs.length })
         }}</Button>
@@ -381,8 +368,8 @@ onMounted(load)
                     @click="reviewImport(job)"
                     >{{ t('chapterSources.reviewImport') }}</Button
                   >
-                  <Button v-if="canRemove(job)" variant="outline" size="sm" :disabled="pendingId !== null" @click="requestRemoval(job)">{{
-                    t('chapterSources.removeTask')
+                  <Button v-if="canRemove(job)" variant="outline" size="sm" :disabled="pendingId !== null" @click="requestSingleDelete(job.id)">{{
+                    t('common.delete')
                   }}</Button>
                 </div>
               </td>
@@ -413,16 +400,23 @@ onMounted(load)
       :busy="pendingId !== null"
       @confirm="confirmBulkDelete"
       @cancel="cancelBulkDelete"
-    />
-    <ConfirmDialog
-      :open="removingJob !== null"
-      :title="t('chapterSources.removeTaskTitle')"
-      :description="t('chapterSources.removeTaskDescription', { title: removingJob?.title || removingJob?.sourceBookId || '' })"
-      :confirm-label="t('chapterSources.removeTask')"
-      :busy="pendingId !== null"
-      @confirm="confirmRemoval"
-      @cancel="cancelRemoval"
-    />
+    >
+      <fieldset class="mt-4 space-y-3" :disabled="pendingId !== null">
+        <legend class="mb-2 text-sm font-medium">{{ t('chapterSources.deleteScope') }}</legend>
+        <label class="flex cursor-pointer items-start gap-2 text-sm">
+          <input v-model="deleteScope" type="radio" name="source-job-delete-scope" value="delete-records" class="mt-1 accent-primary" />
+          <span>{{ t('chapterSources.deleteRecords') }}</span>
+        </label>
+        <label v-if="canDeleteBooks" class="flex cursor-pointer items-start gap-2 text-sm">
+          <input v-model="deleteScope" type="radio" name="source-job-delete-scope" value="delete-books" class="mt-1 accent-primary" />
+          <span>{{ t('chapterSources.deleteBooks') }}</span>
+        </label>
+        <label v-if="canDeleteBooks" class="flex cursor-pointer items-start gap-2 text-sm">
+          <input v-model="deleteScope" type="radio" name="source-job-delete-scope" value="delete-both" class="mt-1 accent-primary" />
+          <span>{{ t('chapterSources.deleteBoth') }}</span>
+        </label>
+      </fieldset>
+    </ConfirmDialog>
     <ConfirmDialog
       :open="reviewingImport !== null"
       :title="t('chapterSources.importReviewTitle')"

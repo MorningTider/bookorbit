@@ -29,9 +29,16 @@ export function useSourceJobBulk(jobs: Ref<BookSourceJob[]>, pendingId: Ref<stri
   }
   function requestDelete() {
     if (!disabled.value) {
+      scope.value = 'delete-records'
       confirmedIds.value = [...ids.value]
       confirming.value = true
     }
+  }
+  function requestSingleDelete(id: number) {
+    if (pendingId.value || !jobs.value.some((job) => job.id === id)) return
+    scope.value = 'delete-records'
+    confirmedIds.value = [id]
+    confirming.value = true
   }
   function cancelDelete() {
     if (!pendingId.value) confirming.value = false
@@ -80,6 +87,7 @@ export function useSourceJobBulk(jobs: Ref<BookSourceJob[]>, pendingId: Ref<stri
     toggle,
     toggleAll,
     requestDelete,
+    requestSingleDelete,
     cancelDelete,
     retrySelected,
     confirmDelete,
