@@ -109,9 +109,10 @@ export class BookFollowWorker implements OnModuleDestroy {
     if (this.stopping || this.busy) return;
     this.busy = true;
     try {
-      if (this.active) {
-        const job = await this.repository.heartbeat(this.active.id, this.workerId);
-        if (!job || job.cancelRequested) this.active.controller.abort();
+      const active = this.active;
+      if (active) {
+        const job = await this.repository.heartbeat(active.id, this.workerId);
+        if (this.active === active && (!job || job.cancelRequested)) active.controller.abort();
         return;
       }
       if (this.tomato.isDownloading) return;
@@ -121,7 +122,7 @@ export class BookFollowWorker implements OnModuleDestroy {
       const promise = this.run(job, controller.signal)
         .catch((error: unknown) => {
           this.logger.error(
-            `[book_follow.queue] [fail] jobId=${job.id} durationMs=0 errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(String(error))}" - task outcome could not be persisted`,
+            `[book_follow.queue] [fail] jobId=${job.id} durationMs=0 errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error && error.cause instanceof Error ? error.cause.message : String(error))}" - task outcome could not be persisted`,
           );
         })
         .finally(() => {
@@ -129,9 +130,9 @@ export class BookFollowWorker implements OnModuleDestroy {
         });
       this.active = { id: job.id, controller, promise };
     } catch (error) {
-      this.active?.controller.abort();
+      this.active?.controller.abort(new Error('追更任务心跳续期失败，请重试'));
       this.logger.warn(
-        `[book_follow.queue] [fail] durationMs=0 errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(String(error))}" - queue poll failed`,
+        `[book_follow.queue] [fail] durationMs=0 errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error && error.cause instanceof Error ? error.cause.message : String(error))}" - queue poll failed`,
       );
     } finally {
       this.busy = false;
@@ -245,12 +246,7 @@ export class BookFollowWorker implements OnModuleDestroy {
       await mkdir(parent, { recursive: true, mode: 0o700 });
       directory ??= await mkdtemp(join(parent, `${job.id}-`));
       await this.repository.progress(job.id, this.workerId, { phase: 'downloading', done: 0, total: catalog.chapters.length });
-      const downloaded = await this.tomato.download(follow.sourceBookId, signal, (progress) => {
-        if (progress.completedChapters !== undefined)
-          void this.repository
-            .progress(job.id, this.workerId, { done: progress.completedChapters, total: progress.totalChapters ?? catalog.chapters.length })
-            .catch(() => {});
-      });
+      const downloaded = await this.downloadWithProgress(follow.sourceBookId, job.id, catalog.chapters.length, signal);
       await this.repository.progress(job.id, this.workerId, { phase: 'validating' });
       const incoming = join(directory, 'incoming.epub');
       const output = join(directory, 'updated.epub');
@@ -296,11 +292,12 @@ export class BookFollowWorker implements OnModuleDestroy {
         await this.repository.defer(job.id, this.workerId);
         return;
       }
-      const message = error instanceof Error ? error.message : '追更失败';
+      const heartbeatFailed = signal.aborted && signal.reason instanceof Error && signal.reason.name !== 'AbortError';
+      const message = heartbeatFailed ? signal.reason.message : error instanceof Error ? error.message : '追更失败';
       const status =
         committing || error instanceof ConflictException
           ? 'needs-you'
-          : signal.aborted || (error instanceof Error && error.name === 'AbortError')
+          : !heartbeatFailed && (signal.aborted || (error instanceof Error && error.name === 'AbortError'))
             ? 'cancelled'
             : 'failed';
       await this.repository.finish(job.id, this.workerId, status, sanitizeLogValue(message).slice(0, 500));
@@ -315,6 +312,32 @@ export class BookFollowWorker implements OnModuleDestroy {
       this.logger.log(
         `[book_follow.job] [end] jobId=${job.id} bookId=${job.bookId} userId=${job.userId} durationMs=${Date.now() - startedAt} fileCommitStarted=${committing} - follow task finished`,
       );
+    }
+  }
+
+  private async downloadWithProgress(sourceBookId: string, jobId: number, total: number, signal: AbortSignal) {
+    let pending: Promise<void> | null = null;
+    let lastWriteAt = 0;
+    let lastDone = -1;
+    try {
+      return await this.tomato.download(sourceBookId, signal, (progress) => {
+        const done = progress.completedChapters;
+        if (done === undefined || done === lastDone || pending || Date.now() - lastWriteAt < 2000) return;
+        lastWriteAt = Date.now();
+        lastDone = done;
+        pending = this.repository
+          .progress(jobId, this.workerId, { done, total: progress.totalChapters ?? total })
+          .catch((error: unknown) => {
+            this.logger.warn(
+              `[book_follow.progress] [fail] jobId=${jobId} durationMs=${Date.now() - lastWriteAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - progress write failed`,
+            );
+          })
+          .finally(() => {
+            pending = null;
+          });
+      });
+    } finally {
+      await Promise.resolve(pending);
     }
   }
 

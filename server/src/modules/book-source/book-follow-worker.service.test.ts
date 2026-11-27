@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { BookFollowWorker } from './book-follow-worker.service';
 import { BookSerializationService } from './book-serialization.service';
@@ -30,7 +33,16 @@ describe('book follow worker orchestration', () => {
     availableChapters: 0,
   };
   const job = { id: 3, followId: 2, bookId: 10, userId: 1, operation: 'check', status: 'running', cancelRequested: false };
-  const repo = { claim: vi.fn(), target: vi.fn(), patch: vi.fn(), finish: vi.fn(), due: vi.fn(), enqueue: vi.fn(), heartbeat: vi.fn() };
+  const repo = {
+    claim: vi.fn(),
+    target: vi.fn(),
+    patch: vi.fn(),
+    finish: vi.fn(),
+    due: vi.fn(),
+    enqueue: vi.fn(),
+    heartbeat: vi.fn(),
+    progress: vi.fn(),
+  };
   const auth = { findActingUser: vi.fn() };
   const books = { verifyBookAccess: vi.fn(), verifyFileAccess: vi.fn() };
   const metadata = { synchronizeSerializationTags: vi.fn() };
@@ -40,9 +52,15 @@ describe('book follow worker orchestration', () => {
   const catalogs = { fetch: vi.fn(), chapterWordCount: vi.fn() };
   const tomato = { download: vi.fn() };
   let worker: BookFollowWorker;
+  let directory: string;
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
   beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'book-follow-worker-'));
     for (const object of [repo, auth, books, metadata, versions, commits, policy, catalogs, tomato])
       for (const mock of Object.values(object)) mock.mockReset();
+    repo.progress.mockResolvedValue(undefined);
     repo.claim.mockResolvedValue(job);
     repo.target.mockResolvedValue(follow);
     repo.due.mockResolvedValue([]);
@@ -69,7 +87,7 @@ describe('book follow worker orchestration', () => {
         { provide: FanqieFollowCatalog, useValue: catalogs },
         { provide: TomatoRuntimeService, useValue: tomato },
         { provide: BookSerializationService, useValue: { observe: vi.fn(), applied: vi.fn() } },
-        { provide: storageConfig.KEY, useValue: { appDataPath: '/unused' } },
+        { provide: storageConfig.KEY, useValue: { appDataPath: directory } },
       ],
     }).compile();
     worker = module.get(BookFollowWorker);
@@ -78,6 +96,54 @@ describe('book follow worker orchestration', () => {
     await worker.tick();
     await vi.waitFor(() => expect(repo.finish).toHaveBeenCalled());
   }
+  it('bounds progress writes and waits for the active write before validating', async () => {
+    let finishWrite!: () => void;
+    repo.progress.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishWrite = resolve;
+        }),
+    );
+    tomato.download.mockImplementation((_id, _signal, progress) => {
+      for (let done = 0; done < 1000; done++) progress({ completedChapters: done, totalChapters: 1000 });
+      return Promise.resolve({ content: Buffer.from('fixture') });
+    });
+    let finished = false;
+    const result = worker['downloadWithProgress'](follow.sourceBookId, 3, 1000, new AbortController().signal).then(() => {
+      finished = true;
+    });
+    await vi.waitFor(() => expect(repo.progress).toHaveBeenCalledTimes(1));
+    expect(finished).toBe(false);
+    finishWrite();
+    await result;
+    expect(finished).toBe(true);
+  });
+  it('does not dereference a job that finishes while its heartbeat is pending', async () => {
+    const controller = new AbortController();
+    worker['active'] = { id: 3, controller, promise: Promise.resolve() };
+    repo.heartbeat.mockImplementation(() => {
+      worker['active'] = null;
+      return Promise.resolve(undefined);
+    });
+    await worker.tick();
+    expect(controller.signal.aborted).toBe(false);
+  });
+  it('reports a heartbeat failure as a failure rather than user cancellation', async () => {
+    repo.claim.mockResolvedValue({ ...job, operation: 'update' });
+    catalogs.fetch.mockResolvedValue({ status: 'ongoing', restrictedChapters: 0, chapters: [...chapters, { id: '102', title: '新章' }] });
+    tomato.download.mockImplementation(
+      (_id, signal: AbortSignal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new DOMException('番茄下载已取消', 'AbortError')), { once: true });
+        }),
+    );
+    await worker.tick();
+    await vi.waitFor(() => expect(tomato.download).toHaveBeenCalled());
+    repo.heartbeat.mockRejectedValue(new Error('database timeout'));
+    await worker.tick();
+    await vi.waitFor(() => expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'failed', '追更任务心跳续期失败，请重试'));
+    expect(commits.replace).not.toHaveBeenCalled();
+  });
   it('checks web-preview chapter access before downloading and preserves the file on failure', async () => {
     repo.claim.mockResolvedValue({ ...job, operation: 'update' });
     catalogs.fetch.mockResolvedValue({
