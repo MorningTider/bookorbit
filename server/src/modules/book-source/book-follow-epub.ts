@@ -159,7 +159,16 @@ export async function appendFollowEpub(
   const additions = [...next.manifest.entries()].filter(([id]) => !old.manifest.has(id));
   for (const [id, item] of old.manifest) {
     const candidate = next.manifest.get(id);
-    if (!candidate || item.path !== candidate.path || item.type !== candidate.type) throw new ConflictException('EPUB 原有资源映射发生变化');
+    if (!candidate) {
+      if (
+        item.type === 'application/x-dtbncx+xml' ||
+        item.properties?.split(/\s+/).includes('nav') ||
+        posix.basename(item.path) === 'table-of-contents.html'
+      )
+        throw new ConflictException('来源文件缺少原有导航目录');
+      continue;
+    }
+    if (item.path !== candidate.path || item.type !== candidate.type) throw new ConflictException('EPUB 原有资源映射发生变化');
   }
   for (const [, item] of additions) if (old.files.has(item.path)) throw new ConflictException('EPUB 新资源与旧资源冲突');
   old.$('manifest').append(additions.map(([, item]) => item.xml).join(''));

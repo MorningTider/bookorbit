@@ -25,7 +25,15 @@ let directory: string;
 async function fixture(
   name: string,
   count: number,
-  options: { revised?: boolean; title?: string; identifier?: string; asset?: string; reordered?: boolean; volumeText?: string } = {},
+  options: {
+    revised?: boolean;
+    title?: string;
+    identifier?: string;
+    asset?: string;
+    reordered?: boolean;
+    volumeText?: string;
+    legacyImage?: boolean;
+  } = {},
 ) {
   const path = join(directory, name);
   const chapters = catalog.chapters.slice(0, count);
@@ -65,6 +73,15 @@ async function fixture(
         .replace('<spine toc="ncx">', '<spine toc="ncx"><itemref idref="volume"/>'),
     );
     entries.push({ name: 'OEBPS/aux_00001.xhtml', source: Buffer.from(`<html><body><h1>第一卷 初始</h1>${options.volumeText}</body></html>`) });
+  }
+  if (options.legacyImage) {
+    entries[2]!.source = Buffer.from(opf.replace('</manifest>', '<item id="legacy-image" href="legacy.png" media-type="image/png"/></manifest>'));
+    const chapter = entries.find((entry) => entry.name === 'OEBPS/101.xhtml')!;
+    chapter.source = Buffer.from(chapter.source.toString().replace('</p>', '<img src="legacy.png"/></p>'));
+    entries.push({
+      name: 'OEBPS/legacy.png',
+      source: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=', 'base64'),
+    });
   }
   await writeZipArchive(path, entries);
   return path;
@@ -119,6 +136,22 @@ describe('EPUB follow append integrity', () => {
     expect(await finalZip.files.find((entry) => entry.path === 'OEBPS/101.xhtml')!.buffer()).toEqual(
       await originalZip.files.find((entry) => entry.path === 'OEBPS/101.xhtml')!.buffer(),
     );
+  });
+  it('retains old chapter images that are absent from a fresh source download', async () => {
+    const original = await fixture('illustrated.epub', 2, { legacyImage: true });
+    const incoming = await fixture('without-old-image.epub', 3);
+    const baseline = await establishFollowBaseline(original, catalog);
+    const output = join(directory, 'retained-image.epub');
+    await appendFollowEpub(original, incoming, output, baseline, catalog);
+    const originalZip = await unzipper.Open.file(original);
+    const result = await unzipper.Open.file(output);
+    for (const name of ['OEBPS/101.xhtml', 'OEBPS/legacy.png']) {
+      expect(await result.files.find((entry) => entry.path === name)!.buffer()).toEqual(
+        await originalZip.files.find((entry) => entry.path === name)!.buffer(),
+      );
+    }
+    const opf = load((await result.files.find((entry) => entry.path.endsWith('.opf'))!.buffer()).toString(), { xml: true });
+    expect(opf('manifest > item[id="legacy-image"]').attr('href')).toBe('legacy.png');
   });
   it('still rejects local edits after the baseline was established', async () => {
     const original = await fixture('local.epub', 2);
