@@ -28,7 +28,6 @@ export function useBookFollow(bookId: Ref<number>) {
       data.follow?.effectiveStatus !== 'completed' ||
       active.value ||
       !data.follow.checkedAt ||
-      !data.follow.chapterCount ||
       !!data.follow.availableChapters ||
       !!data.follow.reviewReason
     )

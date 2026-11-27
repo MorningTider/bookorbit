@@ -44,7 +44,7 @@ describe('book follow settings and jobs', () => {
   it.each([
     { chapterCount: 100, availableChapters: 0, reviewReason: null, expected: false },
     { chapterCount: 100, availableChapters: 1, reviewReason: null, expected: true },
-    { chapterCount: 0, availableChapters: 0, reviewReason: null, expected: true },
+    { chapterCount: 0, availableChapters: 0, reviewReason: null, expected: false },
     { chapterCount: 100, availableChapters: 0, reviewReason: '需要核对', expected: true },
   ])('hides completed follow only after final chapters are mapped: %j', async ({ expected, ...fields }) => {
     mocks.api.mockResolvedValue(
