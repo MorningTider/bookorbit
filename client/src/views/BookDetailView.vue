@@ -72,7 +72,7 @@ watch([tab, detail], ([current, book]) => {
     void router.replace({ name: 'book-detail', params: { bookId: book.id }, query: { ...route.query, tab: 'details' } })
   }
 })
-watch([hasFollow, tab], ([visible, current]) => {
+watch([hasFollow, tab, followState.response], ([visible, current]) => {
   if (!visible && current === 'follow' && followState.response.value) {
     void router.replace({ query: { ...route.query, tab: 'details' } })
   }

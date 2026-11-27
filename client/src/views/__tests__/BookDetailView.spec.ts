@@ -11,6 +11,9 @@ const mockState = vi.hoisted(() => ({
   notFound: null as unknown as { value: boolean },
   mergedInto: null as unknown as { value: number | null },
   libraries: null as unknown as { value: { id: number; accessLevel: string }[] },
+  followVisible: null as unknown as { value: boolean },
+  followResponse: null as unknown as { value: unknown },
+  followRevision: null as unknown as { value: number },
   fetch: vi.fn<(bookId: number) => void>(),
   progressChangedCallback: null as ((event: BookProgressChangedEvent) => void) | null,
   mergedCallback: null as ((event: BookMergedEvent) => void) | null,
@@ -27,6 +30,10 @@ vi.mock('vue-router', async (importOriginal) => {
     useRouter: () => ({ replace: mockState.replace }),
   }
 })
+
+vi.mock('@/features/book-source/composables/useBookFollow', () => ({
+  useBookFollow: () => ({ visible: mockState.followVisible, response: mockState.followResponse, revision: mockState.followRevision }),
+}))
 
 vi.mock('@/features/book/composables/useBookDetail', () => ({
   useBookDetail: () => ({
@@ -194,9 +201,30 @@ describe('BookDetailView', () => {
     mockState.progressChangedCallback = null
     mockState.mergedCallback = null
     mockState.linksChangedCallback = null
+    mockState.followVisible = ref(false)
+    mockState.followResponse = ref(null)
+    mockState.followRevision = ref(0)
     mockState.replace.mockReset()
     mockState.replace.mockResolvedValue(undefined)
     mockState.toastInfo.mockReset()
+  })
+
+  it('redirects a hidden follow deep link when its response arrives without changing visibility', async () => {
+    mockState.route.query = { tab: 'follow' }
+    const wrapper = mount(BookDetailView, {
+      global: {
+        stubs: {
+          BookDetailLayout: { template: '<div><slot /></div>' },
+          DetailsTab: DetailsTabStub,
+          BookFollowCard: true,
+        },
+      },
+    })
+    expect(mockState.replace).not.toHaveBeenCalled()
+    mockState.followResponse.value = { follow: { effectiveStatus: 'completed', availableChapters: 0 } }
+    await nextTick()
+    expect(mockState.replace).toHaveBeenCalledWith({ query: { tab: 'details' } })
+    wrapper.unmount()
   })
 
   it('hides the editor for a viewer even when the URL explicitly selects edit', async () => {
