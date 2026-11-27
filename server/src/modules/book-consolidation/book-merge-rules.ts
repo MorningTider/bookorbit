@@ -15,7 +15,17 @@
  * - `flatten`: aliases that pointed at the source now point at the kept book.
  */
 export type BookMergeRuleKind =
-  'reparent' | 'repoint' | 'reconcile' | 'fill' | 'union' | 'follow-audio' | 'follow-entitlement' | 'drop' | 'block-if-active' | 'flatten';
+  | 'reparent'
+  | 'repoint'
+  | 'reconcile'
+  | 'fill'
+  | 'union'
+  | 'follow-audio'
+  | 'follow-entitlement'
+  | 'drop'
+  | 'block-if-active'
+  | 'flatten'
+  | 'repoint-or-conflict';
 
 export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'book_files.book_id': 'reparent',
