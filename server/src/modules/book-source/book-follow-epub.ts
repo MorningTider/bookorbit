@@ -96,7 +96,12 @@ async function readFollowBaseline(path: string, catalog: FollowCatalog, verified
   return snapshot;
 }
 
-export async function establishFollowBaselineFromReference(original: string, reference: string, catalog: FollowCatalog) {
+export async function establishFollowBaselineFromReference(
+  original: string,
+  reference: string,
+  catalog: FollowCatalog,
+  verifiedImportIdentity = false,
+) {
   const expected = await readFollowBaseline(reference, catalog, true);
   const actual = await readFollowBaseline(original, catalog, true);
   if (expected.length !== catalog.chapters.length || actual.length > expected.length)
@@ -104,7 +109,7 @@ export async function establishFollowBaselineFromReference(original: string, ref
   for (let i = 0; i < actual.length; i++) {
     const old = actual[i]!;
     const fresh = expected[i]!;
-    if (old.id !== fresh.id || old.title !== fresh.title || old.href !== fresh.href || old.sha256 !== fresh.sha256)
+    if (old.id !== fresh.id || old.title !== fresh.title || old.href !== fresh.href || (!verifiedImportIdentity && old.sha256 !== fresh.sha256))
       throw new ConflictException('书名变化之外存在正文或章节布局差异，需要人工核对');
   }
   return actual;
@@ -135,12 +140,11 @@ export async function appendFollowEpub(
       candidate.id !== saved.id ||
       candidate.title !== saved.title ||
       candidate.href !== saved.href ||
-      candidate.sha256 !== saved.sha256 ||
       createHash('sha256')
         .update(await old.read(saved.href))
         .digest('hex') !== saved.sha256
     )
-      throw new ConflictException('已有章节被修订或本地文件已修改，需要人工核对');
+      throw new ConflictException('已有章节身份、顺序或本地文件发生变化，需要重新核对');
   }
   for (const chapter of nextSnapshot.slice(baseline.length)) {
     if (!chapter.webReaderLocked) continue;
@@ -248,5 +252,5 @@ export async function appendFollowEpub(
   for (const [name, entry] of next.files) if (!old.files.has(name)) entries.push({ name, source: () => boundedStream(entry) });
   await writeZipArchive(output, entries);
   await assertSourceEpub(output);
-  return nextSnapshot;
+  return [...baseline, ...nextSnapshot.slice(baseline.length)];
 }

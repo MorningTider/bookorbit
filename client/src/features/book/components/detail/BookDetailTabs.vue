@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { normalizeBookDetailTab, type BookDetailTab } from '@/features/book/lib/book-detail-tabs'
 
-const props = defineProps<{ bookId: number; canEditMetadata?: boolean; hasChapters?: boolean }>()
+const props = defineProps<{ bookId: number; canEditMetadata?: boolean; hasChapters?: boolean; hasFollow?: boolean }>()
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
@@ -24,6 +24,7 @@ const tabs = computed<{ label: string; tab: BookDetailTab }[]>(() => {
   result.push({ label: t('book.detail.tabs.readingLog'), tab: 'reading-log' })
   result.push({ label: t('book.detail.tabs.highlights'), tab: 'highlights' })
   result.push({ label: t('bookComments.title'), tab: 'comments' })
+  if (props.hasFollow) result.push({ label: t('bookFollow.title'), tab: 'follow' })
   return result
 })
 

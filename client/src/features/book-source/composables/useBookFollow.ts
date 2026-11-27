@@ -21,7 +21,18 @@ export function useBookFollow(bookId: Ref<number>) {
   let timer: ReturnType<typeof setTimeout> | null = null
   let disposed = false
   const active = computed(() => ['queued', 'running'].includes(response.value?.job?.status ?? ''))
-  const visible = computed(() => !!response.value?.follow || !!response.value?.candidates.length)
+  const visible = computed(() => {
+    const data = response.value
+    if (!data || (!data.follow && !data.candidates.length)) return false
+    return (
+      data.follow?.effectiveStatus !== 'completed' ||
+      active.value ||
+      !data.follow.checkedAt ||
+      !data.follow.chapterCount ||
+      !!data.follow.availableChapters ||
+      !!data.follow.reviewReason
+    )
+  })
   const canAuto = computed(() => (statusOverride.value === 'source' ? response.value?.follow?.sourceStatus : statusOverride.value) === 'ongoing')
   const saveDisabled = computed(
     () =>

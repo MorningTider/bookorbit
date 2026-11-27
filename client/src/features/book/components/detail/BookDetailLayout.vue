@@ -9,6 +9,7 @@ const props = withDefaults(
     canEditMetadata?: boolean
     coverTint?: CoverTint | null
     hasChapters?: boolean
+    hasFollow?: boolean
     parentLibrary?: { id: number; name: string } | null
   }>(),
   { coverTint: null, hasChapters: false, parentLibrary: null },
@@ -25,7 +26,13 @@ const tintVars = computed(() => coverTintVars(props.coverTint))
     ]"
     :style="tintVars"
   >
-    <BookDetailHeader :book-id="bookId" :can-edit-metadata="canEditMetadata" :has-chapters="hasChapters" :parent-library="parentLibrary" />
+    <BookDetailHeader
+      :book-id="bookId"
+      :can-edit-metadata="canEditMetadata"
+      :has-chapters="hasChapters"
+      :has-follow="hasFollow"
+      :parent-library="parentLibrary"
+    />
     <main class="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:px-6 sm:py-4">
       <slot />
     </main>

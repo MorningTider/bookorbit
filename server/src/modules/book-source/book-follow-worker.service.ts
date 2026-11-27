@@ -172,7 +172,14 @@ export class BookFollowWorker implements OnModuleDestroy {
         statusEvidence: catalog.statusEvidence,
         checkedAt: new Date(),
       });
-      if (job.operation === 'check' && !follow.autoEnabled && effectiveSerializationStatus(catalog.status, follow.statusOverride) === 'completed') {
+      if (
+        job.operation === 'check' &&
+        !follow.autoEnabled &&
+        !follow.chapters.length &&
+        !follow.availableChapters &&
+        !follow.reviewReason &&
+        effectiveSerializationStatus(catalog.status, follow.statusOverride) === 'completed'
+      ) {
         await this.repository.patch(follow.id, job.userId, { reviewReason: null, autoEnabled: false, nextCheckAt: null });
         await this.repository.finish(job.id, this.workerId, 'completed');
         return;
@@ -195,7 +202,7 @@ export class BookFollowWorker implements OnModuleDestroy {
           await this.user(job.userId, job.bookId);
           const path = join(directory, 'reference.epub');
           await writeFile(path, reference.content, { mode: 0o600 });
-          baseline = await establishFollowBaselineFromReference(file.absolutePath, path, catalog);
+          baseline = await establishFollowBaselineFromReference(file.absolutePath, path, catalog, true);
           await this.serialization.rememberAlias(job.bookId, follow.fileId, follow.sourceBookId, await followEpubTitle(file.absolutePath));
         }
         if ((await this.versions.fileVersion(follow.fileId, user)).sha256 !== version.sha256)

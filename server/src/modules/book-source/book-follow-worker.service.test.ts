@@ -146,6 +146,19 @@ describe('book follow worker orchestration', () => {
     expect(metadata.synchronizeSerializationTags).toHaveBeenCalledWith(10, 'completed');
     expect(commits.replace).not.toHaveBeenCalled();
   });
+  it('checks final chapter availability for a mapped completed book even with automatic follow off', async () => {
+    repo.target.mockResolvedValue({ ...follow, autoEnabled: false });
+    catalogs.fetch.mockResolvedValue({
+      status: 'completed',
+      statusEvidence: '已完结',
+      restrictedChapters: 0,
+      chapters: [...chapters, { id: '102', title: '末章' }],
+    });
+    await run();
+    expect(repo.patch).toHaveBeenCalledWith(2, 1, expect.objectContaining({ availableChapters: 1 }));
+    expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed');
+    expect(tomato.download).not.toHaveBeenCalled();
+  });
   it('confirms a completed unsubscribed book without mapping or flagging old restricted chapters', async () => {
     repo.target.mockResolvedValue({ ...follow, autoEnabled: false, chapters: [] });
     catalogs.fetch.mockResolvedValue({ status: 'completed', statusEvidence: '已完结', restrictedChapters: 1, chapters });

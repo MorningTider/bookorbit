@@ -23,6 +23,9 @@ import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import EntityNotFound from '@/components/EntityNotFound.vue'
 import { prefetchPdfReader } from '@/features/reader/pdf-v4/prefetch-pdf-reader'
 
+import BookFollowCard from '@/features/book-source/components/BookFollowCard.vue'
+import { useBookFollow } from '@/features/book-source/composables/useBookFollow'
+
 const loadReadingLogTab = () => import('@/features/book/components/detail/tabs/ReadingLogTab.vue')
 const loadHighlightsTab = () => import('@/features/book/components/detail/tabs/HighlightsTab.vue')
 const loadChaptersTab = () => import('@/features/book/components/detail/tabs/ChaptersTab.vue')
@@ -49,6 +52,8 @@ provide(
 )
 
 const bookId = computed(() => Number(route.params.bookId))
+const followState = useBookFollow(bookId)
+const hasFollow = followState.visible
 const tab = computed(() => {
   const requested = normalizeBookDetailTab(route.query.tab)
   return requested === 'edit' && detail.value && !canEditMetadata.value ? 'details' : requested
@@ -65,6 +70,11 @@ const hasChapters = computed(() => hasChaptersTab(detail.value))
 watch([tab, detail], ([current, book]) => {
   if (current === 'chapters' && book && book.id === bookId.value && !hasChapters.value) {
     void router.replace({ name: 'book-detail', params: { bookId: book.id }, query: { ...route.query, tab: 'details' } })
+  }
+})
+watch([hasFollow, tab], ([visible, current]) => {
+  if (!visible && current === 'follow' && followState.response.value) {
+    void router.replace({ query: { ...route.query, tab: 'details' } })
   }
 })
 const pageTitle = computed(() => {
@@ -197,6 +207,8 @@ function handleBookRefetch() {
   void fetch(bookId.value)
 }
 
+watch(followState.revision, handleBookRefetch)
+
 // A cover write can change either slot, the summary and the face version, so take the server's view.
 function onCoverChanged() {
   void fetch(bookId.value)
@@ -214,6 +226,7 @@ function onChaptersChanged() {
     :can-edit-metadata="canEditMetadata"
     :parent-library="parentLibrary"
     :has-chapters="hasChapters"
+    :has-follow="hasFollow"
   >
     <Transition name="content" mode="out-in">
       <div v-if="detail" key="detail" class="@container/book-detail h-full">
@@ -238,6 +251,7 @@ function onChaptersChanged() {
             @locks-changed="onLocksChanged"
             @cover-changed="onCoverChanged"
           />
+          <BookFollowCard v-else-if="tab === 'follow' && hasFollow" :state="followState" :editable="canEditMetadata" />
           <FilesTab v-else-if="tab === 'files'" :book="detail" @refetch="fetch(detail.id)" />
           <ChaptersTab v-else-if="tab === 'chapters' && hasChapters" :book="detail" @changed="onChaptersChanged" />
           <ReadingLogTab v-else-if="tab === 'reading-log'" :book="detail" @saved="onMetadataSaved" @refetch="handleBookRefetch" />

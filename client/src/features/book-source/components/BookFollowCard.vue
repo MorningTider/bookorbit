@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import { computed, toRef, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useBookFollow } from '../composables/useBookFollow'
+import type { useBookFollow } from '../composables/useBookFollow'
 
-const props = defineProps<{ bookId: number; editable: boolean }>()
-const emit = defineEmits<{ changed: [] }>()
+const props = defineProps<{ state: ReturnType<typeof useBookFollow>; editable: boolean }>()
 const { t } = useI18n()
 const {
   response,
-  revision,
   busy,
   error,
   fileId,
@@ -25,11 +23,7 @@ const {
   check,
   update,
   recheck,
-} = useBookFollow(toRef(props, 'bookId'))
-function handleChanged() {
-  emit('changed')
-}
-watch(revision, handleChanged)
+} = props.state
 const completed = computed(() => response.value?.follow?.effectiveStatus === 'completed')
 </script>
 

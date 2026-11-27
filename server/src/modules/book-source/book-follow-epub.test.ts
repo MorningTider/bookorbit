@@ -102,6 +102,30 @@ describe('EPUB follow append integrity', () => {
     const original = await fixture('alias-revised.epub', 2, { title: '旧书名', revised: true });
     await expect(establishFollowBaselineFromReference(original, await fixture('reference.epub', 3), catalog)).rejects.toThrow('正文');
   });
+  it('keeps local chapters when a verified import source revises old text, and remains appendable', async () => {
+    const original = await fixture('preserved.epub', 1, { title: '旧书名' });
+    const reference = await fixture('revised-reference.epub', 3, { revised: true });
+    const baseline = await establishFollowBaselineFromReference(original, reference, catalog, true);
+    const first = join(directory, 'first.epub');
+    const twoChapters = { ...catalog, chapters: catalog.chapters.slice(0, 2) };
+    const incoming = await fixture('revised-two.epub', 2, { revised: true });
+    const firstSnapshot = await appendFollowEpub(original, incoming, first, baseline, twoChapters);
+    expect(firstSnapshot[0]).toEqual(baseline[0]);
+    const second = join(directory, 'second.epub');
+    const finalSnapshot = await appendFollowEpub(first, reference, second, firstSnapshot, catalog);
+    expect(finalSnapshot).toHaveLength(3);
+    const originalZip = await unzipper.Open.file(original);
+    const finalZip = await unzipper.Open.file(second);
+    expect(await finalZip.files.find((entry) => entry.path === 'OEBPS/101.xhtml')!.buffer()).toEqual(
+      await originalZip.files.find((entry) => entry.path === 'OEBPS/101.xhtml')!.buffer(),
+    );
+  });
+  it('still rejects local edits after the baseline was established', async () => {
+    const original = await fixture('local.epub', 2);
+    const baseline = await establishFollowBaseline(original, catalog);
+    await fixture('local.epub', 2, { revised: true });
+    await expect(appendFollowEpub(original, await fixture('fresh.epub', 3), join(directory, 'bad.epub'), baseline, catalog)).rejects.toThrow('本地');
+  });
   it('does not use a source reference to accept an explicitly split book', async () => {
     const original = await fixture('alias-split.epub', 2, { title: '旧书名·第一册' });
     await expect(establishFollowBaselineFromReference(original, await fixture('reference.epub', 3), catalog)).rejects.toThrow('分册');
@@ -131,18 +155,15 @@ describe('EPUB follow append integrity', () => {
     expect(snapshot).toHaveLength(3);
     expect(await readFile(original)).toEqual(before);
   });
-  it.each([{ revised: true }, { asset: 'p { margin: 10px; }' }, { reordered: true }])(
-    'refuses changed existing content or resources: %j',
-    async (options) => {
-      const original = await fixture('old.epub', 2);
-      const incoming = await fixture('incoming.epub', 3, options);
-      const before = await readFile(original);
-      await expect(
-        appendFollowEpub(original, incoming, join(directory, 'output.epub'), await establishFollowBaseline(original, catalog), catalog),
-      ).rejects.toThrow();
-      expect(await readFile(original)).toEqual(before);
-    },
-  );
+  it.each([{ asset: 'p { margin: 10px; }' }, { reordered: true }])('refuses changed existing content or resources: %j', async (options) => {
+    const original = await fixture('old.epub', 2);
+    const incoming = await fixture('incoming.epub', 3, options);
+    const before = await readFile(original);
+    await expect(
+      appendFollowEpub(original, incoming, join(directory, 'output.epub'), await establishFollowBaseline(original, catalog), catalog),
+    ).rejects.toThrow();
+    expect(await readFile(original)).toEqual(before);
+  });
   it('does not bind a split book to the full source catalogue', async () => {
     await expect(establishFollowBaseline(await fixture('split.epub', 2, { title: '作品·第一册' }), catalog)).rejects.toThrow('分册');
   });

@@ -203,3 +203,5 @@ BO-C04 与 BO-C05 扩展 GitHub 多仓库配置、目录索引及原文件任务
 EPUB ZIP 索引优化下沉共用工具，目录整理与阅读器共同使用；占位封面过滤与官方同步朗读音频封面分别处理。既有 137 项迁移 SQL 与账本不变，由合并 schema 生成 0137_upstream_v3_9_custom。
 
 原生控制器新增 AI_ENCRYPTION_KEY 支持；未显式配置时在套件私有状态目录生成 600 权限的 ai-encryption-key，重启沿用，不替换损坏或不安全的已有密钥。29 项控制器测试、实机 AI 加密保存及重启解密、10 项生命周期验收通过。已有 JWT 与其他加密密钥保持不变。
+
+2026-11-27 BO-C11: preserve local historical chapter bytes when the verified source revises old chapters; keep output snapshots tied to the actual retained file. Move follow controls to a source-dependent detail tab, hidden after completed books are caught up. Regression: consecutive append, local edit conflict, final chapter detection and tab visibility. See SERIALIZED_BOOK_FOLLOW.md for deployment evidence status.

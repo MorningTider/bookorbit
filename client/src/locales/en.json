@@ -19511,7 +19511,7 @@
   },
   "bookFollow": {
     "title": "Serial updates",
-    "description": "Check chapters against the original download source. Completed books and unknown statuses are not followed automatically. An explicit completion status adds a Completed tag. Updates may download the source file again while preserving existing reading locations.",
+    "description": "Check the original source and append new chapters. Existing local chapters, metadata and reading locations are preserved, including when the source revises older chapters. Explicit completion adds a Completed tag and stops automatic checks after the final chapters are synchronized.",
     "statusLabel": "Publication status",
     "status": {
       "unknown": "Unknown",
