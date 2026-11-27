@@ -39,6 +39,10 @@ const mocks = vi.hoisted(() => ({
   readOnlyLibraryIds: new Set<number>(),
 }))
 
+vi.mock('@/features/library/composables/useLibraryCountsRefresh', () => ({ useLibraryCountsRefresh: () => vi.fn<() => void>() }))
+
+vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref({ id: 1 }) }) }))
+
 vi.mock('vue-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue-router')>()
   return {

@@ -88,6 +88,9 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'book_duplicate_pairs.book_id_b': 'drop',
   'book_duplicate_scan_keys.book_id': 'drop',
 
+  'book_follow_jobs.book_id': 'repoint-or-conflict',
+  'book_follows.book_id': 'repoint-or-conflict',
+  'book_serialization.book_id': 'repoint',
   'book_links.book_id': 'repoint',
   'book_link_groups.lead_book_id': 'repoint',
   'book_merges.target_book_id': 'flatten',

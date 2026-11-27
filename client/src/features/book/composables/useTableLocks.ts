@@ -48,7 +48,7 @@ export function useTableLocks() {
       if (!res.ok) throw new Error(i18n.global.t('customUi.httpMessages.hTTP', { status: res.status }))
     } catch {
       state.fields = previousFields
-      toast.error(i18n.global.t('customUi.runtimeMessages.failedToUpdateLocks'))
+      toast.error(i18n.global.t('book.table.locks.failed'))
     } finally {
       state.pending = false
     }

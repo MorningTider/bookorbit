@@ -5,7 +5,7 @@ import type { BookSerializationBadge } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { acknowledgeSerializationRevision, useSerializationBadge } from './useSerializationBadge'
 
-vi.mock('@/lib/api', () => ({ api: vi.fn() }))
+vi.mock('@/lib/api', () => ({ api: vi.fn<(url: string, init?: RequestInit) => Promise<Response>>() }))
 const request = vi.mocked(api)
 const mounted: ReturnType<typeof mount>[] = []
 function attach(bookId: number, viewer = ref<number | null>(1)) {

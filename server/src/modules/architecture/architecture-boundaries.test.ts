@@ -70,6 +70,7 @@ describe('Architecture boundaries', () => {
       'src/modules/upload/upload.service.ts',
       'src/modules/upload/import-file-commit.service.ts',
       'src/modules/book-comment/book-comment.service.ts',
+      'src/modules/book-source/book-serialization.service.ts',
       'src/modules/app-settings/oidc-group-mapping-admin.service.ts',
       'src/modules/auth/oidc/oidc-cleanup.service.ts',
     ].sort();

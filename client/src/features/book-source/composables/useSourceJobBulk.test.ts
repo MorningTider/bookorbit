@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import type { BookSourceJob } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { useSourceJobBulk } from './useSourceJobBulk'
-vi.mock('@/lib/api', () => ({ api: vi.fn() }))
+vi.mock('@/lib/api', () => ({ api: vi.fn<(url: string, init?: RequestInit) => Promise<Response>>() }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => true }) }))
 const request = vi.mocked(api)
 function setup() {

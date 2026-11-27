@@ -10,10 +10,13 @@
  * - `drop`: the loser's rows are derived data and are deleted.
  * - `primary`: the book's primary file moves to the survivor.
  */
-export type BookFileRetireRuleKind = 'repoint' | 'newer-wins' | 'survivor-wins' | 'drop' | 'primary';
+export type BookFileRetireRuleKind = 'repoint' | 'newer-wins' | 'survivor-wins' | 'drop' | 'primary' | 'repoint-or-conflict';
 
 export const BOOK_FILE_RETIRE_RULES: Readonly<Record<string, BookFileRetireRuleKind>> = {
   'books.primary_file_id': 'primary',
+  'book_follows.file_id': 'repoint-or-conflict',
+  'book_serialization.file_id': 'repoint-or-conflict',
+  'book_serialization_reads.file_id': 'repoint-or-conflict',
   'book_comments.book_file_id': 'repoint',
   'reading_progress.book_file_id': 'newer-wins',
   'reading_sessions.book_file_id': 'repoint',

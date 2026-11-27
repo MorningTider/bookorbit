@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { AUDIO_FORMAT_LIST, BOOK_LINK_MAX_MEMBERS } from '@bookorbit/types';
 import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -607,7 +607,9 @@ export class BookConsolidationRepository {
   /** Whether any reader has data on the book: the paths that replace a duplicate fold it in only then. */
   async carriesUserData(tx: ConsolidationTx, bookId: number): Promise<boolean> {
     const result = await tx.execute(sql`
-      select exists (select 1 from user_book_status where book_id = ${bookId})
+      select exists (select 1 from book_follows where book_id = ${bookId})
+          or exists (select 1 from book_serialization where book_id = ${bookId})
+          or exists (select 1 from user_book_status where book_id = ${bookId})
           or exists (select 1 from reading_attempts where book_id = ${bookId})
           or exists (select 1 from reading_sessions where book_id = ${bookId})
           or exists (select 1 from annotations where book_id = ${bookId})
@@ -682,6 +684,23 @@ export class BookConsolidationRepository {
   }
 
   // ── System rows ─────────────────────────────────────────────────────────────────────────────
+
+  async moveFollowRows(tx: ConsolidationTx, targetBookId: number, sourceBookId: number): Promise<void> {
+    const active = await tx
+      .select({ id: schema.bookFollowJobs.id })
+      .from(schema.bookFollowJobs)
+      .where(and(inArray(schema.bookFollowJobs.bookId, [targetBookId, sourceBookId]), inArray(schema.bookFollowJobs.status, ['queued', 'running'])))
+      .limit(1);
+    if (active.length) throw new ConflictException('请先完成或取消追更任务，再合并图书');
+    const collision = await tx.execute(sql`
+      select 1 from book_follows s join book_follows t on t.user_id = s.user_id
+      where s.book_id = ${sourceBookId} and t.book_id = ${targetBookId} limit 1
+    `);
+    if (collision.rows.length) throw new ConflictException('两本书均有追更设置，请使用版本归组保留独立来源');
+    await tx.update(schema.bookFollows).set({ bookId: targetBookId }).where(eq(schema.bookFollows.bookId, sourceBookId));
+    await tx.update(schema.bookFollowJobs).set({ bookId: targetBookId }).where(eq(schema.bookFollowJobs.bookId, sourceBookId));
+    await tx.update(schema.bookSerialization).set({ bookId: targetBookId }).where(eq(schema.bookSerialization.bookId, sourceBookId));
+  }
 
   async moveSystemRows(tx: ConsolidationTx, targetBookId: number, sourceBookId: number, hiddenRequestIds: number[]): Promise<void> {
     const k = targetBookId;
@@ -875,6 +894,24 @@ export class BookConsolidationRepository {
   async retireFileRow(tx: ConsolidationTx, loserFileId: number, survivorFileId: number): Promise<void> {
     const l = loserFileId;
     const w = survivorFileId;
+    const states = await tx
+      .select()
+      .from(schema.bookSerialization)
+      .where(inArray(schema.bookSerialization.fileId, [l, w]))
+      .for('update');
+    const active = await tx.execute(sql`
+      select 1 from book_follow_jobs j join book_follows f on f.id = j.follow_id
+      where f.file_id in (${l}, ${w}) and j.status in ('queued', 'running') limit 1
+    `);
+    if (active.rows.length || states.length > 1) throw new ConflictException('文件存在追更任务或独立版本状态，无法移除重复文件');
+    await tx.update(schema.bookFollows).set({ fileId: w }).where(eq(schema.bookFollows.fileId, l));
+    await tx.update(schema.bookSerialization).set({ fileId: w }).where(eq(schema.bookSerialization.fileId, l));
+    await tx.execute(sql`
+      insert into book_serialization_reads (user_id, file_id, seen_revision, seen_at)
+      select user_id, ${w}, seen_revision, seen_at from book_serialization_reads where file_id = ${l}
+      on conflict (user_id, file_id) do nothing
+    `);
+    await tx.delete(schema.bookSerializationReads).where(eq(schema.bookSerializationReads.fileId, l));
     const newerWins = async (table: SQL, key: SQL, stamp: SQL) => {
       await tx.execute(sql`
         delete from ${table} x using ${table} y

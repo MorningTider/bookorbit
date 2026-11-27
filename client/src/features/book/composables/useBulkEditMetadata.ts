@@ -29,8 +29,10 @@ export type BulkEditFields = {
   seriesName?: BulkEditScalarStringField
   seriesMemberships?: EditableSeriesMembership[]
   publisher?: BulkEditScalarStringField
+  editionName?: BulkEditScalarStringField
   language?: BulkEditScalarStringField
   publishedYear?: BulkEditScalarNumberField
+  originalPublishedYear?: BulkEditScalarNumberField
 }
 
 type FieldResult = { updated: number; skippedLocked: number }
@@ -84,7 +86,7 @@ export function useBulkEditMetadata(
 
       if (!res.ok) {
         const body = await res.json().catch(() => null)
-        const message = body?.message ?? 'Failed to update metadata'
+        const message = body?.message ?? i18n.global.t('book.bulkEdit.saveFailed')
         toast.error(Array.isArray(message) ? message[0] : message)
         return null
       }
@@ -95,11 +97,11 @@ export function useBulkEditMetadata(
       const totalSkipped = Object.values(result.fields).reduce((sum, f) => sum + f.skippedLocked, 0)
 
       if (totalUpdated === 0 && totalSkipped > 0) {
-        toast.warning(i18n.global.t('customUi.runtimeMessages.allSelectedBooksHadLockedFieldsNoChangesApplied'))
+        toast.warning(i18n.global.t('book.bulkEdit.allLocked'))
       } else if (totalSkipped > 0) {
-        toast.success(i18n.global.t('customUi.bulkActions.metadataSkipped', { count: totalUpdated }))
+        toast.success(i18n.global.t('book.bulkEdit.savedSomeLocked', { count: totalUpdated }))
       } else {
-        toast.success(i18n.global.t('customUi.bulkActions.metadataUpdated', { count: totalUpdated }))
+        toast.success(i18n.global.t('book.bulkEdit.saved', { count: totalUpdated }))
       }
 
       const needsReload = hasAddOrRemoveMode(fields) || !!querySelection?.value
@@ -109,7 +111,7 @@ export function useBulkEditMetadata(
 
       return result
     } catch {
-      toast.error(i18n.global.t('customUi.runtimeMessages.anUnexpectedErrorOccurredWhileSavingChanges'))
+      toast.error(i18n.global.t('book.bulkEdit.saveError'))
       return null
     } finally {
       submitting.value = false

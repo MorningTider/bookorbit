@@ -24,7 +24,8 @@
       "previousPage": "上一页",
       "nextPage": "下一页",
       "goToPage": "前往第 {page} 页"
-    }
+    },
+    "openInNewTab": "在新标签页打开"
   },
   "settings": {
     "privacySharing": {
@@ -2421,7 +2422,8 @@
         "openLibraryId": "Open Library ID",
         "itunesId": "iTunes ID",
         "koboId": "Kobo ID",
-        "aladinId": "Aladin ID"
+        "aladinId": "Aladin ID",
+        "originalPublishedYear": "首次出版年份"
       },
       "mergeStrategy": {
         "fillMissing": {
@@ -2585,7 +2587,8 @@
             "genres": "无流体",
             "narrators": "无记名符",
             "duration": "无持续时间",
-            "abridged": "桥接未设置"
+            "abridged": "桥接未设置",
+            "originalPublishedYear": "缺少首次出版年份"
           }
         },
         "queue": {
@@ -6932,7 +6935,8 @@
       "readCount": "{count} 本已读"
     },
     "card": {
-      "missing": "丢失"
+      "missing": "丢失",
+      "moreActions": "《{title}》的更多操作"
     },
     "file": {
       "primary": "主要的",
@@ -7051,7 +7055,8 @@
         "random": "随机播放",
         "language": "语言",
         "metadataScore": "元数据分数",
-        "collectionOrder": "添加顺序"
+        "collectionOrder": "添加顺序",
+        "originalPublishedYear": "首次出版年份"
       },
       "customFieldsGroup": "自定义字段",
       "customFieldFallback": "自定义字段",
@@ -7151,7 +7156,8 @@
         "lockStatus": "锁定状态",
         "seriesStatus": "系列赛状态",
         "authorGender": "作者性别",
-        "storyGuide": "故事导读"
+        "storyGuide": "故事导读",
+        "originalPublishedYear": "首次出版年份"
       },
       "operators": {
         "contains": "包含",
@@ -7325,7 +7331,9 @@
       "title": "删除书？",
       "description": "这将永久删除该书及其所有元数据、文件、阅读进度和书签。无法撤消。",
       "keepsHistory": "已完成的阅读会按书名和作者保留在各读者的阅读历史中。",
-      "linkedNotAffected": "关联书籍分别保留。"
+      "linkedNotAffected": "关联书籍分别保留。",
+      "deleted": "图书已删除",
+      "failed": "无法删除图书"
     },
     "bulkEdit": {
       "title": "{count, plural, =0 {编辑元数据-# 书} other {编辑元数据-# 书}}",
@@ -7343,7 +7351,13 @@
         "remove": "删除",
         "replace": "替换",
         "clear": "清空"
-      }
+      },
+      "yearOutOfRange": "请输入 {min} 至 {max} 之间的年份",
+      "saved": "已更新 {count, plural, other {#}} 本书的元数据",
+      "savedSomeLocked": "已更新 {count, plural, other {#}} 本书，部分锁定字段已跳过",
+      "allLocked": "所选图书的这些字段均已锁定，未作修改",
+      "saveFailed": "无法更新元数据",
+      "saveError": "保存更改时发生错误"
     },
     "export": {
       "title": "导出元数据",
@@ -7493,7 +7507,8 @@
       "discover": {
         "moreInSeries": "更多在系列中",
         "byAuthor": "按作者",
-        "similarBooks": "相似书"
+        "similarBooks": "相似书",
+        "editions": "不同版本"
       },
       "recommended": {
         "moreLikeThis": "更多喜欢这个"
@@ -7756,7 +7771,10 @@
         },
         "activityDaily": "每日",
         "readingNotStarted": "尚未开始",
-        "readingNotStartedHint": "在阅读器中打开本书，即可记录阅读时长、速度和各设备的进度。"
+        "readingNotStartedHint": "在阅读器中打开本书，即可记录阅读时长、速度和各设备的进度。",
+        "moreActions": "更多操作",
+        "formatsCard": "格式",
+        "firstPublished": "首次出版年份"
       },
       "editMetadata": {
         "fieldCount": "{count, plural, =0 {没有字段} other {# 字段}}",
@@ -7934,7 +7952,8 @@
             "comicTeams": "团队",
             "comicLocations": "地点",
             "comicStoryArcs": "故事线",
-            "sourceUrl": "来源 URL"
+            "sourceUrl": "来源 URL",
+            "originalPublishedYear": "首次出版年份"
           },
           "providerIds": {
             "google": "Google Books ID",
@@ -8212,7 +8231,10 @@
             "print": "纸质版",
             "audio": "有声书"
           }
-        }
+        },
+        "editionNameLabel": "版本名称",
+        "editionNamePlaceholder": "全角色配音、25 周年纪念版",
+        "firstPublishedLabel": "首次出版年份"
       },
       "files": {
         "title": "预订文件",
@@ -9584,7 +9606,10 @@
           "lowCoverage": "AI 提供商拒绝处理的内容过多，可以尝试其他模型。",
           "requester": "发起任务的用户已无权生成故事导读。",
           "sourceChanged": "生成过程中图书文件发生了更改。",
-          "couldNotBuild": "无法生成故事导读。"
+          "couldNotBuild": "无法生成故事导读。",
+          "language": "故事指南支持的图书语言为：{languages}。暂不支持本书的语言。",
+          "languageNamed": "本书语言为{language}。故事指南支持的语言为：{languages}。",
+          "languageUnsupported": "故事指南暂不支持本书的语言。"
         },
         "actions": {
           "build": "生成故事导读",
@@ -9691,7 +9716,8 @@
         "lockField": "锁定字段",
         "unlockField": "解锁字段",
         "clickToLock": "单击以锁定",
-        "clickToUnlock": "点击解锁"
+        "clickToUnlock": "点击解锁",
+        "failed": "无法更新字段锁定状态"
       },
       "progress": {
         "complete": "已完成 {percent}"
@@ -9895,7 +9921,9 @@
         "comicvineId": "ComicVine 标识",
         "ranobedbId": "RanobeDB 标识",
         "lubimyczytacId": "LubimyCzytac 标识",
-        "aladinId": "Aladin 标识"
+        "aladinId": "Aladin 标识",
+        "editionName": "版本名称",
+        "originalPublishedYear": "首次出版年份"
       },
       "files": {
         "summary": "{count, plural, other {# 个文件}}",
@@ -10292,6 +10320,117 @@
       "failed": "刷新元数据失败",
       "completed": "{processed, plural, one {已刷新 # 本书的元数据} other {已刷新 # 本书的元数据}}",
       "completedWithFailures": "{processed, plural, one {已刷新 # 本书，{failed} 本失败} other {已刷新 # 本书，{failed} 本失败}}"
+    },
+    "bulkActions": {
+      "deleted": "已删除 {count, plural, other {#}} 本书",
+      "deleteFailed": "无法删除所选图书",
+      "rated": "已为 {count, plural, other {#}} 本书评分：{rating}/5",
+      "ratedSkipped": "已为 {count, plural, other {#}} 本书评分：{rating}/5；已跳过 {skipped, plural, other {#}} 本锁定图书",
+      "ratingCleared": "已清除 {count, plural, other {#}} 本书的评分",
+      "ratingClearedSkipped": "已清除 {count, plural, other {#}} 本书的评分；已跳过 {skipped, plural, other {#}} 本锁定图书",
+      "ratingFailed": "无法更新评分",
+      "updated": "已更新 {count, plural, other {#}} 本书",
+      "updatedSkipped": "已更新 {count, plural, other {#}} 本书；已跳过 {skipped, plural, other {#}} 本锁定图书",
+      "updateFailed": "无法更新所选图书",
+      "locked": "已锁定 {count, plural, other {#}} 本书的元数据",
+      "unlocked": "已解锁 {count, plural, other {#}} 本书的元数据",
+      "lockFailed": "无法锁定元数据",
+      "unlockFailed": "无法解锁元数据"
+    },
+    "editions": {
+      "addAction": "添加版本…",
+      "selectionAction": "归组为不同版本…",
+      "remove": "从版本组移除",
+      "makeMain": "设为主要版本",
+      "sheet": {
+        "title": "同一作品的不同版本",
+        "description": "将同一作品的独立书目归组，例如有声书、译本或不同印次，也支持跨书库归组。每个版本保留各自的文件与阅读进度。",
+        "selectedHeading": "{count, plural, other {#}} 个版本",
+        "mainHint": "第一个为主要版本。合并展示时，优先显示当前读者上次阅读的版本，否则显示主要版本。",
+        "confirm": "归组 {count, plural, other {#}} 个版本",
+        "confirmEmpty": "归组版本",
+        "grouping": "正在归组…",
+        "grouped": "已归组 {count, plural, other {#}} 个版本",
+        "pickerHint": "在可编辑的书库中查找本书的其他版本，例如有声书或译本。",
+        "alreadyGrouped": "已归入其他版本组",
+        "mainBadge": "主要版本",
+        "mainHintGrouped": "部分书籍已在版本组中，将保留原组的主要版本。合并展示时，优先显示当前读者上次阅读的版本，否则显示主要版本。",
+        "overLimit": "共 {count, plural, other {#}} 个版本，超过每部作品最多 {max} 个版本的限制。"
+      },
+      "suggestions": {
+        "heading": "建议归组的版本",
+        "loading": "正在查找其他版本…",
+        "failed": "无法加载建议归组的版本。",
+        "otherFormat": "其他格式",
+        "otherEdition": "其他版本",
+        "sameWorkAndTitle": "作品、书名和作者相同",
+        "sameWork": "Hardcover 或 Open Library 上的同一作品",
+        "titleAuthor": "书名与作者相同"
+      },
+      "strip": {
+        "label": "不同版本",
+        "pill": "{label}，{formats}，位于{library}",
+        "pillProgress": "{label}，{formats}，位于{library}，已读 {percent}",
+        "pillFinished": "{label}，{formats}，位于{library}，已读完",
+        "pillMissing": "{label}，{formats}，位于{library}，文件缺失",
+        "showAll": "全部 {count, plural, other {#}} 个版本",
+        "showAllShort": "全部 {count, plural, other {#}} 个",
+        "showAllLabel": "显示全部 {count, plural, other {#}} 个版本"
+      },
+      "table": {
+        "edition": "版本",
+        "format": "格式",
+        "published": "出版时间",
+        "narratedBy": "演播者",
+        "yourReading": "你的阅读进度",
+        "main": "主要版本",
+        "viewing": "当前查看",
+        "titleInLibrary": "{title} · {library}",
+        "noNarrator": "无演播者",
+        "moreNarrators": "另有 {count, plural, other {#}} 位",
+        "finished": "已读完",
+        "reading": "阅读中 · {percent}",
+        "notStarted": "尚未开始",
+        "missing": "文件缺失",
+        "actions": "{label}的操作",
+        "open": "打开版本",
+        "makeMain": "设为主要版本",
+        "add": "添加版本"
+      },
+      "card": {
+        "count": "{count, plural, other {#}} 个版本"
+      },
+      "disabled": {
+        "queryScoped": "请逐本选择图书，再归组为不同版本",
+        "tooFew": "至少选择两本书才能归组",
+        "tooMany": "每次最多归组 {max, plural, other {#}} 个版本",
+        "notEditable": "只能将有编辑权限的书库中的图书归组"
+      },
+      "delete": {
+        "groupLabel": "删除范围",
+        "this": "当前版本",
+        "thisDetail": "{label}，{formats}，位于{library}",
+        "all": "全部 {count, plural, other {#}} 个版本",
+        "allDetail": "还包括{labels}，位于{libraries}",
+        "kept": "有 {count, plural, other {#}} 个版本所在的书库无删除权限，将予以保留。",
+        "deleted": "已删除 {count, plural, other {#}} 个版本",
+        "includeOthers": "同时删除另外 {count, plural, other {#}} 个版本"
+      },
+      "toast": {
+        "removed": "已从版本组移除",
+        "madeMain": "已设为主要版本",
+        "madeMainOther": "已将{label}设为主要版本",
+        "removedOther": "已将{label}从版本组移除"
+      },
+      "errors": {
+        "groupFailed": "无法归组这些版本。",
+        "removeFailed": "无法将图书从版本组移除。",
+        "mainFailed": "无法更改主要版本。",
+        "full": "每部作品最多支持 {max, plural, other {#}} 个版本，请先移除部分版本。",
+        "notEditable": "其中一本书已与无编辑权限的版本归组。"
+      },
+      "othersNotAffected": "所选图书的其他版本不受影响。",
+      "formatsWithEditions": "格式：{formats}。其他版本：{editions}"
     }
   },
   "bookMetadataFetch": {
@@ -10470,7 +10609,8 @@
       "review": "审查",
       "added": "添加于 {date}",
       "searchMetadata": "搜索元数据",
-      "results": "成果"
+      "results": "成果",
+      "waitingForExtraction": "读取内嵌元数据后即可编辑。"
     },
     "bulkEdit": {
       "title": "{count, plural, =0 {批量编辑没有文件} other {批量编辑# 文件}}",
@@ -11598,12 +11738,14 @@
         "above_threshold": "看起来就是要的那本书。",
         "below_threshold": "请检查下面的字段,判断它是否是正确的书。",
         "author_mismatch": "书名接近,但作者是另一个人。",
-        "no_title": "文件中没有可读的书名,因此无法比对。"
+        "no_title": "文件中没有可读的书名,因此无法比对。",
+        "edition_mismatch": "书名和作者相符，但文件版本早于申请的版本。"
       },
       "field": {
         "title": "书名",
         "authors": "作者",
-        "isbn13": "ISBN"
+        "isbn13": "ISBN",
+        "year": "年份"
       },
       "verdict": {
         "match": "匹配",
@@ -11651,7 +11793,8 @@
       "fileIt": "确认入库",
       "fileItHint": "将此文件放入目标书库，并将请求标记为可用。",
       "checkTitle": "核对匹配结果",
-      "fieldColumn": "字段"
+      "fieldColumn": "字段",
+      "editionHeld": "书名和作者相符，但文件可能是更早的版本，正等待你审核。"
     },
     "sources": {
       "noneConfigured": "尚未设置任何搜索源。",
@@ -12130,7 +12273,8 @@
         "grid": "网格",
         "list": "列表",
         "select": "选择",
-        "exitSelect": "退出选择"
+        "exitSelect": "退出选择",
+        "label": "视图选项"
       },
       "displayControls": {
         "display": "显示",
@@ -14806,7 +14950,9 @@
         "pinHeaderShort": "固定顶栏",
         "unpinHeaderShort": "取消固定顶栏",
         "moreTools": "更多 PDF 工具",
-        "settings": "PDF 设置"
+        "settings": "PDF 设置",
+        "pageLabelDescription": "PDF 页码标签：{label}",
+        "pageLabelRange": "{start} 至 {end}"
       },
       "password": {
         "title": "需要密码",
@@ -15170,7 +15316,8 @@
   },
   "scanner": {
     "filesProgress": "已处理文件：{processed}/{total}",
-    "booksFound": "{count, plural, =0 {没有找到书籍} other {# 找到书}}"
+    "booksFound": "{count, plural, =0 {没有找到书籍} other {# 找到书}}",
+    "booksAdded": "已添加 {count, plural, other {#}} 本新书"
   },
   "series": {
     "completion": {
@@ -15980,7 +16127,8 @@
         "show": "{count, plural, other {显示 # 个已忽略的配对}}",
         "hide": "隐藏已忽略的配对",
         "restore": "恢复此配对",
-        "restored": "配对已恢复。下次扫描时可能再次匹配。"
+        "restored": "配对已恢复。下次扫描时可能再次匹配。",
+        "withDetail": "{title}（{detail}）"
       },
       "outcomes": {
         "pending": "等待中",
@@ -15995,19 +16143,23 @@
         "skipped": "跳过",
         "merged": "已合并",
         "failed": "失败",
-        "deleted": "已删除"
+        "deleted": "已删除",
+        "grouped": "已归组"
       },
       "reviewMerge": "检查合并内容",
       "copyStatus": {
         "main": "主书目",
         "merge": "合并到此书",
         "link": "关联",
-        "other": "其他副本"
+        "other": "其他副本",
+        "mainEdition": "主要版本",
+        "otherEdition": "其他版本"
       },
       "kinds": {
         "label": "匹配类型",
         "duplicate": "重复书籍",
-        "other_format": "同一本书的其他格式"
+        "other_format": "同一本书的其他格式",
+        "other_edition": "其他版本"
       },
       "actions": {
         "label": "操作",
@@ -16015,7 +16167,8 @@
         "delete": "删除多余副本",
         "merge": "合并到保留书目",
         "link": "关联",
-        "skip": "保持原样"
+        "skip": "保持原样",
+        "linkEditions": "归组为不同版本"
       },
       "reviewLink": "检查关联",
       "mergeUnavailable": {
@@ -16024,7 +16177,8 @@
         "FILE_PER_BOOK_LIBRARY": "书库设置为每文件一本书，无法合并。",
         "TARGET_NOT_PRESENT": "所保留书目的文件缺失，无法合并。",
         "BOTH_HAVE_AUDIO": "多本书包含有声书，无法合并。",
-        "linkOffered": "关联后各书目将独立保留，并一起展示。"
+        "linkOffered": "关联后各书目将独立保留，并一起展示。",
+        "editionsOffered": "归组后仍保留独立书目，并将它们合并展示。"
       },
       "crossLibrary": {
         "into": "移入 {library}",
@@ -16066,7 +16220,9 @@
         "READERS_LOSE_ACCESS": "其他读者将失去对此书的访问权限",
         "ACCESS_LOSS_NOT_ACKNOWLEDGED": "其他读者将失去对此书的访问权限",
         "other": "错误 {code}"
-      }
+      },
+      "notEditions": "并非同一作品的不同版本",
+      "reviewEditions": "检查版本归组"
     },
     "entityManager": {
       "unknown": "未知的",
@@ -16793,7 +16949,8 @@
       "koreaderDefaultHint": "默认应用于使用这些凭据的设备上的未来下载。设备设置可以覆盖它。 现有副本和中断的下载保持不变。自动保存现有设备选择。",
       "koreaderUseDefault": "使用凭证默认",
       "koreaderSaveFailed": "无法保存 KOReader EPUB 送货设置。请重试。",
-      "koreaderSaved": "已保存 KOReader EPUB 送货设置。"
+      "koreaderSaved": "已保存 KOReader EPUB 送货设置。",
+      "bookOption": "{title} · {edition}"
     }
   },
   "commandPalette": {

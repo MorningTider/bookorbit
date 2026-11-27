@@ -102,6 +102,8 @@ export class BookConsolidationService {
       throw new ConflictException('Books in different libraries cannot be merged.');
     }
 
+    await this.repository.moveFollowRows(tx, k, s);
+
     const [targetFacts, sourceFacts] = await Promise.all([this.repository.loadFacts(tx, k), this.repository.loadFacts(tx, s)]);
     const snapshot = await this.repository.readSnapshot(tx, source, sourceFacts);
 
