@@ -87,6 +87,14 @@ describe('book follow settings and jobs', () => {
     })
     expect(JSON.parse(String(writes[1]![1]?.body))).toEqual({ operation: 'check' })
   })
+  it('refreshes book metadata immediately after a successful manual status save', async () => {
+    await render()
+    const previous = state.revision.value
+    state.statusOverride.value = 'completed'
+    await state.save()
+    expect(state.revision.value).toBe(previous + 1)
+    expect(mocks.api.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+  })
   it('saves manual state before queueing and uses the same contract for rechecking a changed file', async () => {
     await render()
     state.statusOverride.value = 'ongoing'

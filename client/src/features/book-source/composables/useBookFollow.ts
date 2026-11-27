@@ -97,6 +97,7 @@ export function useBookFollow(bookId: Ref<number>) {
         }),
       })
       if (!settingsResponse.ok) throw new Error(t('bookFollow.saveError'))
+      if (id === bookId.value && !disposed) revision.value++
       if (operation !== 'save') {
         const result = await api(`/api/v1/books/${id}/follow/jobs`, {
           method: 'POST',
