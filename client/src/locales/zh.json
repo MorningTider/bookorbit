@@ -18550,7 +18550,7 @@
   },
   "epubToc": {
     "saved": "目录已保存到 EPUB。",
-    "invalidName": "请填写有效的分组名称，最多 500 字。",
+    "invalidName": "请检查分组名称和层级，层级不能跳过父分组。",
     "title": "整理 EPUB 目录",
     "description": "选择各分组的起始目录项，调整书名并预览，确认后写回 EPUB。",
     "loadFailed": "目录读取失败，请重新加载。",
@@ -18569,7 +18569,17 @@
     "same": "当前目录已符合此分组方案。",
     "reload": "重新加载目录",
     "save": "保存到 EPUB",
-    "entry": "整理目录"
+    "entry": "整理目录",
+    "level": "分组层级",
+    "hierarchyHelp": "勾选分组起点并设置层级。第1级为最外层，子分组必须位于父分组之后，最多32级。",
+    "previewHelp": "点击箭头逐层展开，核对实际章节后再保存。",
+    "expand": "展开 {label}",
+    "collapse": "收起 {label}",
+    "toolHint": "搜索有编辑权限的图书（最多20条结果），选择EPUB文件后整理目录；保存会更新所选文件。",
+    "searchBooks": "搜索图书",
+    "noPermission": "需要相应书库的图书编辑权限。",
+    "noBooks": "没有找到可编辑的图书。",
+    "noEpub": "这本书没有EPUB文件。"
   },
   "githubSources": {
     "acquire": "下载 {format} 并入库",

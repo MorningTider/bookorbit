@@ -34,7 +34,7 @@ describe('EPUB directory editor', () => {
     expect(editor.preview.value.map((item) => item.count)).toEqual([2, 2])
     expect(editor.changed.value).toBe(true)
     editor.query.value = '乙集'
-    expect(editor.filteredRows.value).toEqual([{ index: 4, label: '乙集' }])
+    expect(editor.filteredRows.value).toEqual([{ index: 4, label: '乙集', depth: 0 }])
   })
   it('allows manual boundaries and names while keeping invalid labels unsaveable', async () => {
     const editor = scope.run(() => useEpubTocOrganization(ref(7), ref(11)))!
@@ -64,7 +64,7 @@ describe('EPUB directory editor', () => {
     const [path, init] = apiMock.mock.lastCall!
     expect(path).toBe('/api/v1/books/7/files/11/toc/organize')
     expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json')
-    expect(JSON.parse(String(init?.body))).toEqual({ expectedSha256: state.sha256, groups: state.suggestedGroups })
+    expect(JSON.parse(String(init?.body))).toEqual({ flatten: true, expectedSha256: state.sha256, groups: state.suggestedGroups })
     apiMock.mockResolvedValueOnce(new Response(JSON.stringify({ bookId: 7, fileId: 11, changed: true, groupCount: 2 })))
     await expect(editor.save()).resolves.toMatchObject({ changed: true })
   })
@@ -112,5 +112,36 @@ describe('EPUB directory editor', () => {
     await flushPromises()
     expect(editor.changed.value).toBe(false)
     expect(await editor.save()).toBeNull()
+  })
+})
+
+describe('nested directory editing', () => {
+  it('previews real chapter children and saves explicit parent levels', async () => {
+    const editor = scope.run(() => useEpubTocOrganization(ref(7), ref(11)))!
+    await flushPromises()
+    editor.clear()
+    editor.toggle(0)
+    editor.toggle(2)
+    editor.setLevel(2, 2)
+    editor.toggle(4)
+    editor.setLevel(4, 2)
+    expect(editor.valid.value).toBe(true)
+    expect(editor.previewRows.value.map((item) => item.label)).toEqual(['引言'])
+    editor.togglePreview('0')
+    expect(editor.previewRows.value.map((item) => item.label)).toEqual(['引言', '目录', '甲集', '乙集'])
+    editor.togglePreview('0/1')
+    expect(editor.previewRows.value.find((item) => item.label === '第二章')?.depth).toBe(2)
+    editor.setLevel(2, 4)
+    expect(editor.valid.value).toBe(false)
+    expect(await editor.save()).toBeNull()
+  })
+  it('preserves an existing three-level hierarchy and exposes nested items for editing', async () => {
+    const entries = [{ label: 'Book', href: 'a', children: [{ label: 'Volume', href: 'b', children: [{ label: 'Chapter', href: 'c' }] }] }]
+    apiMock.mockResolvedValueOnce(new Response(JSON.stringify({ ...state, entries })))
+    const editor = scope.run(() => useEpubTocOrganization(ref(7), ref(11)))!
+    await flushPromises()
+    expect(editor.rows.value).toHaveLength(3)
+    expect(editor.groups.value.map((group) => group.level)).toEqual([1, 2])
+    expect(editor.changed.value).toBe(false)
   })
 })

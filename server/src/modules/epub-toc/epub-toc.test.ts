@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, ValidationPipe } from '@nestjs/common';
-import { groupEpubTocEntries } from '@bookorbit/types';
+import { flattenEpubTocEntries, groupEpubTocEntries } from '@bookorbit/types';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, readFile, rm, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -62,6 +62,22 @@ describe('generic EPUB directory organization', () => {
   it('finds book boundaries from an internal contents page without a fixed book-name list', async () => {
     const info = await inspector.inspectFile(file);
     expect(await suggestTocGroups(file, info)).toEqual({ suggestedGroups: groups, suggestionSource: 'contents' });
+  });
+  it('writes nested groups into EPUB navigation without changing content links', async () => {
+    await fixture('both');
+    const original = await inspector.inspectFile(file);
+    const source = flattenEpubTocEntries(original.toc!.children!).map((item) => item.entry);
+    const grouped = groupEpubTocEntries(source, [
+      { index: 0, label: 'Collection', level: 1 },
+      { index: 1, label: 'Book', level: 2 },
+      { index: 2, label: 'Volume', level: 3 },
+    ]);
+    await patch(file, await buildTocPatches(file, original, grouped));
+    const updated = await inspector.inspectFile(file);
+    expect(updated.toc?.children?.[0]?.children?.[0]?.children?.[0]?.label).toBe('Volume');
+    expect(flattened(updated.toc?.children).map((item) => item.href)).toEqual(flattened(original.toc?.children).map((item) => item.href));
+    expect(updated.spine).toEqual(original.spine);
+    expect(updated.metadata).toEqual(original.metadata);
   });
   it.each(['both', 'nav', 'ncx'] as const)('writes %s navigation while preserving text, spine, metadata and URI targets', async (mode) => {
     await fixture(mode);
@@ -197,19 +213,21 @@ describe('generic EPUB directory organization', () => {
     ]);
     expect(JSON.stringify(source)).toBe(original);
   });
-  it.each([
-    [{ index: -1, label: 'A' }],
-    [{ index: 100, label: 'A' }],
-    [{ index: 0, label: ' ' }],
+  it.each(
     [
-      { index: 0, label: 'A' },
-      { index: 0, label: 'B' },
-    ],
-    [
-      { index: 1, label: 'A' },
-      { index: 0, label: 'B' },
-    ],
-  ])('rejects invalid boundaries %j', (starts) => {
+      [{ index: -1, label: 'A' }],
+      [{ index: 100, label: 'A' }],
+      [{ index: 0, label: ' ' }],
+      [
+        { index: 0, label: 'A' },
+        { index: 0, label: 'B' },
+      ],
+      [
+        { index: 1, label: 'A' },
+        { index: 0, label: 'B' },
+      ],
+    ].map((groups) => [groups] as const),
+  )('rejects invalid boundaries %j', (starts) => {
     expect(() => groupEpubTocEntries([{ label: 'A' }, { label: 'B' }], starts)).toThrow();
   });
   it('treats a selected leaf with an unchanged name as an unchanged directory', () => {
@@ -315,5 +333,51 @@ describe('authenticated, versioned directory writes', () => {
     ]) {
       await expect(pipe.transform(body, { type: 'body', metatype: OrganizeEpubTocDto })).rejects.toThrow(BadRequestException);
     }
+  });
+});
+
+describe('nested directory groups', () => {
+  it('builds five levels and retains every link in order', () => {
+    const entries = Array.from({ length: 7 }, (_, index) => ({ label: `Entry ${index}`, href: `${index}.xhtml` }));
+    const result = groupEpubTocEntries(entries, [
+      { index: 0, label: 'Book', level: 1 },
+      { index: 1, label: 'Volume', level: 2 },
+      { index: 2, label: 'Part', level: 3 },
+      { index: 3, label: 'Chapter', level: 4 },
+      { index: 5, label: 'Second volume', level: 2 },
+    ]);
+    expect(result[0]?.children?.[0]?.children?.[0]?.children?.[0]?.children?.[0]?.href).toBe('4.xhtml');
+    expect(result[0]?.children?.[1]?.label).toBe('Second volume');
+    expect(flattenEpubTocEntries(result).map((item) => item.entry.href)).toEqual(entries.map((item) => item.href));
+    expect(entries.every((item) => !('children' in item))).toBe(true);
+  });
+  it.each([0, 1.5, 33, -1])('rejects invalid group level %s', (level) => {
+    expect(() => groupEpubTocEntries([{ label: 'A' }], [{ index: 0, label: 'A', level }])).toThrow();
+  });
+  it('rejects missing parents rather than silently moving chapters', () => {
+    expect(() =>
+      groupEpubTocEntries(
+        [{ label: 'A' }, { label: 'B' }],
+        [
+          { index: 0, label: 'A', level: 1 },
+          { index: 1, label: 'B', level: 3 },
+        ],
+      ),
+    ).toThrow();
+  });
+  it('validates the new payload and retains old payload compatibility', async () => {
+    const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true });
+    await expect(
+      pipe.transform(
+        { expectedSha256: 'a'.repeat(64), flatten: true, groups: [{ index: 0, label: 'A', level: 1 }] },
+        { type: 'body', metatype: OrganizeEpubTocDto },
+      ),
+    ).resolves.toMatchObject({ flatten: true });
+    await expect(
+      pipe.transform(
+        { expectedSha256: 'a'.repeat(64), flatten: 'true', groups: [{ index: 0, label: 'A' }] },
+        { type: 'body', metatype: OrganizeEpubTocDto },
+      ),
+    ).rejects.toThrow();
   });
 });

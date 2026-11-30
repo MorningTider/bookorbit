@@ -211,3 +211,7 @@ EPUB ZIP 索引优化下沉共用工具，目录整理与阅读器共同使用�
 原生控制器新增 AI_ENCRYPTION_KEY 支持；未显式配置时在套件私有状态目录生成 600 权限的 ai-encryption-key，重启沿用，不替换损坏或不安全的已有密钥。29 项控制器测试、实机 AI 加密保存及重启解密、10 项生命周期验收通过。已有 JWT 与其他加密密钥保持不变。
 
 2026-11-27 BO-C11: preserve local historical chapter bytes when the verified source revises old chapters; keep output snapshots tied to the actual retained file. Move follow controls to a source-dependent detail tab, hidden after completed books are caught up. Regression: consecutive append, local edit conflict, final chapter detection and tab visibility. See SERIALIZED_BOOK_FOLLOW.md for deployment evidence status.
+
+## 2026-11-30 多级目录编辑与集中入口
+
+目录整理新增分组层级（1至32级）、可展开的真实章节预览及工具页选书入口；旧客户端请求保持兼容。保存沿用权限、原文件哈希和正文保护，需同时适配共享类型、DTO和页面。源码与隔离验证及使用方式见[多级目录记录](EPUB_TOC_MULTI_LEVEL.md)，正式部署状态以该记录为准。

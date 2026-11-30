@@ -1,5 +1,11 @@
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
-import { groupEpubTocEntries, type EpubTocOrganization, type OrganizeEpubTocRequest, type OrganizeEpubTocResult } from '@bookorbit/types';
+import {
+  flattenEpubTocEntries,
+  groupEpubTocEntries,
+  type EpubTocOrganization,
+  type OrganizeEpubTocRequest,
+  type OrganizeEpubTocResult,
+} from '@bookorbit/types';
 import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -44,7 +50,7 @@ export class EpubTocService {
     const event = 'epub_toc.organize';
     const started = Date.now();
     this.logger.log(
-      `[${event}] [start] bookId=${bookId} fileId=${fileId} userId=${user.id} groups=${input.groups.length} - directory organization started`,
+      `[${event}] [start] bookId=${bookId} fileId=${fileId} userId=${user.id} groups=${input.groups.length} flatten=${input.flatten ?? false} - directory organization started`,
     );
     let directory: string | undefined;
     try {
@@ -59,7 +65,7 @@ export class EpubTocService {
       const entries = original.toc?.children ?? [];
       let grouped;
       try {
-        grouped = groupEpubTocEntries(entries, input.groups);
+        grouped = groupEpubTocEntries(input.flatten ? flattenEpubTocEntries(entries).map((item) => item.entry) : entries, input.groups);
       } catch {
         throw new BadRequestException('Invalid directory group boundaries');
       }

@@ -4,7 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
-import { Loader2, X } from '@lucide/vue'
+import { ChevronDown, ChevronRight, Loader2, X } from '@lucide/vue'
+import { EPUB_TOC_MAX_GROUP_DEPTH } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { useEpubTocOrganization } from '@/features/book/composables/useEpubTocOrganization'
 
@@ -15,23 +16,50 @@ const organization = useEpubTocOrganization(
   toRef(() => props.bookId),
   toRef(() => props.fileId),
 )
-const { state, groups, selected, filteredRows, query, preview, loading, saving, error, changed, valid, load, suggest, clear, toggle } = organization
+const {
+  state,
+  groups,
+  selected,
+  filteredRows,
+  query,
+  previewRows,
+  togglePreview,
+  loading,
+  saving,
+  error,
+  changed,
+  valid,
+  load,
+  suggest,
+  clear,
+  toggle,
+} = organization
 const scroller = ref<HTMLElement | null>(null)
 const previewScroller = ref<HTMLElement | null>(null)
 const virtualizer = useVirtualizer(
   computed(() => ({
     count: filteredRows.value.length,
     getScrollElement: () => scroller.value,
-    estimateSize: () => 72,
+    estimateSize: () => 112,
     overscan: 5,
     getItemKey: (index: number) => filteredRows.value[index]?.index ?? index,
   })),
 )
 const previewVirtualizer = useVirtualizer(
-  computed(() => ({ count: preview.value.length, getScrollElement: () => previewScroller.value, estimateSize: () => 64, overscan: 4 })),
+  computed(() => ({
+    count: previewRows.value.length,
+    getScrollElement: () => previewScroller.value,
+    estimateSize: () => 44,
+    overscan: 4,
+    getItemKey: (index: number) => previewRows.value[index]?.key ?? index,
+  })),
 )
 const visibleRows = computed(() => virtualizer.value.getVirtualItems())
 const visiblePreview = computed(() => previewVirtualizer.value.getVirtualItems())
+const selectedLevels = computed(() => new Map(groups.value.map((group) => [group.index, group.level ?? 1])))
+function changeLevel(index: number, event: Event) {
+  organization.setLevel(index, Number((event.target as HTMLSelectElement).value))
+}
 function close() {
   if (!saving.value) emit('close')
 }
@@ -79,7 +107,7 @@ async function save() {
               <Button variant="outline" size="sm" :disabled="saving" @click="suggest">{{ t('epubToc.suggest') }}</Button>
               <Button variant="ghost" size="sm" :disabled="saving" @click="clear">{{ t('epubToc.clear') }}</Button>
             </div>
-            <p class="text-xs text-muted-foreground">{{ t('epubToc.selectStarts') }}</p>
+            <p class="text-xs text-muted-foreground">{{ t('epubToc.hierarchyHelp') }}</p>
             <div ref="scroller" class="h-80 overflow-auto rounded-lg border border-border">
               <div :style="{ height: `${virtualizer.getTotalSize()}px`, position: 'relative' }">
                 <div
@@ -106,13 +134,25 @@ async function save() {
                     :aria-label="t('epubToc.groupName')"
                     @input="rename(filteredRows[row.index]!.index, $event)"
                   />
+                  <label v-if="selected.has(filteredRows[row.index]!.index)" class="mt-1 flex items-center gap-2 text-xs">
+                    {{ t('epubToc.level') }}
+                    <select
+                      class="h-7 rounded border border-input bg-background px-2"
+                      :value="selectedLevels.get(filteredRows[row.index]!.index)"
+                      :disabled="saving"
+                      :aria-label="t('epubToc.level')"
+                      @change="changeLevel(filteredRows[row.index]!.index, $event)"
+                    >
+                      <option v-for="level in EPUB_TOC_MAX_GROUP_DEPTH" :key="level" :value="level">{{ level }}</option>
+                    </select>
+                  </label>
                 </div>
               </div>
             </div>
           </section>
           <section class="min-w-0 space-y-2">
             <h3 class="font-medium">{{ t('epubToc.preview', { count: groups.length }) }}</h3>
-            <p class="text-xs text-muted-foreground">{{ t('epubToc.opening') }}</p>
+            <p class="text-xs text-muted-foreground">{{ t('epubToc.previewHelp') }}</p>
             <div ref="previewScroller" class="h-80 overflow-auto rounded-lg border border-border bg-muted/20">
               <p v-if="!groups.length" class="p-4 text-sm text-muted-foreground">{{ t('epubToc.noGroups') }}</p>
               <div v-else :style="{ height: `${previewVirtualizer.getTotalSize()}px`, position: 'relative' }">
@@ -122,8 +162,22 @@ async function save() {
                   class="absolute left-0 top-0 w-full border-b border-border px-4 py-2"
                   :style="{ height: `${row.size}px`, transform: `translateY(${row.start}px)` }"
                 >
-                  <p class="truncate text-sm font-medium">{{ preview[row.index]!.label }}</p>
-                  <p class="mt-1 text-xs text-muted-foreground">{{ t('epubToc.entryCount', { count: preview[row.index]!.count }) }}</p>
+                  <div class="flex items-center gap-1" :style="{ paddingLeft: `${Math.min(previewRows[row.index]!.depth, 12) * 12}px` }">
+                    <button
+                      v-if="previewRows[row.index]!.hasChildren"
+                      type="button"
+                      class="flex size-7 shrink-0 items-center justify-center rounded hover:bg-muted"
+                      :aria-expanded="previewRows[row.index]!.expanded"
+                      :aria-label="
+                        t(previewRows[row.index]!.expanded ? 'epubToc.collapse' : 'epubToc.expand', { label: previewRows[row.index]!.label })
+                      "
+                      @click="togglePreview(previewRows[row.index]!.key)"
+                    >
+                      <ChevronDown v-if="previewRows[row.index]!.expanded" class="size-4" /><ChevronRight v-else class="size-4" />
+                    </button>
+                    <span v-else class="w-7 shrink-0" />
+                    <span class="truncate text-sm" :title="previewRows[row.index]!.label">{{ previewRows[row.index]!.label }}</span>
+                  </div>
                 </div>
               </div>
             </div>

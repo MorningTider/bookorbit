@@ -782,6 +782,12 @@ export const routes: RouteRecordRaw[] = [
             meta: { title: () => t('titles.missingResources') },
           },
           {
+            path: 'epub-toc',
+            name: 'tools-epub-toc',
+            component: () => import('@/features/tools/epub-toc/EpubTocToolView.vue'),
+            meta: { title: () => t('epubToc.title') },
+          },
+          {
             path: 'chapter-health',
             name: 'tools-chapter-health',
             component: () => import('@/features/tools/chapter-health/views/ChapterHealthView.vue'),

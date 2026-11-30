@@ -6911,5 +6911,18 @@
     },
     "smartScopes": "Chytré rozsahy",
     "collections": "Sbírky"
+  },
+  "epubToc": {
+    "level": "Group level",
+    "hierarchyHelp": "Select group starts and assign levels. Level 1 is the outermost group; each deeper group needs a preceding parent. Up to 32 group levels.",
+    "previewHelp": "Use the arrows to inspect the actual chapters at every level before saving.",
+    "expand": "Expand {label}",
+    "collapse": "Collapse {label}",
+    "toolHint": "Search accessible books (up to 20 results), select an EPUB file, then organize its directory. Saving updates that file.",
+    "searchBooks": "Search books",
+    "noPermission": "You need permission to edit books in a library.",
+    "noBooks": "No editable books found.",
+    "noEpub": "This book has no EPUB file.",
+    "invalidName": "Check group names and levels. A level cannot skip its parent."
   }
 }
