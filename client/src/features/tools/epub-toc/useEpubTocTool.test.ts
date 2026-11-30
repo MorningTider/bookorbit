@@ -35,7 +35,7 @@ describe('EPUB directory tool entry', () => {
         { id: 11, format: 'epub' },
         { id: 12, format: 'txt' },
       ],
-    } as BookDetail)
+    } as unknown as BookDetail)
     await tool.selectBook(card)
     expect(apiJson).toHaveBeenCalledWith('/api/v1/books/7', expect.objectContaining({ signal: expect.any(AbortSignal) }), 'epubToc.loadFailed')
     expect(tool.files.value.map((file) => file.id)).toEqual([11])
