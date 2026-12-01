@@ -1,5 +1,7 @@
 # 定制分支与上游同步流程
 
+统一规则见[定制仓库开发与发布规范](CUSTOM_DEVELOPMENT_RELEASE_POLICY.md)。本文提供分支操作与上游同步细节，历史段落仅记录当时执行情况。
+
 2026-12-01：长期定制开发分支统一为 `codex/bookorbit-custom`。当前已部署版本为3.11.0-10091，发布Tag为 `synology-v3.11.0-r10091`，完整证据见[3.11验收记录](UPGRADE_V3_11_0_ACCEPTANCE.md)。历史版本及分支清理见[发布记录](releases/README.md)。
 
 ## 当前分支状态

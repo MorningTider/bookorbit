@@ -1,5 +1,7 @@
 # Contributing to BookOrbit
 
+For development and delivery in the MorningTider custom fork, start with the [custom development and release policy](docs/CUSTOM_DEVELOPMENT_RELEASE_POLICY.md). It defines the permanent branch, developer-owned business testing, GitHub Release trigger, and platform responsibilities. The upstream contribution and issue-approval process below applies when contributing to the official project.
+
 Thanks for your interest in contributing to BookOrbit. Whether you are fixing a typo or building a major feature, this guide walks you through the process from start to finish.
 
 **Companion docs:**
