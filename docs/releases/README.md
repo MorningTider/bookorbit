@@ -14,7 +14,7 @@
 
 ## 分支清理
 
-以下远程分支没有独有提交，全部内容已包含于保留的codex/upgrade-v3.11.0分支。先保留最新分支及版本Tag，再按预期SHA原子删除旧分支。
+以下远程分支没有独有提交，全部内容已包含于长期分支codex/bookorbit-custom。先保留全部提交及版本Tag，再按预期SHA原子删除旧分支。
 
 | 分支                    | 清理前SHA                                  |
 | ----------------------- | ------------------------------------------ |
@@ -23,4 +23,8 @@
 | upgrade/upstream-v3.7.0 | `e25ebb5f43535832db664b1e7fc39dc4869c163a` |
 | upgrade/upstream-v3.8.0 | `e33a8f14299a2e2c5c59b4b098d22cc9e385b31a` |
 
-main、dependabot、generated-charts、l10n_main含未进入最新定制分支的独有提交，保留，不强行合并或删除。当前开发分支继续使用codex/upgrade-v3.11.0。
+main、dependabot、generated-charts、l10n_main含未进入最新定制分支的独有提交，保留，不强行合并或删除。当前长期定制开发分支为codex/bookorbit-custom。
+
+## 长期分支整理
+
+2026-12-01，将原codex/upgrade-v3.11.0的全部历史保留在codex/bookorbit-custom，包括Release Tag之后的部署验收记录和发布清单。旧分支删除前的SHA为 `b2aa6634c8545dc73665efd9f17f4b5b9589cb40`，它必须是长期分支的祖先；远程创建长期分支和删除旧分支采用同一次带预期SHA保护的原子推送。所有发布Tag和Release保持不变。

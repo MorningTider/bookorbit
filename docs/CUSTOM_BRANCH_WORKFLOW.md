@@ -1,65 +1,42 @@
 # 定制分支与上游同步流程
 
-2026-11-27：已升级至 3.10.0-10087 自用正式版，beta=false。适配不同版本归组与追更、删除及中文界面，保留原有定制。22,200 项后端、9,890 项前端、39 项原生与 14 项正式接口通过；125 本书、31 张业务表、8 张设置表及 16 个文件保持，详见[3.10 验收记录](UPGRADE_V3_10_0_ACCEPTANCE.md)。
-
-当前部署基线为2026-11-12验收的3.8.0-10046自用正式版，逐项结果见[3.8验收表](UPGRADE_V3_8_0_ACCEPTANCE.md)。下方按日期保留历史记录。
-
-本文约定如何在上游正式版本上维护 BookOrbit 定制改动，并在后续发布时同步升级。
+2026-12-01：长期定制开发分支统一为 `codex/bookorbit-custom`。当前已部署版本为3.11.0-10091，发布Tag为 `synology-v3.11.0-r10091`，完整证据见[3.11验收记录](UPGRADE_V3_11_0_ACCEPTANCE.md)。历史版本及分支清理见[发布记录](releases/README.md)。
 
 ## 当前分支状态
 
 - 上游仓库：`https://github.com/bookorbit/bookorbit.git`
-- 用户 fork：`https://github.com/MorningTider/bookorbit.git`
-- 正式基线：`v3.7.0`，对应提交 `6f8f5f4818eb737dc4d78fc5b5294fc3adb26860`
-- 当前已部署源码分支：`upgrade/upstream-v3.7.0`，历史定制分支为 `custom/bookorbit-v3.5.0`
-- 定制分支最初从 `v3.5.0` 建立，现已合并官方 `v3.7.0`，通过隔离验收并由DSM部署3.7.0-10044。下文历史命令保留为流程示例，当前升级应从已部署源码分支创建。
+- 用户fork：`https://github.com/MorningTider/bookorbit.git`
+- 长期定制开发分支：`codex/bookorbit-custom`，包含原 `codex/upgrade-v3.11.0` 的全部代码、部署记录和发布清单。
+- 上游基线：`v3.11.0`，对应提交 `17ffd73efc41bfe7d471204799f5e4462a7c1b03`。
+- 生产应用源码：`382d16139212bb41167a2d6163c9ee1a8b105f50`。长期分支可以包含后续文档或开发提交，不能把分支最新提交自动视为已发布版本。
+- `main`及其他含独有提交的分支保留，不强推覆盖，不视为当前定制开发入口。
 
-`origin` 应指向用户 fork，`upstream` 指向官方仓库。不要在 `main` 上直接开发定制功能。
-
-## 首次配置与检查
+## 日常开发
 
 ```bash
-git remote -v
-git remote add upstream https://github.com/bookorbit/bookorbit.git  # 仅在 upstream 尚不存在时执行
-git fetch upstream --tags
-git switch custom/bookorbit-v3.5.0
+git fetch origin
+git switch codex/bookorbit-custom
+git pull --ff-only origin codex/bookorbit-custom
 git status --short --branch
 ```
 
-确认定制分支基于目标正式 tag：
+`origin`指向用户fork，`upstream`指向官方仓库。普通代码推送只保存开发成果，不触发套件发布。上游同步使用官方正式Tag，不从上游main直接发布。
 
-```bash
-git merge-base --is-ancestor v3.5.0 custom/bookorbit-v3.5.0
-git log --graph --oneline --decorate --max-count=30
-```
+## 上游升级
 
-上游仓库地址、tag 和版本号必须以官方 Releases/Tags 页面及签名信息为准。不要只根据 fork 的 `main` 推断正式版本。
+1. 核对官方正式Release和Tag，记录提交、版本和改动。
+2. 从长期定制分支创建临时分支，例如 `codex/upgrade-v3.12.0`，版本号仅为流程示例。
+3. 在临时分支合并官方Tag，逐项适配定制功能，保留生产迁移历史。
+4. 按 `UPGRADE_CHECKLIST.md` 完成代码、接口、权限、关键业务、构建和安装升级验证。
+5. 验证通过后，将临时分支合入 `codex/bookorbit-custom`，保留完整历史，不重写已发布提交。
+6. 在准确的发布提交创建独立定制Tag和正式GitHub Release。应用构建提交与打包提交不同的，分别记录。
+7. 确认所有临时分支提交均被长期分支或明确归档引用保留，再删除临时升级分支。
 
-## 同步新的正式 tag
+## 发布依据
 
-每次上游发布新 tag，例如 `v3.6.0`：
+3.7至3.11的定制版本Tag使用 `synology-v<应用版本>-r<SPK修订号>`，与官方 `v3.x` Tag分开，不覆盖历史Tag或同版资产。
 
-1. 确认该 tag 是官方正式发布，记录 tag、提交和发布日期。
-2. 检查定制分支和工作区状态，确保没有未保存改动。
-3. 从定制分支创建一次性升级分支。
-4. 将官方 tag 合并进升级分支，不要把上游 `main` 的未发布提交混入正式升级。
-5. 解决冲突时先理解上游改动与定制功能的关系，再逐项合并；不要整文件选择 ours 或 theirs。
-6. 按 `UPGRADE_CHECKLIST.md` 完成依赖、数据库、测试、构建和群晖验证。
-7. 所有检查通过后，将升级分支合并回定制分支，并把本文件中的基线版本更新为新 tag。
-
-命令示例：
-
-```bash
-git fetch upstream --tags
-git switch custom/bookorbit-v3.5.0
-git switch -c upgrade/upstream-v3.6.0
-git merge --no-ff v3.6.0
-# 解决冲突并完成验证后：
-git switch custom/bookorbit-v3.5.0
-git merge --no-ff upgrade/upstream-v3.6.0
-```
-
-升级成功后，可继续沿用现有定制分支名，避免每次升级更名；文档中的当前基线版本必须同步更新。升级失败时保留升级分支用于排查，不要强推或重写已部署版本的历史。
+发布以我们的正式GitHub Release为准。平台只检测非草稿、非预发布的指定定制Release；普通推送及单独打Tag不自动发布。源码版本、通用安装能力、公开SPK分发和平台独立构建能力分别记录，不能因Release正式发布就将尚未通过的就绪标记改为true。
 
 ## 定制代码维护原则
 
