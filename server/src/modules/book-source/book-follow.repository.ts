@@ -172,6 +172,7 @@ export class BookFollowRepository {
       .select({
         id: follows.id,
         bookId: follows.bookId,
+        fileId: follows.fileId,
         userId: follows.userId,
         sourceStatus: follows.sourceStatus,
         statusOverride: follows.statusOverride,

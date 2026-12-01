@@ -70,6 +70,7 @@ export interface BookFollowState {
 }
 
 export interface BookFollowResponse {
+  readOnly?: boolean;
   downloadEnabled: boolean;
   follow: BookFollowState | null;
   candidates: { sourceBookId: string }[];

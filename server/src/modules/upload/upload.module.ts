@@ -3,9 +3,9 @@ import { ImportReviewModule } from '../import-review/import-review.module';
 import { ImportResolutionController } from './import-resolution.controller';
 import { SelfWriteRegistryModule } from '../../common/self-write-registry.module';
 import { Module } from '@nestjs/common';
+import { AppAttestModule } from '../app-attest/app-attest.module';
 
 import { AppSettingsModule } from '../app-settings/app-settings.module';
-import { AppAttestModule } from '../app-attest/app-attest.module';
 import { BookCoverStoreModule } from '../book-cover-store/book-cover-store.module';
 import { BookMetadataFetchModule } from '../book-metadata-fetch/book-metadata-fetch.module';
 import { FileWriteModule } from '../file-write/file-write.module';
@@ -51,6 +51,14 @@ import { UploadSessionService } from './upload-session.service';
     UploadSessionRepository,
     UploadSessionService,
   ],
-  exports: [ImportFileCommitService, UploadValidatorService, UploadStorageService, UploadProcessorService, UploadService, GeneratedBookFileService],
+  exports: [
+    ImportFileCommitService,
+    UploadValidatorService,
+    UploadStorageService,
+    UploadProcessorService,
+    UploadService,
+    UploadSessionService,
+    GeneratedBookFileService,
+  ],
 })
 export class UploadModule {}

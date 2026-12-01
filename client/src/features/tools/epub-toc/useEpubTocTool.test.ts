@@ -26,6 +26,15 @@ beforeEach(() => {
   deps.reset.mockClear()
 })
 describe('EPUB directory tool entry', () => {
+  it('does not open a write editor for a read-only book', async () => {
+    const scope = effectScope()
+    const tool = scope.run(useEpubTocTool)!
+    vi.mocked(apiJson).mockResolvedValue({ ...card, libraryReadOnly: true, files: [{ id: 11, format: 'epub' }] } as unknown as BookDetail)
+    await tool.selectBook(card)
+    tool.openFile(11)
+    expect(tool.target.value).toBeNull()
+    scope.stop()
+  })
   it('loads one selected book and only opens an EPUB belonging to it', async () => {
     const scope = effectScope()
     const tool = scope.run(useEpubTocTool)!

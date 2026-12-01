@@ -152,7 +152,8 @@
           "label": "顶部发光",
           "hint": "重音到达页面的距离。向左滑动以关闭它。",
           "value": "{value}%",
-          "off": "关闭"
+          "off": "关闭",
+          "hintSpill": "调整强调色光晕的亮度。超过100%时，光线也会照亮下方卡片。滑到最左侧可关闭。"
         },
         "accents": {
           "grey": "灰",
@@ -252,7 +253,21 @@
           "ambient": "氛围",
           "refractive": "折射"
         },
-        "syncSaveFailed": "保存主题首选项失败"
+        "syncSaveFailed": "保存主题首选项失败",
+        "glowTexture": {
+          "label": "光晕纹理",
+          "hint": "顶部光晕下的图案。图案随光晕逐渐淡出，延伸范围越大，显示的图案越多。",
+          "options": {
+            "warp": "曲速",
+            "starfield": "星野",
+            "constellations": "星座",
+            "star-trails": "星轨",
+            "milky-way": "银河",
+            "galaxy": "星系",
+            "squares": "方格",
+            "none": "无"
+          }
+        }
       },
       "storage": {
         "title": "外观首选项的保存位置",
@@ -512,14 +527,6 @@
       },
       "behavior": {
         "title": "书库行为",
-        "thumbnailClicks": {
-          "label": "缩略图点击",
-          "hint": "选择从网格和列表视图打开一本书时发生的行为",
-          "readFirst": "首先阅读",
-          "readFirstHint": "存在可读文件时直接打开阅读器",
-          "openDetails": "打开详情",
-          "openDetailsHint": "从网格和列表的缩略图进入书籍详情页"
-        },
         "filterPreview": {
           "label": "默认显示过滤器预览",
           "hint": "打开智能书架时展开当前的筛选与排序摘要"
@@ -1666,7 +1673,10 @@
           "deleteVoice": "删除 {name}",
           "previewVoice": "预览 {name}",
           "stopPreview": "停止预览{name}",
-          "saveVoices": "{count, plural, other {保存 # 个声音}}"
+          "saveVoices": "{count, plural, other {保存 # 个声音}}",
+          "addVoice": "添加语音",
+          "duplicateVoiceId": "此语音ID已存在。",
+          "discardChanges": "放弃未保存的语音更改？"
         }
       },
       "serverFonts": {
@@ -2227,7 +2237,9 @@
             "cliproxyapi": "请使用 api-keys 列表中的客户端密钥，而不是管理中心密钥。模型列表会混合所有已登录账户的模型。",
             "ollama": "小型本地模型的 JSON 输出可能不稳定。",
             "lmstudio": "LM Studio 提示，少于 7B 参数的模型通常难以遵守 JSON 结构约束。",
-            "azure": "模型字段需要填写部署名称，请将密钥放入下方 api-key 请求头。"
+            "azure": "模型字段需要填写部署名称，请将密钥放入下方 api-key 请求头。",
+            "opencodezen": "免费模型仅供OpenCode使用，其他客户端会返回403。请使用付费模型或OpenCode Go。",
+            "opencodego": "OpenCode Go需要订阅和OpenCode控制台提供的API密钥。BookOrbit会自动发送会话ID。"
           }
         },
         "sheet": {
@@ -3917,7 +3929,8 @@
           "longSubtitle": "长副标题",
           "manyAuthors": "五位作者",
           "audiobook": "音频簿",
-          "standalone": "无丛书"
+          "standalone": "无丛书",
+          "multipleSeries": "两个编号不同的系列"
         },
         "previewingCase": "正在预览：{case}",
         "showComplete": "显示完整结果",
@@ -3931,7 +3944,10 @@
         "tagEmptyName": "空文件名",
         "levelSkipped": "已跳过：{token} 为空",
         "levelEmptyName": "文件夹名为空。为此文件夹设置回退值，使其始终有名称。",
-        "renameNote": "磁盘上已有的书籍会保留其路径。启用了文件重命名的书库将在下次保存书籍详情时应用此模式：{libraries}。"
+        "renameNote": "磁盘上已有的书籍会保留其路径。启用了文件重命名的书库将在下次保存书籍详情时应用此模式：{libraries}。",
+        "tokenFirstPublishedYear": "作品首次出版年份",
+        "tokenIndexedSeries": "按位置选择系列名称。[0]表示主要系列，[1]表示第二个系列。",
+        "tokenIndexedSeriesIndex": "所选系列中的图书序号，前面补零"
       },
       "kobo": {
         "title": "Kobo 同步",
@@ -4557,7 +4573,12 @@
           "baseUrlRtorrentBrief": "填写 XML-RPC 接口地址，通常为 /RPC2，使用 ruTorrent 时通常为 plugins/httprpc/action.php。若 Web 服务器要求认证，请填写其用户名和密码。",
           "torboxApiKeyBrief": "可在 https://torbox.app/settings?section=account 获取，保存时会加密。",
           "removeCompletedDownloads": "移除已完成的下载",
-          "removeCompletedDownloadsBrief": "图书导入后，从下载客户端删除下载任务及其文件。"
+          "removeCompletedDownloadsBrief": "图书导入后，从下载客户端删除下载任务及其文件。",
+          "audiobookCategory": "有声书分类",
+          "audiobookCategoryHint": "有声书下载使用此分类。留空则使用上方分类。",
+          "comicCategory": "漫画分类",
+          "comicCategoryHint": "CBZ、CBR和CB7资源使用此分类。留空则使用上方分类。",
+          "categoryOverridesNote": "请使用仅供BookOrbit归档的分类，并在下方为每个分类的下载目录配置路径映射。"
         },
         "mappings": {
           "title": "路径映射",
@@ -5052,7 +5073,9 @@
           "failingStreak": "连续 {count} 次搜索失败",
           "lastSearchAt": "上次搜索 {time}"
         },
-        "validateKey": "验证密钥"
+        "validateKey": "验证密钥",
+        "audiobookCategoryLabel": "{category}中的有声书",
+        "comicCategoryLabel": "{category}中的漫画"
       }
     },
     "nav": {
@@ -5529,7 +5552,8 @@
       "copy": "复制",
       "copied": "已复制！",
       "copyFailed": "复制失败",
-      "notShownAgain": "此链接将不会再次显示。"
+      "notShownAgain": "此链接将不会再次显示。",
+      "descriptionWithExpiry": "将此链接分享给用户。链接将于{expiry}过期。"
     },
     "userForm": {
       "editUser": "编辑用户",
@@ -5625,7 +5649,10 @@
         "createSharedAccount": "创建共享帐户失败",
         "createUser": "创建用户失败",
         "nameRequired": "姓名为必填项",
-        "usernameRequired": "用户名为必填项"
+        "usernameRequired": "用户名为必填项",
+        "kindleConflict": "此账号已将该地址用于其他类型的收件人。",
+        "invalidKindleEmail": "请输入有效的Kindle邮箱地址。",
+        "saveFailed": "无法保存账号，请重试。"
       },
       "drawerDescription": "编辑此账户的资料、书库访问、权限和限制。",
       "createHint": "新账户在您授予权限之前没有任何权限。",
@@ -5687,7 +5714,50 @@
       "permissionNotes": {
         "editMetadataNowhere": "还需在“设置 > 书库 > 访问”中授予至少一个书库的编辑者或所有者角色。",
         "editMetadataExcept": "此账号在 {libraries} 中为查看者。可在“设置 > 书库 > 访问”中设为编辑者或所有者。"
-      }
+      },
+      "permissionLabels": {
+        "library_download": "下载图书",
+        "library_upload": "上传图书",
+        "library_edit_metadata": "编辑元数据",
+        "library_delete_books": "删除图书",
+        "library_merge_books": "合并图书",
+        "library_generate_read_aloud": "生成朗读版图书",
+        "library_generate_story_guide": "生成故事指南",
+        "book_dock_access": "图书暂存区",
+        "book_request_access": "请求图书",
+        "demo_restricted": "演示账号限制",
+        "kobo_sync": "Kobo同步",
+        "koreader_sync": "KOReader同步",
+        "hardcover_sync": "Hardcover同步",
+        "readwise_sync": "Readwise同步",
+        "storygraph_sync": "StoryGraph同步",
+        "opds_access": "OPDS访问",
+        "api_keys": "创建API密钥",
+        "email_send": "通过邮件发送",
+        "manage_email": "管理邮件",
+        "manage_libraries": "管理书库",
+        "manage_metadata_config": "元数据配置",
+        "manage_icons": "管理图标",
+        "manage_app_settings": "应用设置",
+        "manage_book_dock": "管理图书暂存区",
+        "manage_book_requests": "管理图书请求",
+        "book_request_auto_approve": "自动批准请求",
+        "book_request_self_fulfill": "直接下载图书",
+        "manage_users": "管理用户",
+        "view_audit_log": "查看审计日志",
+        "notification_access": "通知"
+      },
+      "kindle": {
+        "title": "发送到Kindle",
+        "hint": "为此读者的Kindle添加投递地址。",
+        "address": "Kindle邮箱地址",
+        "add": "添加Kindle收件人",
+        "discard": "放弃此地址",
+        "recent": "最近添加的Kindle地址",
+        "loadError": "无法加载已保存的Kindle地址。",
+        "permissionHint": "请在权限中启用“通过邮件发送”，让此读者可以发送图书。"
+      },
+      "startingPermissionsHint": "已预选初始权限。保存前可在权限中调整。"
     },
     "usersPage": {
       "usersTitle": "用户",
@@ -5824,7 +5894,21 @@
         "title": "新用户默认值",
         "appliesTo": "适用于自主注册和 OIDC",
         "startingLibraries": "初始书库",
-        "startingLibrariesHint": "自动为每个新账户授予查看者权限。"
+        "startingLibrariesHint": "自动为每个新账户授予查看者权限。",
+        "permissions": "初始权限",
+        "permissionsHint": "管理员创建账号时预选的权限。保存前可为每位读者调整。",
+        "editPermissions": "编辑权限",
+        "savePermissions": "保存默认权限",
+        "permissionsLoadError": "无法加载初始权限。",
+        "permissionsSaveError": "无法保存初始权限。",
+        "more": "另有{count}项"
+      },
+      "invitationLifetime": {
+        "label": "邀请链接有效期",
+        "hint": "适用于新账号的首次密码设置链接，以及管理员重新发送的邀请。",
+        "loadError": "无法加载邀请链接有效期。",
+        "saveError": "无法保存邀请链接有效期。",
+        "saved": "邀请链接有效期已保存。"
       }
     }
   },
@@ -5888,7 +5972,8 @@
         "webReader": "网页阅读器",
         "koreader": "KOReader",
         "pdf": "PDF",
-        "kobo": "Kobo"
+        "kobo": "Kobo",
+        "page": "页面"
       },
       "status": {
         "exact": "精准的",
@@ -6042,7 +6127,8 @@
       "purple": "紫色",
       "gray": "灰色"
     },
-    "textUnavailable": "此划线的正文暂不可用"
+    "textUnavailable": "此划线的正文暂不可用",
+    "pageNote": "第{page}页的笔记"
   },
   "audit": {
     "pageTitle": "审计日志",
@@ -6936,7 +7022,13 @@
     },
     "card": {
       "missing": "丢失",
-      "moreActions": "《{title}》的更多操作"
+      "moreActions": "《{title}》的更多操作",
+      "dock": {
+        "continue": "继续阅读",
+        "resume": "继续",
+        "readAgain": "重新阅读",
+        "listenAgain": "重新收听"
+      }
     },
     "file": {
       "primary": "主要的",
@@ -7157,7 +7249,9 @@
         "seriesStatus": "系列赛状态",
         "authorGender": "作者性别",
         "storyGuide": "故事导读",
-        "originalPublishedYear": "首次出版年份"
+        "originalPublishedYear": "首次出版年份",
+        "narrator": "演播者",
+        "storyArc": "故事篇章"
       },
       "operators": {
         "contains": "包含",
@@ -7189,7 +7283,8 @@
         "isUpNext": "是下一个",
         "isTrue": "是",
         "isFalse": "否",
-        "moreThanAgo": "超过"
+        "moreThanAgo": "超过",
+        "hasGaps": "存在缺卷"
       },
       "customFieldsGroup": "自定义字段",
       "customFieldFallback": "自定义字段",
@@ -7273,7 +7368,9 @@
         "collection": "搜索收藏",
         "library": "搜索书库",
         "readStatus": "搜索阅读状态",
-        "format": "搜索格式"
+        "format": "搜索格式",
+        "narrator": "搜索演播者",
+        "storyArc": "搜索故事篇章"
       },
       "emptyNote": {
         "isEmpty": "{field}为空的图书。",
@@ -7333,7 +7430,8 @@
       "keepsHistory": "已完成的阅读会按书名和作者保留在各读者的阅读历史中。",
       "linkedNotAffected": "关联书籍分别保留。",
       "deleted": "图书已删除",
-      "failed": "无法删除图书"
+      "failed": "无法删除图书",
+      "descriptionWithReadOnly": "此操作将永久删除图书记录、元数据、阅读进度和书签。仅可写书库中的源文件会被删除。只读书库中的文件可能在再次扫描时重新入库。"
     },
     "bulkEdit": {
       "title": "{count, plural, =0 {编辑元数据-# 书} other {编辑元数据-# 书}}",
@@ -7774,7 +7872,8 @@
         "readingNotStartedHint": "在阅读器中打开本书，即可记录阅读时长、速度和各设备的进度。",
         "moreActions": "更多操作",
         "formatsCard": "格式",
-        "firstPublished": "首次出版年份"
+        "firstPublished": "首次出版年份",
+        "heroProgress": "已读{percent}"
       },
       "editMetadata": {
         "fieldCount": "{count, plural, =0 {没有字段} other {# 字段}}",
@@ -9188,7 +9287,18 @@
         "invalidSeriesIndex": "请输入数字，最多包含一个小数点，例如 5.10。",
         "totalLabel": "丛书总册数",
         "totalPlaceholder": "/",
-        "totalHint": "该丛书的总册数信息会同步给所有收录此丛书的用户。"
+        "totalHint": "该丛书的总册数信息会同步给所有收录此丛书的用户。",
+        "kindLabel": "类型",
+        "kindButtonLabel": "类型：{kind}",
+        "kindNone": "无",
+        "kindVolume": "卷",
+        "kindChapter": "章",
+        "kindIssue": "期",
+        "kindNoneHint": "未指定类型的条目与卷一起排序。",
+        "volumeIndexLabel": "所属卷",
+        "volumeIndexPlaceholder": "卷",
+        "volumeIndexHint": "此章或此期所属的卷。每卷重新编号的期号会按卷顺序排列。",
+        "invalidVolumeIndex": "请输入数字卷号，例如2。"
       },
       "chapters": {
         "untitled": "无标题书",
@@ -9549,6 +9659,14 @@
         "timeline": {
           "label": "全书章节",
           "listened": "全书已收听 {percent}"
+        },
+        "saveConflict": {
+          "message": "编辑期间章节或音轨已变化。你的草稿仍然保留。",
+          "loading": "正在加载最新章节和音轨……",
+          "loadFailed": "无法加载最新章节和音轨。",
+          "applyHint": "请根据当前音频核对章节起点。应用草稿会替换当前章节列表。",
+          "apply": "应用我的草稿",
+          "discard": "放弃草稿并重新加载"
         }
       },
       "storyGuide": {
@@ -10554,7 +10672,8 @@
       "seriesIndex": "系列 #",
       "genres": "体裁",
       "genresCommaSeparated": "体裁(逗号分隔)",
-      "description": "描述"
+      "description": "描述",
+      "tags": "标签"
     },
     "upload": {
       "nDone": "{count} 项上传成功",
@@ -11173,7 +11292,9 @@
       "bulkUnhidden": "{count, plural, one {已恢复显示 # 个请求} other {已恢复显示 # 个请求}}",
       "bulkLeft": "{count, plural, one {已退出 # 个请求} other {已退出 # 个请求}}",
       "bulkCancelled": "{count, plural, one {已取消 # 个请求} other {已取消 # 个请求}}",
-      "bulkDeleted": "{count, plural, one {已删除 # 个请求} other {已删除 # 个请求}}"
+      "bulkDeleted": "{count, plural, one {已删除 # 个请求} other {已删除 # 个请求}}",
+      "releaseDiscarded": "已放弃，图书请求将重新等待可用资源。",
+      "uploadCancelled": "上传已取消"
     },
     "errors": {
       "loadFailed": "无法加载请求",
@@ -11200,7 +11321,8 @@
       "bulkLeaveFailed": "无法退出所选请求",
       "bulkCancelFailed": "无法取消所选请求",
       "bulkDeleteFailed": "无法删除所选请求",
-      "selectAllFailed": "无法选中所有符合条件的请求"
+      "selectAllFailed": "无法选中所有符合条件的请求",
+      "cancelUploadFailed": "无法取消此次上传"
     },
     "grab": {
       "title": "发送到下载客户端",
@@ -11651,7 +11773,12 @@
       "leaveManyDescription": "你将停止关注这些请求，也不再接收相关通知。其他用户的请求会保留。",
       "leaveConfirm": "{count, plural, one {退出请求} other {退出 # 个请求}}",
       "stay": "{count, plural, one {继续关注} other {继续关注这些请求}}",
-      "goBack": "返回"
+      "goBack": "返回",
+      "discardReleaseTitle": "放弃此次下载？",
+      "discardReleaseDescription": "不会导入任何内容，请求将重新等待资源，你可以选择其他资源。",
+      "cancelUploadTitle": "取消此次上传？",
+      "cancelUploadDescription": "已发送的文件将被删除，请求保持开放，可重新选择资源或上传文件。",
+      "discardUploadDescription": "上传的文件将从图书暂存区移除，请求标记为失败。"
     },
     "outcome": {
       "filedIn": "已入库到 {library} {time}",
@@ -11726,7 +11853,8 @@
         "ebook": "电子书",
         "audiobook": "音频簿",
         "comic": "漫画"
-      }
+      },
+      "cardSentence": "{count, plural, one {下载包含#本书。请在下方选择，或放弃下载并选择其他资源。} other {下载包含#本独立图书。请在下方选择请求的书，或放弃下载并选择其他资源。}}"
     },
     "review": {
       "title": "为什么在等待",
@@ -11794,7 +11922,9 @@
       "fileItHint": "将此文件放入目标书库，并将请求标记为可用。",
       "checkTitle": "核对匹配结果",
       "fieldColumn": "字段",
-      "editionHeld": "书名和作者相符，但文件可能是更早的版本，正等待你审核。"
+      "editionHeld": "书名和作者相符，但文件可能是更早的版本，正等待你审核。",
+      "missingEntryNextDiscard": "如果图书已在书库中，请在下方选择它以完成请求。否则请放弃下载并选择其他资源。",
+      "discardAndPick": "放弃并重新选择"
     },
     "sources": {
       "noneConfigured": "尚未设置任何搜索源。",
@@ -12030,6 +12160,132 @@
         "failed": "{step}：此处失败",
         "upcoming": "{step}：尚未开始"
       }
+    },
+    "upload": {
+      "action": "上传文件",
+      "send": "{count, plural, one {上传#个文件} other {上传#个文件}}",
+      "clear": "清空",
+      "cancel": "取消上传",
+      "retry": "{count, plural, one {重试#个文件} other {重试#个文件}}",
+      "addMissing": "添加缺失文件",
+      "section": "你的文件",
+      "fileCount": "{count, plural, one {#个文件} other {#个文件}}",
+      "addMore": "继续添加",
+      "planning": "正在读取文件……",
+      "doneCount": "已完成{done}/{total}",
+      "arrivedCount": "已收到{arrived}/{total}",
+      "drop": {
+        "title": "拖放文件以提交到此请求",
+        "body": "支持图书文件、完整有声书文件夹或压缩包。归档前会核对文件是否符合请求。"
+      },
+      "plan": {
+        "ebook": "一本电子书",
+        "ebookFormats": "一本电子书的{count}种格式",
+        "audiobook": "{count, plural, one {一本有声书 · #条音轨} other {一本有声书 · #条音轨}}",
+        "comic": "一本漫画",
+        "archive": "一个压缩包",
+        "choose": "{count}本不同图书",
+        "severalArchives": "{count}个独立压缩包",
+        "noBook": "没有图书文件",
+        "sub": "{formats} · {size}",
+        "subWithArt": "{formats}，含封面 · {size}",
+        "subChoose": "请选择此请求对应的图书",
+        "subNoBook": "所选内容中没有可入库的图书",
+        "subArchives": "一次上传一个压缩包",
+        "unitsLabel": "此请求对应的图书",
+        "filesLabel": "已选文件",
+        "chip": {
+          "matches": "符合请求",
+          "later": "上传后核对",
+          "pickOne": "选择一本",
+          "notEbook": "不是电子书",
+          "notAudiobook": "不是有声书",
+          "noBook": "没有图书",
+          "oneArchive": "一个压缩包",
+          "tooLarge": "过大",
+          "matchesTitle": "标题匹配",
+          "notComic": "不是漫画"
+        },
+        "destination": "归档到{library}",
+        "joins": {
+          "audiobook": "作为有声书加入{title}",
+          "ebook": "作为电子书加入{title}"
+        },
+        "blocked": {
+          "wrongEbook": "此请求需要电子书。有声书文件只能用于完成有声书请求。",
+          "wrongAudiobook": "此请求需要有声书。电子书文件只能用于完成电子书请求。",
+          "noBook": "请选择图书本身的文件，例如EPUB、PDF或有声书音轨。",
+          "severalArchives": "请上传一个压缩包，或上传其中的文件。",
+          "tooLarge": "{name}大小为{size}，超过此服务器的上传限制{limit}。",
+          "tooMany": "文件数量超过{max}个。请改为选择图书自身的文件夹。",
+          "refused": "服务器拒绝读取这些文件。",
+          "network": "无法连接服务器读取这些文件。",
+          "wrongComic": "此请求需要漫画，可上传CBZ或CBR等漫画文件完成。"
+        }
+      },
+      "moreTracks": "{count, plural, one {另有#条音轨} other {另有#条音轨}}",
+      "moreFiles": "{count, plural, one {另有#个文件} other {另有#个文件}}",
+      "moreWaiting": "{count, plural, one {另有#项等待中} other {另有#项等待中}}",
+      "othersArrived": "{count, plural, one {另有#个文件已收到} other {另有#个文件已收到}}",
+      "skipped": "已跳过：{reason}",
+      "skip": {
+        "hidden": "隐藏文件",
+        "sample": "示例文件",
+        "padding": "填充文件",
+        "unsupported": "不是图书文件",
+        "junk_folder": "附加文件夹",
+        "other_book": "其他图书",
+        "empty": "空文件"
+      },
+      "fileDone": "已完成",
+      "notSent": "尚未发送",
+      "retryFile": "重试{name}",
+      "hold": {
+        "title": "归档前让我核对匹配结果",
+        "hint": "不开启时，匹配良好的图书会直接归档；匹配较差的图书仍会等待核对。"
+      },
+      "fileErrors": {
+        "connection": "连接中断，已发送{sent}/{total}",
+        "notABook": "文件内容与文件名不符",
+        "tooLarge": "超过服务器允许的大小",
+        "storageFull": "服务器空间不足",
+        "notExpected": "此请求已不再接收该文件",
+        "expired": "上传耗时过长，已过期",
+        "other": "无法发送此文件"
+      },
+      "startFailed": "无法开始上传",
+      "noneMatched": "这些文件均不是本次上传正在等待的文件",
+      "progressLabel": "{title}的上传进度",
+      "card": {
+        "uploading": "{total, plural, one {正在上传文件} other {正在上传第{done}个文件，共#个}}",
+        "uploadingHere": "已发送{sent}/{size}。上传完成前请保持此标签页开启。",
+        "uploadingElsewhere": "已发送{sent}/{size}，上传者为{name}。",
+        "uploadingSoFar": "目前已发送{sent}/{size}。",
+        "paused": "{count, plural, one {上传已暂停：#个文件尚未收到} other {上传已暂停：#个文件尚未收到}}",
+        "pausedSentence": "{total, plural, one {文件尚未到达服务器，收到前不会归档。} other {服务器已收到{arrived}/#个文件，全部收到后才会归档。}}",
+        "checking": "正在核对匹配结果",
+        "checkingSentence": "{total, plural, one {文件已收到，归档前将核对是否符合请求。} other {全部#个文件已收到，归档前将核对是否符合请求。}}",
+        "filedIn": "已归档到{library}",
+        "joinedTold": {
+          "audiobook": "已作为有声书加入{title}，并通知{requester}图书已就绪。",
+          "ebook": "已作为电子书加入{title}，并通知{requester}图书已就绪。"
+        },
+        "joined": {
+          "audiobook": "已作为有声书加入{title}。",
+          "ebook": "已作为电子书加入{title}。"
+        },
+        "told": "已通知{requester}图书已就绪。",
+        "cancelled": "上传已取消",
+        "cancelledSentence": "已发送的文件已删除。你可以重新上传，或选择一个资源。"
+      },
+      "steps": {
+        "filesChosen": "已选择文件",
+        "uploading": "上传中",
+        "uploaded": "已上传"
+      },
+      "uploadedBy": "由{name}上传",
+      "uploaded": "已上传",
+      "attemptStopped": "上传已停止"
     }
   },
   "collection": {
@@ -12131,7 +12387,8 @@
       "surfaceOpacity": "表面不透明度",
       "surfaceOpacityValue": "{value}%",
       "surfaceBrightnessValue": "{value}%",
-      "readingHistory": "历史记录"
+      "readingHistory": "历史记录",
+      "glowTexture": "光晕纹理"
     },
     "sidebar": {
       "dashboard": "控制面板",
@@ -12165,7 +12422,8 @@
         "rowsShown": "显示行",
         "menuAria": "\"{section}\" 分区设置选项",
         "reorder": "重新排序",
-        "doneReordering": "完成排序"
+        "doneReordering": "完成排序",
+        "addToSection": "添加到{section}"
       },
       "noLibraries": "还没有库",
       "clearFilter": "清除过滤器",
@@ -13789,7 +14047,9 @@
             "series": "系列",
             "seriesIndex": "系列数",
             "publishedYear": "发布年份",
-            "publishedDate": "发布日期"
+            "publishedDate": "发布日期",
+            "seriesUnit": "系列类型",
+            "seriesVolumeIndex": "卷号"
           },
           "reapply": {
             "progressSummary": "已处理 {total} 中的 {processed} 个：{updated} 个更新，{unchanged} 个不变，{skipped} 个跳过，{failed} 个失败。",
@@ -14311,6 +14571,12 @@
         "label": "调整方案面板大小",
         "title": "拖动调整大小，双击重置。"
       }
+    },
+    "readOnly": {
+      "title": "只读书库",
+      "reason": "此书库中的文件为只读。",
+      "hint": "保护此书库中的文件。元数据修改仅保存在BookOrbit中，删除图书时仅移除记录。文件夹监听使用轮询。",
+      "option": "{name}（只读）"
     }
   },
   "metadataReminders": {
@@ -14393,7 +14659,9 @@
     }
   },
   "metadataScore": {
-    "missingFields": "{count, plural, =0 {没有字段丢失 - 编辑元数据} other {# 字段丢失 - 编辑元数据}}"
+    "missingFields": "{count, plural, =0 {没有字段丢失 - 编辑元数据} other {# 字段丢失 - 编辑元数据}}",
+    "chipLabel": "元数据",
+    "chipAria": "元数据评分：{score}"
   },
   "migration": {
     "sidebarTitle": "书签导入",
@@ -14981,7 +15249,8 @@
       "bookmarkSaveFailed": "添加书签失败",
       "bookmarkDeleteFailed": "移除书签失败",
       "bookmarkUpdateFailed": "保存书签失败",
-      "marksLoadFailed": "加载高亮和书签失败"
+      "marksLoadFailed": "加载高亮和书签失败",
+      "noteDeleteFailed": "无法删除笔记"
     },
     "header": {
       "goBack": "后退",
@@ -15001,7 +15270,9 @@
         "pageProgress": "页脚信息: 页面 + 进度",
         "sessionTimeLeft": "页脚信息：阅读会话 + 剩余时间",
         "chapterTimeLeft": "页脚信息：第 + 章剩余时间"
-      }
+      },
+      "pinToolbar": "固定工具栏",
+      "unpinToolbar": "取消固定工具栏"
     },
     "footer": {
       "previousSection": "上一个部分",
@@ -15096,7 +15367,9 @@
         "serif": "衬线字体",
         "sansSerif": "无衬线字体",
         "monospace": "等宽字体"
-      }
+      },
+      "pinToolbarByDefault": "默认固定工具栏",
+      "pinToolbarByDefaultHint": "每次打开图书时固定工具栏。"
     },
     "search": {
       "placeholder": "全书搜索（最少输入 {min} 个字符）……",
@@ -15255,7 +15528,33 @@
         "open": "阅读下一本：{title}",
         "numbered": "#{index} {title}",
         "untitled": "无标题",
-        "autoAdvanceHint": "再翻一页即可继续阅读"
+        "autoAdvanceHint": "再翻一页即可继续阅读",
+        "positioned": "{position} {title}"
+      },
+      "notes": {
+        "title": "笔记",
+        "button": "笔记",
+        "buttonOnPage": "{count, plural, one {笔记，本页#条} other {笔记，本页#条}}",
+        "buttonOnPages": "{count, plural, one {笔记，这些页面共#条} other {笔记，这些页面共#条}}",
+        "close": "关闭笔记",
+        "addToPage": "为第{page}页添加笔记",
+        "addToPages": "为第{start}-{end}页添加笔记",
+        "empty": "此书尚无笔记",
+        "emptyHint": "笔记会保存在添加时对应的页面。",
+        "loading": "正在加载笔记",
+        "loadError": "无法加载你的笔记",
+        "loadMore": "加载更多笔记",
+        "loadingMore": "正在加载更多笔记……",
+        "page": "第{page}页",
+        "more": "第{page}页笔记的更多操作",
+        "edit": "编辑",
+        "delete": "删除",
+        "addTitle": "添加笔记",
+        "editTitle": "编辑笔记",
+        "whichPage": "选择页面",
+        "color": "颜色",
+        "note": "笔记",
+        "saveShortcut": "按Ctrl+Enter或⌘+Enter保存"
       }
     },
     "audiobook": {
@@ -15465,6 +15764,29 @@
       "complete": "齐全",
       "moreVolumes": "{count, plural, other {还有 # 卷}}",
       "label": "{name}，已读 {total} 卷中的 {read} 卷"
+    },
+    "units": {
+      "volumeToken": "第{index}卷",
+      "chapterToken": "第{index}章",
+      "issueToken": "第{index}期",
+      "issueInVolumeToken": "第{volume}卷 第{index}期",
+      "chapterInVolumeToken": "第{volume}卷 第{index}章",
+      "chapterCount": "{count, plural, one {#章} other {#章}}",
+      "issueCount": "{count, plural, one {#期} other {#期}}",
+      "volumesAndChapters": "{volumes, plural, one {#卷} other {#卷}} · {chapters, plural, one {#章} other {#章}}",
+      "volumesAndIssues": "{volumes, plural, one {#卷} other {#卷}} · {issues, plural, one {#期} other {#期}}",
+      "chaptersRead": "{count, plural, one {#章} other {#章}} · 已读{read}",
+      "issuesRead": "{count, plural, one {#期} other {#期}} · 已读{read}",
+      "missingList": "缺少{list}",
+      "countChip": "{volumes} + {chapters}",
+      "cardLabel": "{name}，已读{read}/{total}",
+      "tabs": {
+        "label": "按类型筛选图书",
+        "all": "全部",
+        "volumes": "卷",
+        "chapters": "章",
+        "issues": "期"
+      }
     }
   },
   "smartScope": {
@@ -15519,6 +15841,51 @@
       "delete": "删除智能书架失败",
       "reorder": "调整智能书架顺序失败",
       "koboSync": "更新此智能书架的 Kobo 同步失败"
+    },
+    "transfer": {
+      "shareAction": "分享为模板",
+      "shareTitle": "分享{name}",
+      "shareDescription": "复制或下载此模板，供他人导入自己的智能书架。",
+      "shareReminder": "分享前请核对文本。它包含书架名称、规则、排序，以及规则中使用的书库、收藏和自定义字段名称。",
+      "iconFallback": "原图标在此服务器以外不可用，因此模板使用默认智能书架图标。",
+      "templateText": "模板文本",
+      "download": "下载JSON",
+      "copy": "复制模板",
+      "copied": "模板已复制。",
+      "copyFailed": "无法访问剪贴板。请选中模板文本手动复制，或下载JSON文件。",
+      "importTitle": "导入智能书架",
+      "importDescription": "选择BookOrbit智能书架JSON文件，或粘贴分享的模板文本。",
+      "chooseFile": "选择JSON文件",
+      "pasteLabel": "粘贴模板文本",
+      "review": "核对模板",
+      "preparing": "正在准备模板……",
+      "reviewDescription": "核对规则，并选择如何应用到你的账号。",
+      "mappingTitle": "匹配到你的账号",
+      "mappingHint": "已建议完全匹配的项目，请逐项确认或选择替代项。",
+      "reference": {
+        "library": "书库“{name}”",
+        "collection": "收藏“{name}”",
+        "customField": "自定义字段“{name}”"
+      },
+      "chooseMapping": "选择匹配项",
+      "noOptions": "没有兼容的可选项目",
+      "collectionOption": "{name}（{count, plural, one {#个可见收藏} other {#个可见收藏}}）",
+      "customFieldOption": "{name}（字段ID {id}）",
+      "unmapped": "请为每一项选择匹配项。如果没有可用匹配项，请先添加对应项目或获取访问权限，再导入。",
+      "sharedRules": "模板中的规则和排序",
+      "emptyRules": "此模板没有规则。导入后请添加规则以匹配图书。",
+      "sortSpec": "{field}，{direction}",
+      "privateCopy": "将创建一份私有副本，默认关闭Kobo同步。阅读状态、进度和评分使用你账号中的数据。",
+      "importCopy": "导入副本",
+      "importing": "正在导入……",
+      "invalid": "此模板无效，或使用了当前BookOrbit版本不支持的规则。",
+      "unsupportedVersion": "此智能书架模板使用的格式版本不受当前BookOrbit版本支持。",
+      "tooLarge": "智能书架模板大小不能超过128 KiB。",
+      "missingCustomField": "引用的自定义元数据字段缺失或已归档。分享前请修改书架规则或排序。",
+      "catalogFailed": "无法加载书库、收藏或自定义字段选项，请重试。",
+      "readFailed": "无法读取文件。请选择其他JSON文件或粘贴模板文本。",
+      "validationFailed": "BookOrbit无法执行导入的规则或排序，请核对模板后重试。",
+      "importFailed": "无法导入智能书架，请重试。"
     }
   },
   "statistics": {
@@ -15797,6 +16164,11 @@
       "4": "周四",
       "5": "周五",
       "6": "周六"
+    },
+    "drillDown": {
+      "entryBooks": "{name}，{count, plural, one {#本书} other {#本书}}",
+      "entrySize": "{name}，{size}",
+      "tapAgain": "再次点击以打开"
     }
   },
   "tools": {
@@ -16450,7 +16822,8 @@
         "sweep": "封面检查失败。",
         "list": "无法加载这些条目。",
         "clean": "清理失败。"
-      }
+      },
+      "stillOnDisk": "{count, plural, one {因文件仍在磁盘上，已保留一本书。重新扫描对应书库可恢复显示。} other {因文件仍在磁盘上，已保留#本书。重新扫描对应书库可恢复显示。}}"
     },
     "chapterHealth": {
       "untitled": "无标题书",
@@ -17002,7 +17375,12 @@
       "escape": "xc",
       "tab": "tab"
     },
-    "resultCount": "{count, plural, =0 {没有结果} one {# 结果} other {# 结果}}"
+    "resultCount": "{count, plural, =0 {没有结果} one {# 结果} other {# 结果}}",
+    "dockPlaceholder": "搜索图书暂存区文件名……",
+    "dockPrompt": "请输入至少两个字符以查找文件。",
+    "dockFiles": "匹配的文件",
+    "dockSearchFailed": "图书暂存区搜索失败，请重试。",
+    "dockFileUnavailable": "无法打开此图书暂存区文件。"
   },
   "chapterSources": {
     "sessionExpired": "登录已失效，请重新登录。",
@@ -18014,6 +18392,14 @@
       "goalReads": "查看{count, plural, one {这 # 次阅读} other {全部 # 次阅读}}",
       "bookReads": "在历史中查看全部阅读",
       "chartHint": "选择月份，在历史中查看对应阅读"
+    },
+    "remove": {
+      "action": "从历史中移除",
+      "description": "将从阅读历史和统计中移除“{title}”（{date}）的这条记录。",
+      "confirm": "移除此阅读记录",
+      "success": "已从历史中移除阅读记录。",
+      "unavailable": "此阅读历史记录已不存在，无法移除。",
+      "failed": "无法移除阅读记录，请重试。"
     }
   },
   "serverText": {

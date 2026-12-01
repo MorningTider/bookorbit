@@ -9,6 +9,8 @@ import { fullFileSha256 } from '../import-review/import-match.utils';
 import { SelfWriteRegistry } from '../../common/services/self-write-registry.service';
 import { repairConvertedEdition } from './repair-converted-edition';
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { PathService } from '../path/path.service';
+import { libraryFilePolicy } from '../../common/services/library-file-policy';
 import { ModuleRef } from '@nestjs/core';
 import { access as fsAccess, readFile, stat, mkdtemp, rm } from 'fs/promises';
 import { basename, dirname, extname, join, relative, resolve } from 'path';
@@ -20,7 +22,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { splitMetadataIsbn } from '../../common/text-match/isbn-normalize';
-import { buildPatternTokens, patternReferencesToken } from '../../common/utils/pattern-tokens.utils';
+import { buildPatternTokens, patternReferencesToken, type PatternTokenMetadata } from '../../common/utils/pattern-tokens.utils';
 import { selectPrimaryFileKeepingCurrent } from '../../common/utils/primary-file-selection.utils';
 
 import { DB } from '../../db';
@@ -67,6 +69,7 @@ export class UploadService {
   private readonly logger = new Logger(UploadService.name);
 
   constructor(
+    private readonly paths: PathService,
     @Inject(DB) private readonly db: Db,
     private readonly appSettings: AppSettingsService,
     private readonly libraryService: LibraryService,
@@ -318,6 +321,7 @@ export class UploadService {
 
     const library = await this.findLibraryOrFail(libraryId);
     await this.libraryService.verifyAccess(user, libraryId);
+    using _write = libraryFilePolicy.beginWrite(libraryId, library.readOnly);
 
     const folder = await this.resolveFolder(libraryId, folderId);
 
@@ -331,6 +335,7 @@ export class UploadService {
     }
     let destinationPath: string | null = null;
     let selfWritePath: string | null = null;
+    using activePaths = new DisposableStack();
 
     try {
       await this.validator.validateContent(tempPath, format);
@@ -364,6 +369,7 @@ export class UploadService {
           bookFolderPath = absolutePath;
         }
       }
+      activePaths.use(await this.paths.beginFileWrites([absolutePath], [libraryId]));
       await this.pathPolicy.assertWithinRoot(absolutePath, folder.path);
       destinationPath = absolutePath;
 
@@ -485,6 +491,7 @@ export class UploadService {
         folderPath: books.folderPath,
         libraryId: books.libraryId,
         libraryFolderId: books.libraryFolderId,
+        readOnly: libraries.readOnly,
         allowedFormats: libraries.allowedFormats,
         organizationMode: libraries.organizationMode,
         libraryFolderPath: libraryFolders.path,
@@ -498,6 +505,7 @@ export class UploadService {
     if (!bookRow) throw new NotFoundException(`Book ${bookId} not found`);
 
     await this.libraryService.verifyAccess(user, bookRow.libraryId);
+    using _write = libraryFilePolicy.beginWrite(bookRow.libraryId, bookRow.readOnly);
 
     const filename = this.validator.sanitizeFilename(rawFilename);
     const format = this.validator.validateFormat(filename, bookRow.allowedFormats);
@@ -510,6 +518,7 @@ export class UploadService {
     }
 
     let destination: string | null = null;
+    using activePaths = new DisposableStack();
     let shouldCleanupDestination = false;
     let selfWritePath: string | null = null;
 
@@ -534,6 +543,7 @@ export class UploadService {
           .where(eq(books.id, bookId))
           .limit(1);
         if (!current) throw new NotFoundException(`Book ${bookId} not found`);
+        if (current.libraryFolderId !== bookRow.libraryFolderId) throw new ConflictException('The book moved during upload. Try again.');
 
         await this.libraryService.verifyAccess(user, current.libraryId);
         const durationSeconds =
@@ -558,6 +568,7 @@ export class UploadService {
         const destinationFolder = current.organizationMode === 'book_per_file' ? dirname(current.folderPath) : current.folderPath;
         destination = join(destinationFolder, filename);
         await this.pathPolicy.assertWithinRoot(destination, current.libraryFolderPath);
+        activePaths.use(await this.paths.beginFileWrites([destination], [bookRow.libraryId]));
 
         if (await this.destinationExists(destination)) {
           if (!options?.preserveMetadata) throw uploadError.destinationConflict(`A file named "${filename}" already exists in this book's folder`);
@@ -820,19 +831,7 @@ export class UploadService {
     try {
       const fileSize = (await stat(tempPath)).size;
       if (FORMATS_WITH_UNBOUNDED_METADATA_READS.has(format) && fileSize > MAX_BUFFERED_METADATA_BYTES) return fallback;
-      let parsed: {
-        title?: string | null;
-        subtitle?: string | null;
-        publisher?: string | null;
-        publishedYear?: number | null;
-        language?: string | null;
-        seriesName?: string | null;
-        seriesIndex?: string | null;
-        isbn13?: string | null;
-        isbn10?: string | null;
-        authors: { name: string }[];
-        narrators?: string[];
-      } | null = null;
+      let parsed: (PatternTokenMetadata & { authors: { name: string }[]; narrators?: string[] }) | null = null;
 
       if (format === 'epub') {
         parsed = await extractEpubMetadata(tempPath);

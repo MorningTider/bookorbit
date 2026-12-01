@@ -60,9 +60,9 @@
     "image": "node:26.11.1-bookworm-slim@sha256:86f07bc9c5dce4578cf37e5a418b7bfc7f817cda25cde66e2b66e95ed86c4567",
     "platform": "linux/amd64",
     "pnpm": {
-      "version": "11.28.9",
-      "url": "https://registry.npmjs.org/pnpm/-/pnpm-11.28.9.tgz",
-      "integrity": "sha512-NUIc6icg7KP1rXIrZ+jvGPTTzUdF7S/P6w3CiNTpQ3+tOHDZHuboPyaPD29+D2JyMxexlhe7Re5DMxcu9RFZ+A=="
+      "version": "12.23.0",
+      "url": "https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.23.0.tgz",
+      "integrity": "sha512-vu/N1nUJxLA0IIumbxL/rR6leGA+++SQY0XL+5KPJ1O2kyvzJoLQYL1ibLGO7TRqsZ90wclboEdhIIWvr3Qsig=="
     },
     "preloadPackages": ["echarts@6.1.0"]
   },

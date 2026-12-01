@@ -35,10 +35,18 @@ export function useBookFollow(bookId: Ref<number>) {
   const canAuto = computed(() => (statusOverride.value === 'source' ? response.value?.follow?.sourceStatus : statusOverride.value) === 'ongoing')
   const saveDisabled = computed(
     () =>
-      busy.value || active.value || !fileId.value || !sourceBookId.value || (canAuto.value && autoEnabled.value && !response.value?.downloadEnabled),
+      busy.value ||
+      active.value ||
+      !fileId.value ||
+      !sourceBookId.value ||
+      (canAuto.value && autoEnabled.value && !response.value?.readOnly && !response.value?.downloadEnabled),
   )
-  const downloadDisabled = computed(() => busy.value || active.value || !fileId.value || !sourceBookId.value || !response.value?.downloadEnabled)
-  const autoDisabled = computed(() => busy.value || active.value || (!autoEnabled.value && (!canAuto.value || !response.value?.downloadEnabled)))
+  const checkDisabled = computed(() => busy.value || active.value || !fileId.value || !sourceBookId.value || !response.value?.downloadEnabled)
+  const downloadDisabled = computed(() => checkDisabled.value || Boolean(response.value?.readOnly))
+  const autoDisabled = computed(
+    () =>
+      busy.value || active.value || Boolean(response.value?.readOnly) || (!autoEnabled.value && (!canAuto.value || !response.value?.downloadEnabled)),
+  )
 
   async function load(preserveError = false) {
     if (timer) clearTimeout(timer)
@@ -81,6 +89,7 @@ export function useBookFollow(bookId: Ref<number>) {
   async function mutate(operation: 'save' | 'check' | 'update' | 'recheck') {
     if (busy.value || active.value || !canEdit.value) return
     if (operation !== 'save' && !response.value?.downloadEnabled) return
+    if (operation === 'update' && response.value?.readOnly) return
     busy.value = true
     error.value = ''
     const id = bookId.value
@@ -92,7 +101,7 @@ export function useBookFollow(bookId: Ref<number>) {
           fileId: Number(fileId.value),
           sourceBookId: sourceBookId.value,
           statusOverride: statusOverride.value === 'source' ? null : (statusOverride.value as SerializationStatus),
-          autoEnabled: canAuto.value && autoEnabled.value,
+          autoEnabled: !response.value?.readOnly && canAuto.value && autoEnabled.value,
           ...(operation === 'recheck' ? { resetBaseline: true } : {}),
         }),
       })
@@ -155,6 +164,7 @@ export function useBookFollow(bookId: Ref<number>) {
     visible,
     saveDisabled,
     downloadDisabled,
+    checkDisabled,
     autoDisabled,
     save,
     check,

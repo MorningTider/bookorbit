@@ -90,5 +90,5 @@ export function useBookStatus() {
     return updateStatus(bookId, { status })
   }
 
-  return { setStatus, updateStatus, STATUS_OPTIONS }
+  return { setStatus, updateStatus }
 }

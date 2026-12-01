@@ -8,7 +8,7 @@ export type CardOverlayKey = (typeof CARD_OVERLAY_KEYS)[number];
 export const FORMAT_BADGE_STYLES = ["primary", "bubble", "underline", "pips", "seal", "dots", "kinds"] as const;
 export type FormatBadgeStyle = (typeof FORMAT_BADGE_STYLES)[number];
 
-export const GRID_CARD_LABEL_FIELDS =["hidden", "book-title", "series-title", "series-title-position", "author"] as const;
+export const GRID_CARD_LABEL_FIELDS = ["hidden", "book-title", "series-title", "series-title-position", "author"] as const;
 export type GridCardLabelField = (typeof GRID_CARD_LABEL_FIELDS)[number];
 
 export const COVER_SIZE_SCOPES = ["per-view", "synced"] as const;
@@ -86,7 +86,11 @@ export interface DisplayPreferences {
   gridCardPrimaryLabel: GridCardLabelField;
   gridCardSecondaryLabel: GridCardLabelField;
   cardInfoMode: CardInfoMode;
-  thumbnailClickAction: BookThumbnailClickAction;
+  /**
+   * @deprecated A card click always opens the book's details; reading has its own button on the card.
+   * Still accepted so preferences saved by older clients validate. Clients no longer send or read it.
+   */
+  thumbnailClickAction?: BookThumbnailClickAction;
   /** Jumping to a highlight opens the book in Peek mode, leaving progress and read status untouched. */
   openHighlightsInPeek: boolean;
   placeholderCoverStyle: PlaceholderCoverStyle;

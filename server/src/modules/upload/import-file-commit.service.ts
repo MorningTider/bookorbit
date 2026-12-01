@@ -16,6 +16,7 @@ import { computeFileHash } from '../../common/utils/file-hash.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { LibraryService } from '../library/library.service';
 import { PathPolicyService } from '../path/path-policy.service';
+import { PathService } from '../path/path.service';
 import { ImportReviewService } from '../import-review/import-review.service';
 import { MetadataExtractionService } from '../metadata/metadata-extraction.service';
 import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
@@ -34,6 +35,7 @@ export class ImportFileCommitService {
     private readonly selfWrites: SelfWriteRegistry,
     private readonly extraction: MetadataExtractionService,
     private readonly fileLocks: FileLockService,
+    private readonly fileWrites: PathService,
   ) {}
 
   async replace(input: FileReplacement, user: RequestUser) {
@@ -53,6 +55,7 @@ export class ImportFileCommitService {
       .where(and(eq(bookFiles.id, input.fileId), eq(bookFiles.bookId, input.bookId)))
       .limit(1);
     if (!target) throw new NotFoundException('Replacement target no longer exists');
+    using _write = await this.fileWrites.beginFileWrites([target.file.absolutePath], [target.libraryId]);
     if (target.file.format !== input.format) throw new ConflictException('Only a file of the same format can be replaced');
     await this.paths.assertWithinRoot(target.file.absolutePath, target.root);
     const fileHash = await computeFileHash(input.incoming);

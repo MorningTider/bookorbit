@@ -41,6 +41,16 @@ afterEach(() => {
 })
 
 describe('book follow settings and jobs', () => {
+  it('keeps source checks available while refusing file updates in a read-only library', async () => {
+    mocks.api.mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ ...response, readOnly: true }), { status: 200 })))
+    await render()
+    expect(state.checkDisabled.value).toBe(false)
+    expect(state.downloadDisabled.value).toBe(true)
+    expect(state.autoDisabled.value).toBe(true)
+    await state.save()
+    const request = mocks.api.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(String(request?.[1]?.body)).autoEnabled).toBe(false)
+  })
   it.each([
     { chapterCount: 100, availableChapters: 0, reviewReason: null, expected: false },
     { chapterCount: 100, availableChapters: 1, reviewReason: null, expected: true },

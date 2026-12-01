@@ -9,6 +9,7 @@ import { DownloadSourcePolicy } from './download-source-policy.service';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { JobChangesService } from '../jobs/job-changes.service';
 import { MetadataService } from '../metadata/metadata.service';
+import { libraryFilePolicy } from '../../common/services/library-file-policy';
 
 export function requireFollowPermission(user: RequestUser) {
   if (apiKeyCredentialOf(user)) throw new ForbiddenException('请使用登录会话配置追更');
@@ -71,7 +72,9 @@ export class BookFollowService {
       this.repository.latest(user.id, bookId),
       this.policy.enabled('fanqie'),
     ]);
+    const file = files.length ? await this.books.verifyFileAccess(files[0]!.id, user) : null;
     return {
+      readOnly: file ? libraryFilePolicy.isReadOnly(file.libraryId, file.readOnly) : false,
       downloadEnabled,
       follow: follow ? state(follow) : null,
       candidates,
@@ -90,6 +93,7 @@ export class BookFollowService {
       await this.books.verifyBookAccess(bookId, user, 'editor');
       const file = await this.books.verifyFileAccess(dto.fileId, user);
       if (file.bookId !== bookId || file.format !== 'epub') throw new BadRequestException('请选择此书的 EPUB 文件');
+      if (dto.autoEnabled) libraryFilePolicy.assertWritable(file.libraryId, file.readOnly);
       const existing = await this.repository.get(user.id, bookId);
       const candidates = await this.repository.candidates(bookId);
       if (!candidates.some((candidate) => candidate.sourceBookId === dto.sourceBookId))
@@ -106,7 +110,11 @@ export class BookFollowService {
           fileId: dto.fileId,
           sourceBookId: dto.sourceBookId,
           statusOverride: override,
-          autoEnabled: !dto.resetBaseline && effective === 'ongoing' && (dto.autoEnabled ?? existing?.autoEnabled ?? false),
+          autoEnabled:
+            !libraryFilePolicy.isReadOnly(file.libraryId, file.readOnly) &&
+            !dto.resetBaseline &&
+            effective === 'ongoing' &&
+            (dto.autoEnabled ?? existing?.autoEnabled ?? false),
         },
         dto.resetBaseline,
       );
@@ -131,6 +139,10 @@ export class BookFollowService {
     await this.policy.assertEnabled('fanqie');
     const follow = await this.repository.get(user.id, bookId);
     if (!follow) throw new NotFoundException('请先配置原下载来源');
+    if (operation === 'update') {
+      const file = await this.books.verifyFileAccess(follow.fileId, user);
+      libraryFilePolicy.assertWritable(file.libraryId, file.readOnly);
+    }
     if (operation === 'update' && (!follow.chapters.length || follow.reviewReason)) throw new ConflictException('请先检查并核对章节目录');
     const job = await this.repository.enqueue(follow, operation);
     this.changes.notify({ type: 'book-follow', ownerId: user.id, state: true });

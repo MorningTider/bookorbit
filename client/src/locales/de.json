@@ -10,6 +10,7 @@
     "loading": "Wird geladen...",
     "search": "Suche",
     "back": "Zurück",
+    "openInNewTab": "In neuem Tab öffnen",
     "next": "Weiter",
     "previous": "Vorherige",
     "retry": "Erneut versuchen",
@@ -143,8 +144,8 @@
             "olive": "Olivenöl",
             "stone": "Stein",
             "sepia": "Sepia",
-            "crimson": "Crimson",
-            "plum": "Pflaum"
+            "crimson": "Scharlachrot",
+            "plum": "Pflaume"
           }
         },
         "topGlow": {
@@ -173,7 +174,7 @@
           "acid-green": "Säuregrün",
           "emerald": "Smaragd",
           "teal": "Aquamarin",
-          "electric-blue": "Elektrisch Blau",
+          "electric-blue": "Elektrisches Blau",
           "cyan": "Cyan",
           "jade": "Jade",
           "ultramarine": "Ultramarin",
@@ -230,7 +231,7 @@
             "sharp": "Scharf",
             "default": "Standard",
             "rounded": "Abgerundet",
-            "pill": "Pill"
+            "pill": "Pillenform"
           }
         },
         "surfaceBrightness": {
@@ -392,17 +393,35 @@
         },
         "formatBadgeStyle": {
           "title": "Formatierung des Abzeichens anpassen",
-          "hint": "Wie das Abzeichen ein Buch mit mehreren Formaten darstellt. Ein Buch mit einem Format wird immer als einfache Pille dargestellt.",
+          "hint": "Wie das Abzeichen ein Buch mit mehreren Formaten darstellt. Ein Buch mit einem Format wird immer als einfache Tablette dargestellt.",
           "options": {
             "primary": {
               "label": "Primäre Formatierung",
-              "hint": "Eine Pille mit der Formatierung wie sich die Karte öffnet."
+              "hint": "Eine Tablette mit der Formatierung wie sich die Karte öffnet."
             },
             "bubble": {
-              "label": "Zählblase"
+              "label": "Zählblase",
+              "hint": "Die primäre Tablette mit einer kleinen Zahl der weiteren Formate an seiner Ecke."
             },
             "underline": {
-              "label": "Hervorheben"
+              "label": "Hervorheben",
+              "hint": "Die primäre Tablette mit einem Balken darunter, ein farbiges Segment pro weiterem Format."
+            },
+            "pips": {
+              "label": "Punkte",
+              "hint": "Die primäre Tablette mit einem farbigen Punkt darüber für jedes weitere Format."
+            },
+            "seal": {
+              "label": "Siegel",
+              "hint": "Ein Ring mit einem Segment pro Format und dessen Anzahl."
+            },
+            "dots": {
+              "label": "Punkte",
+              "hint": "Ein farbiger Punkt pro Format. Bewegen Sie den Mauszeiger über das Cover, um die vollständige Liste zu sehen."
+            },
+            "kinds": {
+              "label": "Lesen und Hören",
+              "hint": "Das primäre Format, danach Symbole für das, was das Buch kann."
             }
           }
         }
@@ -493,13 +512,9 @@
       },
       "behavior": {
         "title": "Bibliotheksverhalten",
-        "thumbnailClicks": {
-          "label": "Klicks auf Miniaturansichten",
-          "hint": "Wählen Sie, was beim Öffnen eines Buchs aus Raster- und Listenansichten passiert",
-          "readFirst": "Zuerst lesen",
-          "readFirstHint": "Den Reader öffnen, wenn eine lesbare Datei vorhanden ist",
-          "openDetails": "Details öffnen",
-          "openDetailsHint": "Zur Buchdetailseite von Raster- und Listenminiaturansichten wechseln"
+        "highlightPeek": {
+          "label": "Markierungen im Vorschau-Modus öffnen",
+          "hint": "Beim Springen zu einer Markierung bleibt Ihr Lesefortschritt und Lesestatus unverändert"
         },
         "filterPreview": {
           "label": "Filtervorschau standardmäßig anzeigen",
@@ -560,12 +575,56 @@
           "bulkDelete": "Icons konnten nicht gelöscht werden"
         }
       },
+      "libraryVisibility": {
+        "intro": "Bibliothek an diesen Orten ausblenden. Sie bleibt in der Seitenleiste, in der Suche und auf ihrer eigenen Seite sichtbar. Wird sie in einem Serien- oder Statistik-Bibliotheksfilter ausgewählt, werden ihre Bücher weiterhin angezeigt.",
+        "librariesLabel": "Bibliotheken",
+        "showEverywhere": "Überall anzeigen",
+        "shownAgain": "Jede Bibliothek wird erneut angezeigt",
+        "saveFailed": "Bibliothekssichtbarkeit konnte nicht gespeichert werden",
+        "tableLabel": "Bibliothekssichtbarkeit",
+        "libraryColumn": "Bibliothek",
+        "noLibraries": "Keine Bibliotheken vorhanden.",
+        "shown": "Sichtbar",
+        "hidden": "Ausgeblendet",
+        "toggleLabel": "{library} in {place} ausblenden",
+        "books": "{count, plural, one {# Buch} other {# Bücher}}",
+        "hiddenFrom": "ausgeblendet in {places}",
+        "hiddenInOne": "Ausgeblendet in {place}",
+        "hiddenInMany": "An {count} Stellen ausgeblendet",
+        "hiddenEverywhere": "Überall ausgeblendet",
+        "legendLabel": "{place}:",
+        "newLibraries": "Später hinzugefügte Bibliotheken werden überall angezeigt, bis sie hier ausgeblendet werden.",
+        "syncLabel": "Synchronisierung",
+        "syncHint": "Die Seite jedes Dienstes hat eine eigene Liste von Bibliotheken, die nie synchronisiert werden.",
+        "syncHintOne": "Seine Einstellungsseite hat eine eigene Liste von Bibliotheken, die nie synchronisiert werden.",
+        "places": {
+          "shelves": {
+            "label": "Leseregale",
+            "short": "Regale",
+            "inSentence": "Leseregale",
+            "covers": "„Weiterlesen“, „Weiterhören“, „Als Nächstes in der Reihe“, „Etwas Neues entdecken“ und das Widget „Aktuell gelesen“, im Dashboard, in der iOS-App und im KOReader-Katalog."
+          },
+          "series": {
+            "label": "Reihen",
+            "short": "Reihen",
+            "inSentence": "Reihen",
+            "covers": "Die Seite „Reihen“ und ihre Anzahl in der Seitenleiste. Bei einer Reihe, die auf mehrere Bibliotheken verteilt ist, bleiben die Bücher aus weiterhin angezeigten Bibliotheken erhalten."
+          },
+          "stats": {
+            "label": "Statistiken",
+            "short": "Statistiken",
+            "inSentence": "Statistiken",
+            "covers": "Statistiken, Leseverlauf, Jahresrückblick und die Lese-Widgets im Dashboard, etwa Ihr Ziel und Ihr Lese-Streak. Das Lesen wird weiterhin erfasst, sodass die Zahlen zurückkehren, sobald die Bibliothek wieder angezeigt wird."
+          }
+        }
+      },
       "tabs": {
         "theme": "Thema",
         "book-covers": "Buchcover",
         "icons": "Icons",
         "layout": "Layout",
         "behavior": "Verhalten",
+        "library-visibility": "Bibliothekssichtbarkeit",
         "language": "Sprache"
       }
     },
@@ -1504,6 +1563,7 @@
         "magic-links": "Magic Links",
         "oidc": "OIDC / SSO",
         "tts": "Text-to-Speech",
+        "ai": "KI",
         "server-fonts": "Server-Schriftarten",
         "api-keys": "API-Schlüssel"
       },
@@ -1577,6 +1637,9 @@
           "summaryUnsaved": "{count, plural, one {# Stimme konfiguriert} other {# Stimmen konfiguriert}} – Nicht gespeicherte Änderungen",
           "importFromProvider": "Import vom Anbieter",
           "loadPreset": "Voreinstellung {preset} laden",
+          "addVoice": "Stimme hinzufügen",
+          "duplicateVoiceId": "Eine Stimme mit dieser ID ist bereits vorhanden.",
+          "discardChanges": "Ungespeicherte Sprachänderungen verwerfen?",
           "importUnsupported": "Dieser Anbieter unterstützt keine Spracherkennung.",
           "importUnsupportedWithPreset": "Dieser Anbieter unterstützt keine Spracherkennung. Verwenden Sie stattdessen die Schaltfläche „{preset}-Voreinstellung laden“.",
           "discoveryUnsupported": "Dieser Anbieter stellt keinen Sprachlisten-Endpunkt bereit.",
@@ -1598,6 +1661,99 @@
           "previewVoice": "Vorschau {name}",
           "stopPreview": "Vorschau für {name} stoppen",
           "saveVoices": "{count, plural, one {# Stimme speichern} other {# Stimmen speichern}}"
+        }
+      },
+      "ai": {
+        "mobileAppsSubtitle": "Verbinden Sie einen KI-Anbieter, um Constellations und weitere KI-Funktionen in den offiziellen BookOrbit-Apps für iOS und Android zu nutzen. Die Einrichtung ist nur nötig, wenn Sie diese Apps verwenden. Buchtext wird an den gewählten Anbieter gesendet, Informationen über Ihre Leser nicht.",
+        "loading": "Lädt",
+        "costBelow": "< {cost}",
+        "apiTypes": {
+          "openai-chat": "OpenAI-kompatibel",
+          "anthropic-messages": "Anthropic Messages",
+          "openai-responses": "OpenAI Responses",
+          "unknown": "Von dieser Serverversion nicht unterstützt"
+        },
+        "slots": {
+          "fast": "Schnell",
+          "careful": "Sorgfältig",
+          "vision": "Bilderkennung"
+        },
+        "featureNames": {
+          "story-guides": "Story-Guides für Constellations",
+          "connection-test": "Anbietertests",
+          "try-it": "Ausprobieren",
+          "vision-scan": "Foto-Scans",
+          "reading-help": "Lesehilfe"
+        },
+        "status": {
+          "label": "KI-Status",
+          "requests": "Anfragen in diesem Monat",
+          "spentOf": "Verbraucht von {budget} Limit",
+          "spent": "Verbraucht in diesem Monat",
+          "built": "Erstellte Story-Guides",
+          "failed": "Fehlgeschlagene Anfragen",
+          "review": "Prüfen",
+          "budgetUsed": "Genutzter Anteil des Monatslimits",
+          "connectionFailing": "{name} schlägt seit {time} fehl.",
+          "connectionFailingFeatures": "{name} schlägt seit {time} fehl, daher können {features} nicht ausgeführt werden.",
+          "testAgain": "Erneut testen",
+          "slotFailing": "Das {slot}-Modell, {model}, schlägt seit {time} fehl.",
+          "show": "Anzeigen",
+          "budgetWarning": "{percent} des Monatslimits von {budget} sind verbraucht. Bei 100 % werden neue Anfragen gestoppt und Erstellungen pausiert.",
+          "budgetExhausted": "Das Monatslimit von {budget} ist aufgebraucht. Neue Anfragen sind gestoppt, und Erstellungen warten, bis das Limit erhöht wird oder der Monat wechselt.",
+          "raiseLimit": "Limit erhöhen",
+          "unknownCost": "{count, plural, one {# Anfrage in diesem Monat hatte keinen Preis, daher sind ihre Kosten nicht in der Summe enthalten.} other {# Anfragen in diesem Monat hatten keinen Preis, daher sind ihre Kosten nicht in der Summe enthalten.}}",
+          "addPrices": "Preise hinzufügen",
+          "setup": {
+            "title": "KI in drei Schritten einrichten",
+            "brief": "Jeder Schritt schaltet den nächsten frei. Es wird nichts an einen Anbieter gesendet, bevor eine Funktion aktiviert ist.",
+            "provider": "Anbieter hinzufügen",
+            "providerBrief": "Anthropic, OpenAI, ein lokaler Server und mehr",
+            "models": "Modelle auswählen",
+            "features": "Funktionen aktivieren",
+            "done": "Fertig"
+          }
+        },
+        "providers": {
+          "title": "Anbieter",
+          "emptyBrief": "Beginnen Sie mit einer Vorlage oder wählen Sie „Andere“ für jeden Server, der die OpenAI-API unterstützt, etwa CLIProxyAPI, vLLM oder Azure OpenAI.",
+          "presetsLabel": "Anbieter-Voreinstellungen",
+          "columns": {
+            "provider": "Anbieter",
+            "address": "Adresse und Schlüssel",
+            "status": "Status",
+            "month": "Dieser Monat"
+          },
+          "requests": "{count, plural, one {# Anfrage} other {# Anfragen}}",
+          "testNamed": "{name} testen",
+          "editNamed": "{name} bearbeiten"
+        },
+        "overview": {
+          "loadFailed": "Die KI-Nutzung dieses Monats konnte nicht geladen werden.",
+          "viewUsage": "Verbrauch anzeigen",
+          "encryptionMissing": "Setzen Sie AI_ENCRYPTION_KEY auf dem Server, bevor Sie einen Anbieterschlüssel oder Header-Wert speichern. Einen Schlüssel erzeugen Sie mit: openssl rand -hex 32"
+        },
+        "connections": {
+          "add": "Anbieter hinzufügen",
+          "emptyTitle": "Noch keine KI-Anbieter vorhanden",
+          "loadFailed": "Die KI-Anbieter konnten nicht geladen werden.",
+          "noKey": "Kein Schlüssel",
+          "keySaved": "Schlüssel gespeichert",
+          "statusWorking": "Funktioniert, getestet {time}",
+          "statusFailing": "Fehlerhaft seit {time}",
+          "statusUntested": "Nicht getestet",
+          "unusable": "Diese Serverversion unterstützt den API-Typ dieses Anbieters nicht.",
+          "providerSaid": "Meldung des Anbieters: {message}",
+          "test": "Test",
+          "delete": "Löschen",
+          "deleteNamed": "{name} löschen",
+          "testPassed": "{name} hat den Test bestanden",
+          "testFailed": "{name} hat den Test nicht bestanden",
+          "deleteTitle": "{name} löschen?",
+          "deleteConfirm": "Bereits über diesen Anbieter erfasste Nutzung bleibt in der Nutzungsansicht erhalten. Dies kann nicht rückgängig gemacht werden.",
+          "deleted": "{name} gelöscht",
+          "deleteFailed": "Der Anbieter konnte nicht gelöscht werden.",
+          "inUseTitle": "{name} wird verwendet"
         }
       },
       "serverFonts": {
@@ -1755,6 +1911,9 @@
     "integrations": {
       "title": "Integrationen",
       "subtitle": "Verbinden Sie externe Dienste, um Ihre Lesedaten und Hervorhebungen zu synchronisieren.",
+      "excludedLibraries": {
+        "appliesOnSave": "Wird beim Klick auf „Speichern“ übernommen."
+      },
       "noPermission": "Sie haben keine Berechtigung um Integrationen zu verwenden.",
       "tabs": {
         "hardcover": "Hardcover",
@@ -1779,6 +1938,7 @@
         "authors": "Autoren",
         "publisher": "Verlag",
         "publishedYear": "Erscheinungsjahr",
+        "originalPublishedYear": "Erstveröffentlichung",
         "language": "Sprache",
         "pageCount": "Seitenzahl",
         "isbn": "ISBNs",
@@ -2593,7 +2753,7 @@
         "score": "Vertrauenswert",
         "auto-fetch": "Automatischer Bücherabruf",
         "authors": "Automatischer Autorenabruf",
-        "search-cache": "Cache suchen"
+        "search-cache": "Cache durchsuchen"
       },
       "tabSubtitles": {
         "providers": "Externe Metadatenquellen aktivieren und deren Zugangsdaten konfigurieren.",
@@ -2962,6 +3122,9 @@
         "tokenSubtitle": "Buchuntertitel",
         "tokenAuthors": "Autore(n), durch Komma getrennt",
         "tokenNarrators": "Erzähler, durch Kommas getrennt",
+        "tokenFirstPublishedYear": "Jahr der Erstveröffentlichung des Werks",
+        "tokenIndexedSeries": "Reihenname nach Position. Verwenden Sie [0] für die primäre, [1] für die zweite.",
+        "tokenIndexedSeriesIndex": "Buchnummer in der ausgewählten Reihe, mit führenden Nullen",
         "tokenYear": "Jahr der Veröffentlichung",
         "tokenSeries": "Reihenname",
         "tokenSeriesIndex": "Reihe-Index (Führende Null)",
@@ -3106,6 +3269,7 @@
         "previewWithAria": "Vorschau von {title}",
         "previewBook": {
           "sample": "Beispielbuch",
+          "multipleSeries": "Zwei Reihen mit unterschiedlichen Buchnummern",
           "longTitle": "Langer Titel und Reihe",
           "longSubtitle": "Langer Untertitel",
           "manyAuthors": "Fünf Autoren",
@@ -3167,6 +3331,8 @@
         "syncHighlightsHint": "Sendet Markierungen, die in BookOrbit oder KOReader erstellt wurden, an Ihr Kobo. Kobo-Markierungen werden auch dann in BookOrbit importiert, wenn diese Option deaktiviert ist. Verknüpfte Anmerkungen synchronisieren Bearbeitungen und Löschungen in beide Richtungen. Erfordert KEPUB-Zustellung; das Buch auf dem Kobo muss das von BookOrbit heruntergeladene KEPUB sein.",
         "storeSync": "Kobo Store-Titel einbeziehen",
         "storeSyncHint": "Übermitteln Sie auch Bücher von Ihrem Kobo Account, einschließlich Kobo Plus käufe, neben Ihrer BookOrbit Bibliothek. Ohne dies erreichen nur Bücher von BookOrbit das Gerät. Store-Titel werden direkt von Kobo heruntergeladen und werden nicht zu Ihrer BookOrbit Bibliothek hinzugefügt.",
+        "fullSizeCovers": "Cover in voller Größe",
+        "fullSizeCoversHint": "Sendet jedes Cover in der Bildschirmauflösung Ihres Kobo, damit Ruhebildschirme und Vollbild-Cover scharf bleiben. Deaktivieren Sie dies, um kleinere Cover zu senden, die schneller synchronisieren. Ein bereits auf einem Kobo vorhandenes Cover ändert sich nur, wenn sich das Cover des Buchs ändert.",
         "convertKepub": "In KEPUB konvertieren",
         "convertKepubHint": "Sendet geeignete EPUBs als KEPUB. Dies bleibt aktiviert, solange Fortschrittssynchronisierung oder Markierungen von BookOrbit zu Kobo aktiviert sind. Bei der nächsten Kobo-Synchronisierung werden betroffene Bücher erneut als KEPUB-Downloads angeboten; entfernen Sie eine alte EPUB-Kopie, falls Kobo diese weiterhin öffnet.",
         "forceHyphenation": "Silbentrennung erzwingen",
@@ -3441,6 +3607,12 @@
         "syncEnabled": "KOReader-Synchronisierung aktiviert",
         "syncDisabled": "KOReader-Synchronisierung deaktiviert",
         "toggleSyncFailed": "Umschalten der Synchronisierung fehlgeschlagen",
+        "pluginLibrary": "Plugin-Bibliothek",
+        "hideAudioOnlyBooks": "Reine Hörbücher ausblenden",
+        "hideAudioOnlyBooksHint": "KOReader kann kein Audio abspielen, daher erscheinen Bücher mit ausschließlich Audiodateien nicht in den Listen, der Suche und den Downloads des Plugins, ebenso wenig eine Bibliothek, die nichts anderes enthält. Bücher, die zusätzlich ein E-Book haben, werden weiterhin angezeigt.",
+        "audioOnlyBooksHidden": "Reine Hörbücher im Plugin ausgeblendet",
+        "audioOnlyBooksShown": "Reine Hörbücher im Plugin werden angezeigt",
+        "toggleAudioOnlyBooksFailed": "Die Einstellung für die Plugin-Bibliothek konnte nicht aktualisiert werden",
         "syncUrlCopied": "Synchronisierungs-URL in die Zwischenablage kopiert",
         "syncUrlCopyFailed": "Kopieren der Synchronisierungs-URL fehlgeschlagen",
         "statusRefreshed": "Synchronisierungsstatus aktualisiert",
@@ -3491,7 +3663,10 @@
             "reviewDismissed": "Buch wurde von der Überprüfung abgewiesen",
             "reviewDismissFailed": "Fehler beim Verwerfen des Buches",
             "reviewAllDismissed": "{count, plural, =0 {Keine Bücher aus der Rezension abgewiesen} one {# Buch aus der Rezension} other {Verworfen # Bücher aus der Rezension}}",
-            "reviewDismissAllFailed": "Fehler beim Verwerfen aller Bücher aus der Überprüfung"
+            "reviewDismissAllFailed": "Fehler beim Verwerfen aller Bücher aus der Überprüfung",
+            "suggestedLinked": "{count, plural, one {# vorgeschlagenes Buch verknüpft} other {# vorgeschlagene Bücher verknüpft}}",
+            "suggestedPartlyLinked": "{linked, plural, one {# vorgeschlagenes Buch verknüpft.} other {# vorgeschlagene Bücher verknüpft.}} {failed, plural, one {# konnte nicht verknüpft werden und bleibt in der Liste.} other {# konnten nicht verknüpft werden und bleiben in der Liste.}}",
+            "suggestedLinkFailed": "Die vorgeschlagenen Bücher konnten nicht verknüpft werden"
           },
           "modal": {
             "linkTitle": "KOReader-Buch verknüpfen",
@@ -3552,7 +3727,21 @@
           "manualUnlinkConfirmBody": "Entferne den manuellen Link zu {title} und bringe dieses Buch an die Überprüfungsliste zurück. Künftige Synchronisationen verwenden ein automatisches Spiel, falls eine existiert. Bereits synchronisierte Statistiken bleiben in ihrem aktuellen BookOrbit-Buch.",
           "reviewDismissConfirmBody": "Dies entfernt es aus Ihren Büchern, um es zu überprüfen. Automatische Übereinstimmung und bestehende Synchronisationsdaten werden beibehalten. Wenn ein Gerät den Hash ohne Übereinstimmung erneut meldet, kann er wieder erscheinen.",
           "reviewDismissAllConfirmTitle": "{count, plural, =0 {Keine Bücher zum Überprüfen} one {Verwerfen Sie alle # Buch?} other {Verwerfen Sie alle # Bücher zum Überprüfen?}}",
-          "reviewDismissAllConfirmBody": "Dies löscht Ihre gesamten Bücher zur Überprüfungsliste, einschließlich der Einträge auf anderen Seiten. Automatische übereinstimmende und existierende Sync-Daten werden beibehalten. Wenn ein Gerät einen Hash ohne Übereinstimmung meldet, kann er wieder erscheinen."
+          "reviewDismissAllConfirmBody": "Dies löscht Ihre gesamten Bücher zur Überprüfungsliste, einschließlich der Einträge auf anderen Seiten. Automatische übereinstimmende und existierende Sync-Daten werden beibehalten. Wenn ein Gerät einen Hash ohne Übereinstimmung meldet, kann er wieder erscheinen.",
+          "copyNote": "Diese KOReader-Kopie ist eine andere Datei als die in BookOrbit. Lesestatus, Bewertung, Lesezeit und Fortschritt (als Prozentwert) werden synchronisiert, Markierungen und Lesezeichen nicht. Um alles zu synchronisieren, laden Sie das Buch aus BookOrbit in KOReader herunter.",
+          "differentCopyHint": "Andere Datei als die in BookOrbit: Der Fortschritt wird als Prozentwert synchronisiert, Markierungen und Lesezeichen werden nicht synchronisiert.",
+          "suggestedMatch": "Vorgeschlagene Übereinstimmung",
+          "possibleMatches": "{count, plural, one {# mögliche Übereinstimmung} other {# mögliche Übereinstimmungen}}",
+          "morePossibleMatches": "{count, plural, one {Mehr als # mögliche Übereinstimmung} other {Mehr als # mögliche Übereinstimmungen}}",
+          "possibleMatchesHint": "Bücher in Ihrer Bibliothek mit demselben Titel und denselben Autoren. Prüfen Sie die Ausgabe, bevor Sie verknüpfen.",
+          "reviewMatch": "Übereinstimmung prüfen",
+          "chooseMatch": "Übereinstimmung wählen",
+          "linkSuggested": "Vorgeschlagene verknüpfen ({count})",
+          "bulkLinkTitle": "{count, plural, one {# vorgeschlagenes Buch verknüpfen?} other {# vorgeschlagene Bücher verknüpfen?}}",
+          "bulkLinkDescription": "Jedes KOReader-Buch unten hat denselben Titel und dieselben Autoren wie genau ein Buch in Ihrer Bibliothek. Prüfen Sie die Liste vor dem Verknüpfen.",
+          "bulkLinkConfirm": "{count, plural, one {# Buch verknüpfen} other {# Bücher verknüpfen}}",
+          "bulkLinkListLabel": "Vorgeschlagene Verknüpfungen",
+          "openCandidate": "{title} in neuem Tab öffnen"
         },
         "remove": "Entfernen",
         "removing": "Wird entfernt ...",
@@ -3575,7 +3764,18 @@
         "retireDeviceFailed": "Gerät kann nicht archiviert werden",
         "restoreDeviceFailed": "Gerät konnte nicht wiederhergestellt werden",
         "retiredDevices": "{count, plural, one {# Gerät Archiviert} other {# Geräte Archiviert}}",
-        "retiredOnLabel": "Archiviert"
+        "retiredOnLabel": "Archiviert",
+        "renameDevice": {
+          "action": "Umbenennen",
+          "actionLabel": "{device} umbenennen",
+          "title": "Gerät umbenennen",
+          "description": "BookOrbit zeigt diesen Namen anstelle des vom Gerät gemeldeten Modells an, hier und im BookOrbit-Plugin auf Ihren anderen Geräten. Lassen Sie das Feld leer, um wieder das Modell anzuzeigen.",
+          "nameLabel": "Name",
+          "modelHint": "Gemeldetes Modell: {model}",
+          "saved": "Gerät umbenannt",
+          "cleared": "Gerätename entfernt",
+          "failed": "Gerät konnte nicht umbenannt werden"
+        }
       },
       "opds": {
         "title": "OPDS",
@@ -3688,6 +3888,7 @@
           "name": "Name",
           "type": "Programm-Typ",
           "baseUrl": "Basis URL",
+          "baseUrlRtorrentBrief": "Der XML-RPC-Endpunkt selbst: meist /RPC2 oder plugins/httprpc/action.php, wenn ruTorrent vorgeschaltet ist. Benutzername und Passwort sind die des Webservers, falls er danach fragt.",
           "username": "Benutzername",
           "password": "Passwort",
           "apiKey": "API-Schlüssel",
@@ -3706,7 +3907,8 @@
           "allowPrivateAddressHint": "Benötigt, wenn das Programm in Ihrem lokalen Netzwerk oder auf dem gleichen Rechner läuft.",
           "passwordBrief": "Verschlüsselt gespeichert.",
           "apiKeyBrief": "Gefunden in SABnzbd unter Config > General. Verschlüsselt gespeichert.",
-          "useHardlinksBrief": "Seeded ohne den Speicherplatz zweimal zu verwenden. Verwendet nur eine Kopie über Dateisysteme."
+          "torboxApiKeyBrief": "Zu finden unter https://torbox.app/settings?section=account. Wird verschlüsselt gespeichert.",
+          "useHardlinksBrief": "Importiert, ohne den Speicherplatz doppelt zu belegen. Über Dateisystemgrenzen hinweg wird stattdessen kopiert."
         },
         "mappings": {
           "title": "Pfadzuordnungen",
@@ -4224,6 +4426,7 @@
         "appearanceIcons": "Wählen Sie den Symbol-Stil, der in der gesamten App verwendet wird.",
         "appearanceLayout": "Standard Bibliotheksansicht, Dichte und Abstand.",
         "appearanceBehavior": "Wie die Bibliothek reagiert, wie Sie suchen und sortieren.",
+        "appearanceLibraryVisibility": "Bibliotheken in Leseregalen, Reihen und Statistiken ausblenden.",
         "appearanceLanguage": "Interface-Sprache und regionale Formate.",
         "readerEbook": "Schriftarten, Abstände und Seitenverhalten für eBooks.",
         "readerPdf": "Rendering, Zoom, und Seite passend für PDFs.",
@@ -4248,10 +4451,14 @@
         "oidc": "Single-Sign-On-Anbieter, Ansprüche und Bereitstellung.",
         "serverFonts": "Für jeden Leser auf diesem Server installierte Schriftarten.",
         "bookDock": "Auf Buchseiten angezeigte Schnellaktionen.",
+        "bookDockIntake": "Ablageordner, Metadatenabruf und automatisches Einsortieren für eingehende Bücher.",
         "auditLog": "Wer was wann geändert hat.",
         "requests": "Quellen, Download-Clients und was mit einem Buch passiert, wenn es heruntergeladen wird.",
         "readerTts": "Voreingestellte Sprach-, Geschwindigkeits- und Narrationsvorgaben.",
-        "adminTts": "Text-zu-Sprache-Engines stehen jedem Leser auf diesem Server zur Verfügung."
+        "adminTts": "Text-zu-Sprache-Engines stehen jedem Leser auf diesem Server zur Verfügung.",
+        "adminAi": "KI-Anbieter, Modelle und Ausgabenlimits für KI-Funktionen.",
+        "apiKeys": "Schlüssel, mit denen Skripte und andere Apps BookOrbit in Ihrem Namen nutzen können.",
+        "adminApiKeys": "API-Schlüssel auf diesem Server erlauben und ihre Gültigkeitsdauer begrenzen."
       },
       "backToApp": "Zurück zur Bibliothek",
       "pageDescriptions": {
@@ -4964,6 +5171,7 @@
   },
   "annotations": {
     "unknownBook": "Unbekanntes Buch",
+    "textUnavailable": "Text für diese Markierung nicht verfügbar",
     "styles": {
       "highlight": "Markierung",
       "underline": "Unterstreichen",
@@ -5022,7 +5230,8 @@
         "webReader": "Web-Reader",
         "koreader": "KOReader",
         "pdf": "PDF",
-        "kobo": "Kobo"
+        "kobo": "Kobo",
+        "page": "Seite"
       },
       "status": {
         "exact": "Exakt",
@@ -5104,7 +5313,8 @@
         "bulkRestored": "{count, plural, =0 {Keine Markierungen wiederhergestellt} one {# Markierung wiederhergestellt} other {# Markierungen wiederhergestellt}}",
         "bulkRecolored": "{count, plural, =0 {Farbe für keine Markierung geändert} one {Farbe für # Markierung geändert} other {Farbe für # Markierungen geändert}}",
         "bulkRestyled": "{count, plural, =0 {Stil für keine Markierung geändert} one {Stil für # Markierung geändert} other {Stil für # Markierungen geändert}}",
-        "noteSaved": "Notiz gespeichert"
+        "noteSaved": "Notiz gespeichert",
+        "purgePendingDeviceSync": "Ein synchronisiertes Gerät muss diese Anmerkung noch entfernen. Synchronisieren Sie dieses Gerät und löschen Sie sie dann endgültig."
       },
       "railTitle": "{marks} Markierungen · {books} Bücher",
       "lastTwelveMonths": "Letzte 12 Monate",
@@ -5112,6 +5322,7 @@
       "whereFrom": "Woher sie kommen",
       "theShelf": "Das Regal",
       "devices": "Geräte",
+      "deviceWithSource": "{source} · {device}",
       "allBooks": "Alle {count} Bücher",
       "behindCount": "{count, plural, one {# dahinter} other {# dahinter}}",
       "busiestWeek": "Fleißigste Woche",
@@ -5149,10 +5360,16 @@
       },
       "activitySummary": "{count, plural, one {# Hervorhebung zwischen {from} und {to}} other {# Hervorhebung zwischen {from} und {to}}}",
       "book": "Buch",
-      "needsReview": "Benötigt Überprüfung"
+      "needsReview": "Benötigt Überprüfung",
+      "trashToggle": "{count, plural, one {Papierkorb, # Anmerkung} other {Papierkorb, # Anmerkungen}}",
+      "purgeDialog": {
+        "title": "Endgültig löschen?",
+        "description": "Diese Anmerkung und ihre Notiz werden dauerhaft entfernt. Sie kann nicht aus dem Papierkorb wiederhergestellt werden."
+      }
     },
     "sources": {
       "web": "Web",
+      "bookorbit": "BookOrbit",
       "koreader": "KOReader",
       "kobo": "Kobo"
     },
@@ -5167,7 +5384,8 @@
       "cyan": "Cyan",
       "purple": "Lila",
       "gray": "Grau"
-    }
+    },
+    "pageNote": "Anmerkung auf Seite {page}"
   },
   "audit": {
     "pageTitle": "Prüfprotokoll",
@@ -5288,9 +5506,13 @@
       "Collection": "Sammlung",
       "SmartScope": "Intelligenter Bereich",
       "BookDockFile": "Bücherablage-Datei",
+      "LibraryDock": "Bibliotheksablage",
       "BookRequest": "Buchanfrage",
       "DownloadClient": "Download Programm",
       "RequestIndexer": "Indexer",
+      "MetadataHttpProvider": "Metadatenanbieter",
+      "AiConnection": "KI-Verbindung",
+      "AiSettings": "KI-Einstellungen",
       "Author": "Autor",
       "AppSettings": "App-Einstellungen",
       "Genre": "Genre",
@@ -5306,7 +5528,8 @@
       "Series": "Reihe",
       "OidcIdentity": "OIDC-Identität",
       "MagicLinkToken": "Magischer Link",
-      "ReadingInsightsProfile": "Leseprofil"
+      "ReadingInsightsProfile": "Leseprofil",
+      "ApiKey": "API-Schlüssel"
     },
     "actionLabels": {
       "AuthRegister": "Benutzerkonto erstellen",
@@ -5349,6 +5572,7 @@
       "LibraryWriteMetadataToFiles": "Metadaten in Dateien schreiben",
       "LibraryBulkRename": "Bibliotheksdateien umbenennen",
       "LibraryRecomputeAddedAt": "Neuberechnungsdatum hinzugefügt",
+      "LibraryReapplyRegexMetadata": "Pfadregeln auf vorhandene Bücher anwenden",
       "BookUpload": "Buch hochladen",
       "BookMetadataUpdate": "Buchmetadaten aktualisieren",
       "BookMetadataLocksUpdate": "Metadatensperren aktualisieren",
@@ -5356,6 +5580,7 @@
       "BookBulkMetadataRefresh": "Buchmetadaten aktualisieren",
       "BookBulkDelete": "Bücher löschen",
       "BookBulkCoverReextract": "Buchumschläge erneut extrahieren",
+      "BookBulkEmbedAudioCover": "Hörbuch-Cover in Vorlese-EPUBs einbetten",
       "BookBulkSetStatus": "Buchstatus festlegen",
       "BookBulkSetRating": "Buchbewertung festlegen",
       "BookBulkSetMetadata": "Metadaten festlegen",
@@ -5363,8 +5588,13 @@
       "BookBulkSetMetadataLock": "Metadaten-Sperren setzen",
       "BookBulkEditMetadata": "Metadaten bearbeiten",
       "BookBulkMoveLibrary": "Bücher in eine andere Bibliothek verschieben",
+      "BookMerge": "Bücher zusammenführen",
+      "BookLink": "Bücher verknüpfen",
+      "BookUnlink": "Buchverknüpfung aufheben",
+      "BookDuplicatesResolve": "Doppelte Bücher auflösen",
       "BookReadingStateReset": "Lesestatus zurücksetzen",
       "BookWriteAndRename": "Metadaten schreiben und Datei umbenennen",
+      "BookEmbedAudioCover": "Hörbuch-Cover in Vorlese-EPUB einbetten",
       "CollectionCreate": "Sammlung erstellen",
       "CollectionUpdate": "Sammlung aktualisieren",
       "CollectionDelete": "Sammlung löschen",
@@ -5374,6 +5604,19 @@
       "SmartScopeUpdate": "Smart Scope aktualisieren",
       "SmartScopeDelete": "Smart Scope löschen",
       "BookDockFinalize": "Bücherablage-Datei finalisieren",
+      "LibraryDockUpdate": "Bibliotheksablage aktualisieren",
+      "LibraryDockFolderRename": "Ordner der Bibliotheksablage umbenennen",
+      "LibraryDockFolderAdopt": "Ordner als Bibliotheksablage übernehmen",
+      "LibraryDockFolderMove": "Ordner der Bibliotheksablagen nach „Unsortiert“ verschieben",
+      "LibraryDockFolderRemove": "Ordner der Bibliotheksablagen entfernen",
+      "AiJobBuild": "KI-Erstellung starten",
+      "AiJobUpdate": "KI-Erstellung aktualisieren",
+      "AiJobRebuild": "KI-Ergebnis neu erstellen",
+      "AiJobRetry": "KI-Erstellung erneut versuchen",
+      "AiJobCancel": "KI-Erstellung abbrechen",
+      "AiJobPause": "KI-Erstellung pausieren",
+      "AiJobPrioritize": "KI-Erstellung an den Anfang der Warteschlange verschieben",
+      "AiJobOutputDelete": "KI-Ergebnis löschen",
       "BookRequestCreate": "Anfrage erstellen",
       "BookRequestApprove": "Anfrage genehmigen",
       "BookRequestReject": "Anfrage ablehnen",
@@ -5392,6 +5635,19 @@
       "RequestIndexerPluginInspect": "Indexer Plugin überprüft",
       "RequestIndexerPluginInstall": "Indexer-Plugin installiert",
       "RequestIndexerPluginRemove": "Indexer-Plugin gelöscht",
+      "MetadataHttpProviderCreate": "Metadatenanbieter hinzugefügt",
+      "MetadataHttpProviderUpdate": "Metadatenanbieter aktualisiert",
+      "MetadataHttpProviderDelete": "Metadatenanbieter entfernt",
+      "AiConnectionCreate": "KI-Verbindung hinzugefügt",
+      "AiConnectionUpdate": "KI-Verbindung bearbeitet",
+      "AiConnectionDelete": "KI-Verbindung gelöscht",
+      "AiConnectionKeyReplace": "Schlüssel der KI-Verbindung ersetzt",
+      "AiConnectionKeyRemove": "Schlüssel der KI-Verbindung entfernt",
+      "AiSlotsUpdate": "KI-Modelle geändert",
+      "AiFeatureUpdate": "KI-Funktion geändert",
+      "AiBudgetUpdate": "KI-Budget geändert",
+      "AiSpeedsReset": "KI-Modellgeschwindigkeit zurückgesetzt",
+      "AiPrivacyConfirm": "KI-Datenschutzhinweis bestätigt",
       "AuthorUpdate": "Autor aktualisieren",
       "AuthorDelete": "Autor löschen",
       "AuthorMerge": "Autoren zusammenführen",
@@ -5429,7 +5685,14 @@
       "EmailRecipientGroupMemberRemove": "Empfänger aus Gruppe entfernen",
       "MaintenanceMissingBooksClean": "Fehlende Bücher gelöscht",
       "MaintenanceBrokenCoversClean": "Defekte Cover bereinigt",
-      "MaintenanceOrphanedCoversClean": "Bereinigte verwaiste Cover-Ordner"
+      "MaintenanceOrphanedCoversClean": "Bereinigte verwaiste Cover-Ordner",
+      "ApiKeyCreate": "API-Schlüssel erstellt",
+      "ApiKeyRename": "API-Schlüssel umbenannt",
+      "ApiKeyRegenerate": "API-Schlüssel neu generiert",
+      "ApiKeyRevoke": "API-Schlüssel widerrufen",
+      "ApiKeyRevokeAll": "Alle API-Schlüssel widerrufen",
+      "AuthorBulkMetadataRefresh": "Autoren-Metadaten aktualisieren",
+      "BulkRunCancel": "Massenaktion abbrechen"
     },
     "views": {
       "label": "Zeigen",
@@ -5558,6 +5821,7 @@
       "skipped": "Übersprungen",
       "remaining": "Verbleibend",
       "sharingLevel": "Freigabelevel",
+      "viaApiKey": "Über API-Schlüssel",
       "sharing": {
         "private": "Nicht geteilt",
         "summary": "Summary",
@@ -5734,9 +5998,21 @@
       "errors": {
         "noToken": "Kein Token angegeben"
       }
+    },
+    "reconnect": {
+      "heading": "Warte auf den Server",
+      "description": "BookOrbit kann seinen Server momentan nicht erreichen. Diese Seite wird fortgesetzt, sobald der Server beantwortet.",
+      "retry": "Jetzt erneut versuchen",
+      "retrying": "Neuer Versuch..."
     }
   },
   "author": {
+    "gender": {
+      "female": "Weiblich",
+      "male": "Männlich",
+      "non_binary": "Nicht-binär",
+      "unknown": "Unbekannt"
+    },
     "card": {
       "portraitAlt": "Porträt von {name}",
       "viewDetails": "Autordetails anzeigen",
@@ -5771,10 +6047,14 @@
       "booksLabel": "Bücher",
       "lastAdded": "Zuletzt hinzugefügt",
       "born": "Geburtsdatum",
+      "gender": "Geschlecht",
       "died": "Gestorben",
       "website": "Webseite",
       "genres": "Genres",
-      "influences": "Beeinflusst"
+      "influences": "Beeinflusst",
+      "findMatch": "Den richtigen Autor finden",
+      "source": "Quelle",
+      "pinned": "Angeheftet"
     },
     "list": {
       "title": "Autoren",
@@ -5786,7 +6066,7 @@
       "descending": "Absteigend",
       "asc": "Aufst.",
       "desc": "Abst.",
-      "filters": "Filter",
+      "filters": "Filtern",
       "clear": "Löschen",
       "allLoaded": "Alle {total} Autoren geladen",
       "sort": {
@@ -5839,6 +6119,7 @@
         "name": "Name",
         "sortName": "Sortiername",
         "description": "Beschreibung",
+        "gender": "Geschlecht",
         "image": "Bild",
         "uploading": "Wird hochgeladen ...",
         "replaceImage": "Bild ersetzen",
@@ -5846,7 +6127,17 @@
         "removing": "Wird entfernt ...",
         "removeImage": "Bild entfernen",
         "imageHint": "PNG/JPEG/WEBP/GIF/BMP bis zu {size} MB",
-        "saving": "Wird gespeichert ..."
+        "saving": "Wird gespeichert ...",
+        "website": "Website",
+        "websitePlaceholder": "https://example.com",
+        "websiteInvalid": "Geben Sie eine Webadresse wie example.com ein.",
+        "born": "Geboren",
+        "died": "Gestorben",
+        "lifeDatePlaceholder": "1965 oder 1965-03-14",
+        "lifeDateHint": "Für „Geboren“ und „Gestorben“ ein Jahr oder ein vollständiges Datum als Jahr-Monat-Tag angeben.",
+        "lifeDateInvalid": "Geben Sie ein Jahr oder ein gültiges Datum als Jahr-Monat-Tag ein.",
+        "genres": "Genres",
+        "influences": "Einflüsse"
       },
       "merge": {
         "searchPlaceholder": "Autoren suchen, die mit diesem Autor zusammengeführt werden sollen",
@@ -5911,6 +6202,55 @@
       "actionsFor": "Aktionen für {name}",
       "refreshing": "Metadaten werden aktualisiert für {name}",
       "deleting": "Löschen von {name}"
+    },
+    "match": {
+      "title": "Den richtigen Autor finden",
+      "description": "Wählen Sie die Person hinter {name}, über eine Namenssuche oder einen eingefügten Goodreads- oder Audible-Link.",
+      "search": {
+        "label": "Name",
+        "submit": "Suchen"
+      },
+      "reference": {
+        "label": "Goodreads- oder Audible-Link oder -ID",
+        "placeholder": "goodreads.com/author/show/12345",
+        "submit": "Nachschlagen",
+        "unrecognised": "Fügen Sie einen Goodreads- oder Audible-Autorenlink, eine Goodreads-ID oder eine Audible-ASIN ein.",
+        "notFound": "Kein Autor hat diese ID.",
+        "failed": "Das Nachschlagen ist fehlgeschlagen. Versuchen Sie es gleich noch einmal."
+      },
+      "results": {
+        "label": "Treffer",
+        "count": "{count, plural, =0 {Keine Treffer} one {# Treffer} other {# Treffer}}",
+        "searching": "Suche läuft...",
+        "empty": "Keine Autoren gefunden. Versuchen Sie eine andere Schreibweise oder fügen Sie einen Link ein.",
+        "failed": "Die Suche ist fehlgeschlagen. Versuchen Sie es gleich noch einmal.",
+        "current": "Aktuell",
+        "born": "Geboren {year}",
+        "lifeSpan": "{born}–{died}"
+      },
+      "detail": {
+        "empty": "Wählen Sie einen Treffer, um zu sehen, wer es ist.",
+        "loading": "Details werden geladen...",
+        "noBio": "Keine Biografie.",
+        "viewOn": "Auf {provider} ansehen",
+        "back": "Zurück zu den Treffern",
+        "use": "Diesen Autor verwenden",
+        "unpin": "Lösen",
+        "pinnedHint": "Angeheftet: Aktualisierungen suchen diesen Autor per ID statt per Name.",
+        "currentHint": "Der Autor ist derzeit dieser Person zugeordnet. Verwenden Sie ihn, um die Zuordnung anzuheften."
+      },
+      "confirm": {
+        "title": "Diesen {provider}-Autor verwenden?",
+        "description": "Biografie, Foto, Lebensdaten, Website, Genres und Einflüsse werden durch die dieses Autors ersetzt, und spätere Aktualisierungen bleiben bei dieser Person.",
+        "confirm": "Diesen Autor verwenden"
+      },
+      "toast": {
+        "pinned": "Jetzt {name} auf {provider} zugeordnet",
+        "unpinned": "Gelöst. Aktualisierungen suchen wieder nach Name.",
+        "notFound": "{provider} hat keinen Autor mit dieser ID mehr.",
+        "failed": "Dieser Autor konnte nicht verwendet werden.",
+        "unpinFailed": "Die Zuordnung konnte nicht gelöst werden."
+      }
     }
   },
   "book": {
@@ -5935,7 +6275,8 @@
       "readCount": "{count} gelesen"
     },
     "card": {
-      "missing": "Fehlt"
+      "missing": "Fehlt",
+      "moreActions": "Weitere Aktionen für {title}"
     },
     "file": {
       "primary": "Primär",
@@ -5960,6 +6301,7 @@
       "ogg": "OGG Audio",
       "flac": "FLAC Audio",
       "readAlong": "Mitlesen EPUB",
+      "plainEpub": "EPUB ohne Vorlesefunktion",
       "primary": "Primärformat"
     },
     "actions": {
@@ -5994,6 +6336,26 @@
       "bulkInProgress": "Cover werden erneut extrahiert",
       "bulkFailed": "Cover konnten nicht erneut extrahiert werden",
       "bulkCompleted": "{updated} von {processed, plural, one {# Cover} other {# Covern}} erneut extrahiert"
+    },
+    "audioCoverEmbed": {
+      "action": "In Vorlese-EPUB einbetten",
+      "actionHint": "Schreibt dieses Hörbuch-Cover in die Vorlese-EPUB-Datei des Buchs, damit es mit der Datei mitreist.",
+      "inProgress": "Wird eingebettet...",
+      "bulkInProgress": "Hörbuch-Cover werden eingebettet",
+      "requestFailed": "Das Hörbuch-Cover konnte nicht eingebettet werden",
+      "bulkFailed": "Die Hörbuch-Cover konnten nicht eingebettet werden",
+      "bulkCompleted": "Hörbuch-Cover in {embedded} von {processed, plural, one {# Buch} other {# Büchern}} eingebettet",
+      "bulkCompletedWithFailures": "Hörbuch-Cover in {embedded} von {processed, plural, one {# Buch} other {# Büchern}} eingebettet, {failed} fehlgeschlagen",
+      "results": {
+        "embedded": "Hörbuch-Cover in das Vorlese-EPUB eingebettet",
+        "unchanged": "Das Vorlese-EPUB enthält dieses Hörbuch-Cover bereits",
+        "no_read_along_file": "Dieses Buch hat kein Vorlese-EPUB",
+        "no_audio_cover": "Dieses Buch hat kein Hörbuch-Cover zum Einbetten",
+        "write_disabled": "Diese Bibliothek schreibt nicht in Vorlese-EPUBs. Aktivieren Sie dies in den Dateischreib-Einstellungen der Bibliothek.",
+        "over_size_limit": "Das Vorlese-EPUB ist größer als das Größenlimit dieser Bibliothek für Schreibvorgänge",
+        "unsupported": "In das Vorlese-EPUB kann nicht geschrieben werden",
+        "failed": "Das Hörbuch-Cover konnte nicht eingebettet werden: {reason}"
+      }
     },
     "readStatus": {
       "unread": "Ungelesen",
@@ -6095,7 +6457,7 @@
         "metadataScore": "Metadaten-Bewertung",
         "cover": "Cover",
         "audioCover": "Hörbuchcover",
-        "lockStatus": "Lock status",
+        "lockStatus": "Sperrstatus",
         "seriesStatus": "Serienstatus"
       },
       "operators": {
@@ -6160,7 +6522,85 @@
       "group": "Gruppe",
       "addRule": "Regel hinzufügen",
       "addGroup": "Gruppe hinzufügen",
-      "typeToSearch": "Zum Suchen eingeben ..."
+      "typeToSearch": "Zum Suchen eingeben ...",
+      "filterBy": "Filtern nach…",
+      "findFieldAria": "Feld zum Filtern suchen",
+      "fieldList": "Filterfelder",
+      "active": "Aktiv",
+      "clearAll": "Alle entfernen",
+      "addAFilter": "Filter hinzufügen",
+      "advancedBuilder": "Erweiterter Editor",
+      "advancedBuilderHint": "Gruppen, beliebige von",
+      "backToFields": "Zurück zu den Feldern",
+      "removeThisFilter": "Diesen Filter entfernen",
+      "removeNamed": "{label} entfernen",
+      "editNamed": "{label} bearbeiten",
+      "done": "Fertig",
+      "matchCount": "{count, plural, one {# Buch passt} other {# Bücher passen}}",
+      "notAppliedYet": "Wird erst angewendet, wenn ein Wert vorhanden ist",
+      "operator": "Operator",
+      "valuesOf": "{field} Werte",
+      "nothingMatches": "Keine Treffer für \"{query}\".",
+      "moreValues": "{count} weitere. Tippen Sie, um einzugrenzen.",
+      "typeToFind": "Tippen, um weitere zu finden",
+      "custom": "Benutzerdefiniert…",
+      "dateValue": "Datum",
+      "dateFrom": "Von",
+      "dateTo": "Bis",
+      "quickPicks": "Schnellauswahl",
+      "provider": "Anbieter",
+      "min": "Min",
+      "max": "Max",
+      "typeValue": "Wert eingeben",
+      "valueLabel": "{field} Wert",
+      "minimumLabel": "Minimum für {field}",
+      "maximumLabel": "Maximum für {field}",
+      "stars": "{count, plural, one {# Stern} other {# Sterne}}",
+      "ratingEq": "Genau {count}",
+      "ratingGte": "{count} und mehr",
+      "ratingLte": "{count} und weniger",
+      "ratingGt": "Mehr als {count}",
+      "ratingLt": "Weniger als {count}",
+      "valueSearch": {
+        "author": "Autoren suchen",
+        "series": "Reihen suchen",
+        "genre": "Genres suchen",
+        "tag": "Tags suchen",
+        "publisher": "Verlage suchen",
+        "language": "Sprachen suchen",
+        "collection": "Sammlungen suchen",
+        "library": "Bibliotheken suchen",
+        "readStatus": "Status suchen",
+        "format": "Formate suchen"
+      },
+      "builder": {
+        "matchPrefix": "Erfülle",
+        "ofTheseFilters": "dieser Filter",
+        "ofThese": "davon",
+        "joinAll": "alle",
+        "joinAny": "beliebige",
+        "groupAll": "Alle",
+        "groupAny": "Beliebige",
+        "addFilter": "Filter hinzufügen",
+        "addGroup": "Gruppe hinzufügen",
+        "emptyTitle": "Noch keine Filter",
+        "emptyBody": "Grenzen Sie diese Bücher nach Autor, Genre, Lesestatus, Datum und mehr ein. Jeder Filter wird angewendet, sobald er einen Wert hat.",
+        "chooseValues": "Werte auswählen",
+        "setValue": "Wert festlegen",
+        "editValue": "Wert bearbeiten",
+        "moreForFilter": "Mehr für diesen Filter",
+        "moreForGroup": "Mehr für diese Gruppe",
+        "duplicate": "Duplizieren",
+        "wrapInGroup": "In eine Gruppe einschließen",
+        "remove": "Entfernen",
+        "ungroup": "Gruppierung aufheben",
+        "removeGroup": "Gruppe entfernen",
+        "matchAllFilters": "Alle Filter erfüllen",
+        "matchAnyFilter": "Beliebigen Filter erfüllen",
+        "changeField": "Feld ändern",
+        "changeOperator": "Operator ändern",
+        "changeJoin": "Verknüpfung der Filter ändern"
+      }
     },
     "deleteDialog": {
       "title": "Buch löschen?",
@@ -6325,6 +6765,7 @@
         "details": "Details",
         "editMetadata": "Metadaten bearbeiten",
         "files": "Dateien",
+        "chapters": "Kapitel",
         "readingLog": "Leseprotokoll",
         "highlights": "Markierungen"
       },
@@ -6558,6 +6999,8 @@
         "activityProgress": "Fortschritt",
         "activityDayTooltip": "{day}: {minutes} min",
         "activityReached": "{percent} erreicht",
+        "readingNotStarted": "Nicht begonnen",
+        "readingNotStartedHint": "Wenn Sie dieses Buch im Reader öffnen, werden Zeit, Tempo und Fortschritt pro Gerät erfasst.",
         "durationS": "{seconds}s",
         "durationM": "{minutes}m",
         "durationHm": "{hours}h {minutes}m",
@@ -6636,6 +7079,8 @@
         "noProviderRatings": "Keine Anbieterbewertungen",
         "seriesLabel": "Reihe",
         "publisherLabel": "Verlag",
+        "editionNameLabel": "Name der Ausgabe",
+        "editionNamePlaceholder": "Hörspielfassung, Jubiläumsausgabe zum 25.",
         "languageLabel": "Sprache",
         "yearLabel": "Jahr",
         "pageCountLabel": "Seitenzahl",
@@ -7173,6 +7618,216 @@
           "indexedMany": "{count} {format} Dateien indiziert"
         }
       },
+      "chapters": {
+        "heading": "Kapitel",
+        "untitled": "Unbenanntes Buch",
+        "untitledChapter": "Unbenanntes Kapitel",
+        "edit": "Kapitel bearbeiten",
+        "done": "Fertig",
+        "protected": "Geschützt",
+        "unprotected": "Nicht geschützt",
+        "protectedHint": "Neuscans und Metadaten-Aktualisierungen lassen diese Kapitel unverändert.",
+        "unprotectedHint": "Ein Neuscan oder eine Metadaten-Aktualisierung kann diese Kapitel ersetzen.",
+        "stats": {
+          "chapters": "Kapitel",
+          "runtime": "Laufzeit",
+          "average": "Durchschnitt"
+        },
+        "source": {
+          "embedded": "Aus den Audiodateien gelesen",
+          "tracks": "Ein Kapitel pro Audiodatei, nicht gespeichert",
+          "provider": "Aus abgerufenen Metadaten",
+          "migration": "Aus Audiobookshelf importiert",
+          "manual": "In BookOrbit bearbeitet",
+          "manualBy": "Bearbeitet von {name} {when}",
+          "readAlong": "Aus der Vorlese-Erzählung im EPUB, nur Ansicht",
+          "none": "Noch keine Kapitel"
+        },
+        "youAreHere": "Sie sind hier",
+        "playFrom": "Ab {title} anhören",
+        "openInReader": "{title} im Reader öffnen",
+        "selectRow": "Kapitel {index} auswählen",
+        "selectedCount": "{count, plural, one {# ausgewählt} other {# ausgewählt}}",
+        "selectAll": "Alle auswählen",
+        "selectNone": "Keine auswählen",
+        "removeSelected": "Ausgewählte entfernen",
+        "startOf": "Beginn von Kapitel {index}",
+        "titleOf": "Titel von Kapitel {index}",
+        "titlePlaceholder": "Kapitelname",
+        "retryOperation": "Kapitelvorgang wiederholen",
+        "operationProgress": "Kapitelvorgang läuft: {done} von {total} Dateien verarbeitet.",
+        "createFirst": "Erstes Kapitel hinzufügen",
+        "newChapter": "Neues Kapitel",
+        "undo": "Rückgängig",
+        "redo": "Wiederholen",
+        "find": "Kapitel suchen",
+        "toolsMenu": "Werkzeuge",
+        "export": "Exportieren",
+        "saved": "Kapitel gespeichert",
+        "reload": "Neu laden",
+        "retry": "Erneut versuchen",
+        "nudge": {
+          "backSecond": "Beginn um eine Sekunde zurückverschieben",
+          "backTenth": "Beginn um eine Zehntelsekunde zurückverschieben",
+          "forwardTenth": "Beginn um eine Zehntelsekunde vorverschieben",
+          "forwardSecond": "Beginn um eine Sekunde vorverschieben"
+        },
+        "issues": {
+          "emptyTitle": "Dieses Kapitel benötigt einen Titel.",
+          "firstNotZero": "Das erste Kapitel muss bei 0:00 beginnen.",
+          "notAscending": "Dieses Kapitel beginnt zur selben Zeit wie das vorherige.",
+          "pastEnd": "Dieses Kapitel beginnt nach dem Ende des Hörbuchs.",
+          "tooShort": "Dieses Kapitel ist kürzer als eine Sekunde."
+        },
+        "player": {
+          "scrubber": "Vorschauposition",
+          "play": "Vorschau abspielen",
+          "pause": "Vorschau pausieren",
+          "back": "15 Sekunden zurück",
+          "forward": "15 Sekunden vor"
+        },
+        "history": {
+          "heading": "Verlauf",
+          "empty": "Gespeicherte Versionen erscheinen hier.",
+          "by": "{source} von {name}",
+          "facts": "{when}: {count, plural, one {# Kapitel} other {# Kapitel}}",
+          "source": {
+            "embedded": "Aus den Audiodateien",
+            "tracks": "Eines pro Audiodatei",
+            "provider": "Aus abgerufenen Metadaten",
+            "migration": "Aus Audiobookshelf",
+            "manual": "Bearbeitet"
+          }
+        },
+        "revert": {
+          "action": "Auf die Kapitel der Dateien zurücksetzen",
+          "title": "Auf die Kapitel in den Dateien zurücksetzen?",
+          "description": "BookOrbit liest die in den Audiodateien eingebetteten Kapitel erneut ein und schützt sie nicht mehr vor Neuscans. Nicht gespeicherte Bearbeitungen gehen verloren. Die aktuelle Liste bleibt im Verlauf.",
+          "confirm": "Zurücksetzen",
+          "done": "Kapitel auf die Audiodateien zurückgesetzt"
+        },
+        "discardDialog": {
+          "title": "Kapitelbearbeitungen verwerfen?",
+          "description": "Ihre Änderungen an den Kapiteln wurden nicht gespeichert.",
+          "confirm": "Verwerfen"
+        },
+        "save": {
+          "action": "Kapitel speichern",
+          "discard": "Verwerfen",
+          "lock": "Vor Neuscans schützen",
+          "lockHint": "Diese Kapitel behalten, wenn die Dateien neu gescannt oder Metadaten aktualisiert werden.",
+          "unsaved": "Nicht gespeicherte Änderungen",
+          "unsavedWithWarnings": "{count, plural, one {Nicht gespeicherte Änderungen, # Warnung} other {Nicht gespeicherte Änderungen, # Warnungen}}",
+          "blocked": "{count, plural, one {# Problem beheben, um zu speichern} other {# Probleme beheben, um zu speichern}}",
+          "upToDate": "Alle Änderungen gespeichert",
+          "short": "Speichern"
+        },
+        "writeFiles": {
+          "more": "Weitere Speicheroptionen",
+          "saveAndWrite": "Speichern und in Dateien schreiben",
+          "writeSaved": "Gespeicherte Kapitel in Dateien schreiben",
+          "writing": "Kapitel werden in die Audiodateien geschrieben...",
+          "confirmTitle": "Kapitel in die Audiodateien schreiben?",
+          "confirmDescription": "{count, plural, one {Dadurch wird die Audiodatei des Buchs mit diesen Kapiteln neu geschrieben.} other {Dadurch werden die # Audiodateien des Buchs mit diesen Kapiteln neu geschrieben.}} Das Audio selbst wird unverändert kopiert. Wer das Buch gerade streamt, muss es eventuell neu starten, und Apps, die es bereits heruntergeladen haben, behalten ihre Kopie, bis es erneut heruntergeladen wird.",
+          "confirm": "In Dateien schreiben",
+          "done": "{count, plural, one {Kapitel in die Audiodatei geschrieben.} other {Kapitel in alle # Audiodateien geschrieben.}}",
+          "partial": "Kapitel wurden in {written} von {total} Dateien geschrieben. Die übrigen blieben unverändert.",
+          "reasons": {
+            "libraryDisabled": "Das Schreiben in Dateien ist für diese Bibliothek deaktiviert. Aktivieren Sie es in den Einstellungen der Bibliothek.",
+            "noFiles": "Dieses Buch hat keine Audiodateien, in die geschrieben werden kann.",
+            "formatNotSupported": "Diese Audiodateien können keine Kapitel enthalten. Nur M4B, M4A und MP3 können das.",
+            "formatDisabled": "Das Schreiben in Audiodateien ist für diese Bibliothek deaktiviert.",
+            "tooLarge": "Eine Datei ist größer als das Limit dieser Bibliothek für das Schreiben in Dateien."
+          }
+        },
+        "formats": {
+          "cue": "CUE-Sheet",
+          "ffmetadata": "FFmpeg-Metadaten",
+          "audacity": "Audacity-Marken",
+          "timestamps": "Text mit Zeitstempeln",
+          "titles": "Liste der Titel",
+          "json": "JSON"
+        },
+        "apply": {
+          "label": "Wie diese Kapitel verwendet werden",
+          "action": "Im Editor übernehmen",
+          "replace": "Alle ersetzen",
+          "replaceHint": "Diese Kapitel, Titel und Zeiten verwenden.",
+          "titles": "Nur Titel",
+          "titlesHint": "Ihre Startzeiten behalten und die Titel passender Zeilen übernehmen.",
+          "times": "Nur Startzeiten",
+          "timesHint": "Ihre Titel behalten und die Startzeiten passender Zeilen übernehmen."
+        },
+        "sources": {
+          "description": "Vergleichen Sie sie mit der Liste, die Sie bearbeiten, und wählen Sie dann, was übernommen werden soll.",
+          "loading": "Kapitel werden gelesen...",
+          "counts": "{incoming, plural, one {# eingehendes Kapitel} other {# eingehende Kapitel}}, {current, plural, one {# im Editor} other {# im Editor}}",
+          "pastEnd": "{count, plural, one {# Kapitel beginnt nach dem Ende Ihres Hörbuchs.} other {# Kapitel beginnen nach dem Ende Ihres Hörbuchs.}}",
+          "currentColumn": "Im Editor",
+          "incomingColumn": "Eingehend",
+          "deltaColumn": "Verschiebung (s)",
+          "applied": "Im Editor übernommen. Speichern Sie, um es zu behalten.",
+          "empty": "Hier wurden keine Kapitel gefunden.",
+          "files": {
+            "menu": "Aus den Audiodateien",
+            "title": "Kapitel in den Audiodateien"
+          },
+          "tracks": {
+            "menu": "Eines pro Audiodatei",
+            "title": "Ein Kapitel pro Audiodatei"
+          },
+          "lookup": {
+            "menu": "Von Audible...",
+            "title": "Kapitel von Audible",
+            "asin": "ASIN",
+            "region": "Shop",
+            "action": "Nachschlagen",
+            "hint": "Die Kapitel von Audible für diese Ausgabe. Die Zeitangaben stammen aus Audibles eigener Aufnahme und brauchen daher eventuell einen Versatz oder eine Streckung, um zu Ihren Dateien zu passen."
+          },
+          "toc": {
+            "menu": "Aus dem Inhaltsverzeichnis des E-Books",
+            "title": "Titel aus dem E-Book"
+          },
+          "readAlong": {
+            "menu": "Aus dem Vorlese-EPUB",
+            "title": "Kapitel aus der Vorlesefassung"
+          },
+          "import": {
+            "menu": "Importieren...",
+            "title": "Kapitel importieren",
+            "pasteLabel": "Kapitel einfügen",
+            "placeholder": "00:00:00 Vorspann\n00:00:14 Widmung\n00:00:23 Kapitel 1",
+            "formats": "Liest CUE-Sheets, FFmpeg-Metadaten, Audacity-Marken, Audiobookshelf-JSON, Zeilen mit Zeitstempeln oder eine einfache Titelliste.",
+            "read": "Kapitel einlesen",
+            "chooseFile": "Datei auswählen",
+            "unreadable": "Davon konnten keine Kapitel gelesen werden.",
+            "tooLarge": "Diese Datei ist zu groß für eine Kapitelliste.",
+            "skipped": "{count, plural, one {# Zeile übersprungen} other {# Zeilen übersprungen}}",
+            "truncated": "Nur die ersten {count} Kapitel wurden gelesen."
+          },
+          "version": {
+            "title": "Gespeicherte Version",
+            "detail": "Gespeichert {when}",
+            "detailBy": "Gespeichert {when} von {name}"
+          }
+        },
+        "review": {
+          "adjust": "Zeiten ausrichten",
+          "runtimes": "Laufzeit der Quelle {theirs}, dieses Hörbuch {ours} ({difference} s)",
+          "accurate": "Audible kennzeichnet diese Zeiten als exakt",
+          "offset": "Versatz (s)",
+          "suggestIntro": "Audible-Intro überspringen ({seconds} s)",
+          "suggestMatch": "Ans erste Kapitel anpassen ({seconds} s)",
+          "fitPauses": "An Pausen anpassen",
+          "fitPausesResult": "An Pausen anpassen ({seconds} s, {hits} von {total})",
+          "fitPausesNone": "Kein einzelner Versatz richtet diese Kapitel an Pausen in Ihrem Audio aus.",
+          "resetOffset": "Zurücksetzen",
+          "stretch": "Auf dieses Hörbuch strecken",
+          "stretchHint": "Skaliert jede Startzeit um {factor}, wodurch sich das letzte Kapitel um {seconds} s verschiebt.",
+          "parts": "Teilüberschriften",
+          "partsOwn": "Als Kapitel behalten"
+        }
+      },
       "highlights": {
         "note": {
           "placeholder": "Notiz hinzufügen ...",
@@ -7614,6 +8269,13 @@
         "totalLabel": "Bücher in Reihe",
         "totalPlaceholder": "von",
         "totalHint": "Gesamtzahl der Bücher in dieser Reihe. Geteilt mit allen, die diese Serie haben."
+      },
+      "storyGuide": {
+        "reasons": {
+          "language": "Story-Guides unterstützen Bücher in {languages}. Die Sprache dieses Buchs gehört noch nicht dazu.",
+          "languageNamed": "Dieses Buch ist auf {language}. Story-Guides unterstützen Bücher in {languages}.",
+          "languageUnsupported": "Story-Guides unterstützen die Sprache dieses Buchs noch nicht."
+        }
       }
     },
     "table": {
@@ -7769,6 +8431,100 @@
         "success": "{count} Bücher nach {library} verschoben",
         "partial": "{moved} Bücher verschoben, {failed} fehlgeschlagen"
       }
+    },
+    "editions": {
+      "addAction": "Ausgabe hinzufügen...",
+      "selectionAction": "Als Ausgaben gruppieren...",
+      "remove": "Aus den Ausgaben entfernen",
+      "makeMain": "Zur Hauptausgabe machen",
+      "sheet": {
+        "title": "Ausgaben eines Buchs",
+        "description": "Separate Einträge desselben Buchs gruppieren, etwa sein Hörbuch, eine Übersetzung oder eine andere Auflage, auch bibliotheksübergreifend. Jede Ausgabe behält ihre eigenen Dateien und ihren Lesefortschritt.",
+        "selectedHeading": "{count, plural, one {# Ausgabe} other {# Ausgaben}}",
+        "mainHint": "Die erste Ausgabe ist die Hauptausgabe, bei der alle Ausgaben zusammen aufgelistet sind, sieht jeder Leser die zuletzt gelesene Auflage, sonst die Hauptausgabe.",
+        "confirm": "{count, plural, one {# Ausgabe gruppieren} other {# Ausgaben gruppieren}}",
+        "confirmEmpty": "Ausgaben gruppieren",
+        "grouping": "Wird gruppiert...",
+        "grouped": "{count, plural, one {# Ausgabe gruppiert} other {# Ausgaben gruppiert}}",
+        "pickerHint": "Suchen Sie eine andere Ausgabe dieses Buchs in einer beliebigen Bibliothek, die Sie bearbeiten dürfen, etwa sein Hörbuch oder eine Übersetzung.",
+        "alreadyGrouped": "Bereits mit anderen Ausgaben gruppiert",
+        "mainBadge": "Hauptausgabe",
+        "mainHintGrouped": "Einige davon sind bereits als Ausgaben gruppiert, daher bleibt die Hauptausgabe dieser Gruppe die Hauptausgabe. Wo Ausgaben gemeinsam aufgeführt werden, sieht jeder Leser die zuletzt gelesene, ansonsten die Hauptausgabe.",
+        "overLimit": "{count, plural, one {Das ergibt # Ausgabe, mehr als die {max}, die ein Buch haben kann.} other {Das ergibt # Ausgaben, mehr als die {max}, die ein Buch haben kann.}}"
+      },
+      "suggestions": {
+        "heading": "Vorgeschlagene Ausgaben",
+        "loading": "Suche nach anderen Ausgaben...",
+        "failed": "Vorgeschlagene Ausgaben konnten nicht geladen werden.",
+        "otherFormat": "Anderes Format",
+        "otherEdition": "Andere Ausgabe",
+        "sameWorkAndTitle": "Gleiches Werk, gleicher Titel und Autor",
+        "sameWork": "Gleiches Werk auf Hardcover oder Open Library",
+        "titleAuthor": "Gleicher Titel und Autor"
+      },
+      "strip": {
+        "label": "Ausgaben",
+        "pill": "{label}, {formats}, in {library}",
+        "pillProgress": "{label}, {formats}, in {library}, {percent} gelesen",
+        "pillFinished": "{label}, {formats}, in {library}, beendet",
+        "pillMissing": "{label}, {formats}, in {library}, Dateien fehlen",
+        "showAll": "{count, plural, one {# Ausgabe} other {Alle # Ausgaben}}",
+        "showAllShort": "{count, plural, one {#} other {Alle #}}",
+        "showAllLabel": "{count, plural, one {# Ausgabe anzeigen} other {Alle # Ausgaben anzeigen}}"
+      },
+      "table": {
+        "edition": "Ausgabe",
+        "format": "Format",
+        "published": "Veröffentlicht",
+        "narratedBy": "Gesprochen von",
+        "yourReading": "Ihr Lesestand",
+        "main": "Haupt",
+        "viewing": "Angezeigt",
+        "titleInLibrary": "{title} · {library}",
+        "noNarrator": "Nicht gesprochen",
+        "moreNarrators": "{count, plural, one {+# weiterer} other {+# weitere}}",
+        "finished": "Beendet",
+        "reading": "Wird gelesen · {percent}",
+        "notStarted": "Nicht begonnen",
+        "missing": "Dateien fehlen",
+        "actions": "Aktionen für {label}",
+        "open": "Ausgabe öffnen",
+        "makeMain": "Zur Hauptausgabe machen"
+      },
+      "card": {
+        "count": "{count, plural, one {# Ausgabe} other {# Ausgaben}}"
+      },
+      "disabled": {
+        "queryScoped": "Wählen Sie die Bücher einzeln aus, um sie als Ausgaben zu gruppieren",
+        "tooFew": "Wählen Sie mindestens zwei Bücher aus, um sie als Ausgaben zu gruppieren",
+        "tooMany": "{max, plural, one {Bis zu # Ausgabe gleichzeitig gruppieren} other {Bis zu # Ausgaben gleichzeitig gruppieren}}",
+        "notEditable": "Nur Bücher in Bibliotheken, die Sie bearbeiten dürfen, können als Ausgaben gruppiert werden"
+      },
+      "delete": {
+        "groupLabel": "Zu löschen",
+        "this": "Diese Ausgabe",
+        "thisDetail": "{label}, {formats}, in {library}",
+        "all": "{count, plural, one {# Ausgabe} other {Alle # Ausgaben}}",
+        "allDetail": "Auch {labels}, in {libraries}",
+        "kept": "{count, plural, one {# Ausgabe befindet sich in einer Bibliothek, aus der Sie nicht löschen dürfen, daher bleibt sie erhalten.} other {# Ausgaben befinden sich in Bibliotheken, aus denen Sie nicht löschen dürfen, daher bleiben sie erhalten.}}",
+        "deleted": "{count, plural, one {# Ausgabe gelöscht} other {# Ausgaben gelöscht}}",
+        "includeOthers": "{count, plural, one {Auch # weitere Ausgabe löschen} other {Auch # weitere Ausgaben löschen}}"
+      },
+      "toast": {
+        "removed": "Aus seinen Ausgaben entfernt",
+        "madeMain": "Dies ist jetzt die Hauptausgabe",
+        "madeMainOther": "{label} ist jetzt die Hauptausgabe",
+        "removedOther": "{label} wurde aus den Ausgaben entfernt"
+      },
+      "errors": {
+        "groupFailed": "Die Ausgaben konnten nicht gruppiert werden.",
+        "removeFailed": "Das Buch konnte nicht aus seinen Ausgaben entfernt werden.",
+        "mainFailed": "Die Hauptausgabe konnte nicht geändert werden.",
+        "full": "{max, plural, one {Ein Buch kann höchstens # Ausgabe haben. Entfernen Sie zuerst eine.} other {Ein Buch kann höchstens # Ausgaben haben. Entfernen Sie zuerst einige.}}",
+        "notEditable": "Eines dieser Bücher ist mit einer Ausgabe gruppiert, die Sie nicht bearbeiten dürfen."
+      },
+      "othersNotAffected": "Andere Ausgaben der ausgewählten Bücher sind nicht betroffen.",
+      "formatsWithEditions": "Formate: {formats}. Andere Ausgaben: {editions}"
     }
   },
   "bookMetadataFetch": {
@@ -9209,7 +9965,7 @@
       "sharp": "Scharfe Ecken",
       "default": "Standardecken",
       "rounded": "Abgerundete Ecken",
-      "pill": "Pillenförmige Ecken"
+      "pill": "Tabletteförmige Ecken"
     },
     "languagePicker": {
       "searchPlaceholder": "Sprachen suchen",
@@ -11324,6 +12080,10 @@
           "label": "Autorenanreicherung",
           "description": "Wenn der Abruf von Autorenbiografien und Fotos abgeschlossen ist."
         },
+        "bulkActions": {
+          "label": "Massenaktionen",
+          "description": "Wenn eine von Ihnen gestartete Massenaktion abgeschlossen wird, nachdem Sie sie verlassen haben, stoppt oder durch einen Neustart abgebrochen wird."
+        },
         "fileWriteBack": {
           "label": "Zurückschreiben der Datei",
           "description": "Wenn bearbeitete Metadaten zurück in Buchdateien auf der Festplatte geschrieben werden."
@@ -11335,6 +12095,14 @@
         "bulkRename": {
           "label": "Massenumbenennung",
           "description": "Wenn eine Massenumbenennung oder eine Verschiebung von Büchern zwischen Bibliotheken abgeschlossen wird oder fehlschlägt."
+        },
+        "readAloud": {
+          "label": "Erstellung von Vorlesefassungen",
+          "description": "Wenn eine von Ihnen gestartete Erstellung einer Vorlesefassung bereit ist, Ihre Prüfung benötigt oder fehlschlägt."
+        },
+        "storyGuides": {
+          "label": "Story guides",
+          "description": "Wenn eine von Ihnen gestartete Erstellung einer Story guide bereit ist, Ihre Prüfung benötigt oder fehlschlägt."
         },
         "migration": {
           "label": "Datenmigration",
@@ -12688,6 +13456,68 @@
         "list": "Diese Einträge konnten nicht geladen werden.",
         "clean": "Bereinigung fehlgeschlagen."
       }
+    },
+    "chapterHealth": {
+      "accessDenied": "Sie benötigen die Berechtigung zum Bearbeiten von Metadaten, um dieses Werkzeug zu verwenden.",
+      "untitled": "Unbenanntes Buch",
+      "categoriesLabel": "Kapitelprobleme",
+      "categories": {
+        "no_chapters": "Keine Kapitel",
+        "one_per_file": "Eines pro Datei",
+        "numbered_tracks": "Nummerierte Tracks",
+        "needs_review": "Prüfung erforderlich",
+        "edited": "Bearbeitet"
+      },
+      "hints": {
+        "no_chapters": "Hörbücher in einer einzigen Datei mit einem oder keinem Kapitel.",
+        "one_per_file": "Hörbücher in mehreren Dateien ohne eigene Kapitel, sodass jede Datei als Kapitel abgespielt wird.",
+        "numbered_tracks": "Kapitel, die wie Dateien oder Tracks benannt sind, etwa \"001\" oder \"Track 03\", statt wie Kapitel.",
+        "needs_review": "Audible-Abfragen, die nicht gut genug zu Ihren Dateien passten, um automatisch angewendet zu werden. „Prüfen“ öffnet die Kapitel des Buchs mit der vorbereiteten Abfrage.",
+        "edited": "Kapitellisten, die eine Person bearbeitet hat, zur Information angezeigt."
+      },
+      "library": "Bibliothek",
+      "allLibraries": "Alle Bibliotheken",
+      "found": "{count, plural, =0 {Hier keine Bücher} one {# Buch} other {# Bücher}}",
+      "emptyTitle": "Hier ist nichts",
+      "clearSelection": "Auswahl aufheben",
+      "row": {
+        "select": "{title} auswählen",
+        "facts": "{files, plural, one {# Datei} other {# Dateien}}; {chapters, plural, =0 {keine Kapitel} one {# Kapitel} other {# Kapitel}}; {library}",
+        "files": "{count, plural, one {# Datei} other {# Dateien}}",
+        "chapters": "{count, plural, =0 {keine Kapitel} one {# Kapitel} other {# Kapitel}}",
+        "noAsin": "Keine ASIN",
+        "review": "Prüfen",
+        "dismiss": "Verwerfen"
+      },
+      "reasons": {
+        "runtime_mismatch": "Die Laufzeit bei Audible weicht um {seconds} s von Ihren Dateien ab.",
+        "runtime_mismatch_long": "Die Laufzeit bei Audible weicht um {duration} von Ihren Dateien ab, daher handelt es sich wahrscheinlich um eine andere Ausgabe.",
+        "runtime_unknown": "Audible gibt für dieses Buch keine Laufzeit an, daher konnten die Zeiten nicht mit Ihren Dateien abgeglichen werden.",
+        "not_exact": "Audible kennzeichnet diese Zeiten nicht als exakt.",
+        "implausible": "Die Liste von Audible sieht nicht nach Kapiteln für dieses Buch aus.",
+        "unknown_length": "Die Länge dieses Buchs ist unbekannt.",
+        "locked": "Die Kapitel dieses Buches sind geschützt, daher wurde nichts ersetzt."
+      },
+      "lookup": {
+        "title": "Kapitel auf Audible suchen",
+        "description": "Fragt jedes Buch mit einer Audible-ASIN ab. Wenn Audible die Zeiten als exakt kennzeichnet und die Laufzeit zu Ihren Dateien passt, werden die Kapitel angewendet und geschützt, und die alte Liste bleibt im Verlauf des Buchs. Alles andere wartet unter „Prüfung erforderlich“.",
+        "lookUpCategory": "{count, plural, =0 {Kein Buch hier hat eine ASIN} one {Das # Buch mit ASIN abfragen} other {Die # Bücher mit ASIN abfragen}}",
+        "lookUpSelected": "{count, plural, one {# ausgewähltes Buch abfragen} other {# ausgewählte Bücher abfragen}}",
+        "waiting": "{count, plural, =0 {Wird abgeschlossen} one {# Buch wartet} other {# Bücher warten}}",
+        "current": "{title} wird abgefragt",
+        "idle": "Keine Abfragen in Warteschlange.",
+        "finished": "Abgeschlossen: {applied} angewendet, {review} zu prüfen, {notFound} nicht gefunden, {failed} fehlgeschlagen",
+        "stop": "Stoppen",
+        "clear": "Leeren",
+        "queued": "{count, plural, =0 {Kein Buch wurde eingereiht} one {# Buch eingereiht} other {# Bücher eingereiht}}",
+        "queuedWithSkipped": "{count, plural, =0 {Kein Buch wurde eingereiht} one {# Buch eingereiht} other {# Bücher eingereiht}}; {skipped, plural, one {# hatte keine ASIN} other {# hatten keine ASIN}}"
+      },
+      "errors": {
+        "load": "Der Kapitelzustand konnte nicht geladen werden.",
+        "enqueue": "Die Abfragen konnten nicht eingereiht werden.",
+        "cancel": "Die Abfragen konnten nicht geändert werden.",
+        "dismiss": "Die Prüfung konnte nicht ausgeblendet werden."
+      }
     }
   },
   "views": {
@@ -12743,6 +13573,7 @@
         "editMetadata": "Metadaten bearbeiten · {base}",
         "edit": "Bearbeiten · {base}",
         "files": "Dateien · {base}",
+        "chapters": "Kapitel · {base}",
         "readingLog": "Lesetagebuch · {base}",
         "highlights": "Markierungen · {base}"
       }
@@ -12913,12 +13744,17 @@
     "author": "Autor",
     "book": "Buch",
     "seriesItem": "Reihe",
+    "genres": "Genres",
+    "tags": "Tags",
+    "genre": "Genre",
+    "tag": "Tag",
     "appearance": {
       "theme": "Anzeige",
       "book-covers": "Buchcover",
       "icons": "Symbole",
       "layout": "Anzeigelayout",
       "behavior": "Bibliotheksverhalten",
+      "library-visibility": "Bibliothekssichtbarkeit",
       "language": "Sprache"
     },
     "reader": {
@@ -12954,7 +13790,9 @@
       "magic-links": "Magic Links",
       "oidc": "OIDC / SSO",
       "server-fonts": "Server-Schriftarten",
-      "tts": "Text-zu-Sprache"
+      "tts": "Text-zu-Sprache",
+      "ai": "KI",
+      "api-keys": "API-Schlüssel"
     },
     "system": {
       "file-naming": "Dateibenennung",
@@ -12967,7 +13805,8 @@
       "profile": "Konto",
       "privacy": "Datenschutz und Freigabe",
       "notifications": "Benachrichtigungen",
-      "restrictions": "Inhaltsbeschränkungen"
+      "restrictions": "Inhaltsbeschränkungen",
+      "apiKeys": "API-Schlüssel"
     },
     "smartScopes": "Smart Scopes",
     "collections": "Sammlungen",
@@ -12975,7 +13814,12 @@
     "bookRequests": "Anfragen",
     "bookRequestDetail": "Anfrage",
     "bookRequestReleases": "Wähle eine Version",
-    "tts": "Text-zu-Sprache"
+    "tts": "Text-zu-Sprache",
+    "chapterHealth": "Kapitelzustand",
+    "readingHistory": "Leseverlauf",
+    "aiActivity": "KI-Aktivität",
+    "aiStoryGuides": "Story-Guides",
+    "jobs": "Aufträge"
   },
   "tts": {
     "readerControls": {
@@ -13157,5 +14001,540 @@
     "noBooks": "No editable books found.",
     "noEpub": "This book has no EPUB file.",
     "invalidName": "Check group names and levels. A level cannot skip its parent."
+  },
+  "apiKeys": {
+    "errors": {
+      "load": "API-Schlüssel konnten nicht geladen werden.",
+      "create": "Der API-Schlüssel konnte nicht erstellt werden.",
+      "rename": "Der API-Schlüssel konnte nicht umbenannt werden.",
+      "regenerate": "Der API-Schlüssel konnte nicht neu generiert werden.",
+      "revoke": "Der API-Schlüssel konnte nicht widerrufen werden.",
+      "revokeAll": "Die API-Schlüssel konnten nicht widerrufen werden.",
+      "nameRequired": "Geben Sie einen Namen für den Schlüssel ein.",
+      "saveSettings": "Die Einstellungen für API-Schlüssel konnten nicht gespeichert werden."
+    },
+    "expiry": {
+      "never": "Nie",
+      "days": "{count, plural, one {# Tag} other {# Tage}}"
+    },
+    "access": {
+      "read": "Nur lesen",
+      "readHint": "Kann ansehen, aber nichts ändern.",
+      "write": "Lesen und schreiben",
+      "writeHint": "Kann im Rahmen der unten stehenden Berechtigungen auch Änderungen vornehmen."
+    },
+    "state": {
+      "active": "Aktiv",
+      "expiring": "Läuft bald ab",
+      "expired": "Abgelaufen",
+      "revoked": "Widerrufen"
+    },
+    "create": {
+      "title": "API-Schlüssel erstellen",
+      "description": "Mit einem Schlüssel kann ein Skript oder eine andere App BookOrbit in Ihrem Namen nutzen, mit nicht mehr Zugriff, als Sie hier festlegen.",
+      "issueTitle": "API-Schlüssel ausstellen",
+      "issueDescription": "Der Schlüssel gehört dieser Person und handelt in ihrem Namen, mit nicht mehr Zugriff, als hier festgelegt.",
+      "name": "Name",
+      "namePlaceholder": "Backup-Skript",
+      "nameHint": "Etwas, das angibt, wo der Schlüssel verwendet wird.",
+      "expiry": "Läuft ab nach",
+      "expiryCapped": "Dieser Server erlaubt eine Gültigkeit von höchstens {count, plural, one {# Tag} other {# Tagen}}.",
+      "access": "Zugriff",
+      "libraries": "Bibliotheken",
+      "librariesAll": "Alle meine Bibliotheken, einschließlich später hinzugefügter",
+      "librariesAllTheirs": "Alle ihre Bibliotheken, einschließlich später hinzugefügter",
+      "librariesSome": "Nur bestimmte Bibliotheken",
+      "librariesSelected": "{count, plural, =0 {Keine ausgewählt} one {# von {total} ausgewählt} other {# von {total} ausgewählt}}",
+      "librariesRequired": "Wählen Sie mindestens eine Bibliothek.",
+      "admin": "Administratorzugriff",
+      "adminHint": "Der Schlüssel kann alles, was ein Administrator kann.",
+      "adminWithLibraries": "Nicht verfügbar, solange der Schlüssel auf bestimmte Bibliotheken beschränkt ist.",
+      "adminWarning": "Wer diesen Schlüssel besitzt, kontrolliert den gesamten Server. Bewahren Sie ihn sicher auf und geben Sie ihm eine kurze Gültigkeit.",
+      "permissions": "Zusätzliche Berechtigungen",
+      "permissionsHint": "Zum Lesen der oben genannten Bibliotheken ist keine Berechtigung nötig. Gewähren Sie nur, was das Skript braucht; der Schlüssel erhält nie mehr als sein Eigentümer hat.",
+      "noPermissions": "Es gibt keine Berechtigungen, die gewährt werden können.",
+      "creating": "Wird erstellt...",
+      "submit": "Schlüssel erstellen",
+      "issueSubmit": "Schlüssel ausstellen"
+    },
+    "reveal": {
+      "title": "Schlüssel für {name} kopieren",
+      "description": "Speichern Sie ihn wie ein Passwort in der App oder dem Skript, das ihn verwenden wird.",
+      "onceOnly": "Der Schlüssel wird nur dieses eine Mal angezeigt. Wenn er verloren geht, generieren Sie ihn neu.",
+      "tokenLabel": "API-Schlüssel",
+      "copy": "Kopieren",
+      "copied": "Kopiert",
+      "copyFailed": "Der Schlüssel konnte nicht kopiert werden. Markieren Sie ihn und kopieren Sie ihn manuell.",
+      "copiedAnnouncement": "Schlüssel in die Zwischenablage kopiert.",
+      "examplesTitle": "Den Schlüssel verwenden",
+      "examplesHint": "Senden Sie ihn in einem der beiden Header. Fügen Sie ihn nie in einen Link ein.",
+      "done": "Fertig"
+    },
+    "list": {
+      "label": "API-Schlüssel",
+      "activeCount": "{count, plural, one {# aktiver Schlüssel} other {# aktive Schlüssel}}, bis zu {max}",
+      "limitReached": "Das Limit von {max} aktiven Schlüsseln ist erreicht. Widerrufen Sie einen Schlüssel, um einen neuen zu erstellen.",
+      "adminBadge": "Administrator",
+      "permissions": "Berechtigungen",
+      "permissionsAdmin": "Alle Berechtigungen",
+      "permissionsNone": "Nichts außer Lesen",
+      "permissionsCount": "{count, plural, one {# Berechtigung} other {# Berechtigungen}}",
+      "libraries": "Bibliotheken",
+      "librariesAll": "Alle",
+      "librariesNone": "Keine mehr",
+      "libraryUnknown": "Bibliothek {id}",
+      "librariesCount": "{count, plural, one {# Bibliothek} other {# Bibliotheken}}",
+      "created": "Erstellt",
+      "createdBy": "{date}, ausgestellt von {username}",
+      "lastUsed": "Zuletzt verwendet",
+      "neverUsed": "Nie",
+      "lastUsedFrom": "{time} von {ip}",
+      "expires": "Läuft ab",
+      "noExpiry": "Nie",
+      "revokedOn": "Widerrufen am {date}",
+      "renameLabel": "Schlüsselname",
+      "revokedHeading": "Widerrufen",
+      "revokedHint": "Widerrufene Schlüssel bleiben 90 Tage lang aufgelistet und werden dann gelöscht."
+    },
+    "actions": {
+      "create": "Schlüssel erstellen",
+      "issue": "Schlüssel ausstellen",
+      "rename": "Umbenennen",
+      "renameAria": "{name} umbenennen",
+      "regenerate": "Neu generieren",
+      "regenerateAria": "{name} neu generieren",
+      "revoke": "Widerrufen",
+      "revokeAria": "{name} widerrufen",
+      "revokeAll": "Alle widerrufen"
+    },
+    "confirm": {
+      "regenerateTitle": "{name} neu generieren?",
+      "regenerateDescription": "Ein neuer Schlüssel mit demselben Zugriff ersetzt diesen. Alles, was noch den alten Schlüssel verwendet, funktioniert sofort nicht mehr.",
+      "revokeTitle": "{name} widerrufen?",
+      "revokeDescription": "Alles, was diesen Schlüssel verwendet, funktioniert sofort nicht mehr. Dies kann nicht rückgängig gemacht werden.",
+      "revokeAllTitle": "Alle API-Schlüssel widerrufen?",
+      "revokeAllDescription": "Jedes Skript und jede App, die einen dieser Schlüssel verwendet, funktioniert sofort nicht mehr. Dies kann nicht rückgängig gemacht werden.",
+      "revokeAllIssuedDescription": "Alle Schlüssel dieser Person funktionieren sofort nicht mehr, auch die selbst erstellten. Dies kann nicht rückgängig gemacht werden."
+    },
+    "announce": {
+      "renamed": "Schlüssel in {name} umbenannt.",
+      "revoked": "{name} widerrufen.",
+      "revokedAll": "{count, plural, =0 {Keine Schlüssel zum Widerrufen.} one {# Schlüssel widerrufen.} other {# Schlüssel widerrufen.}}"
+    },
+    "disabledNotice": "API-Schlüssel sind auf diesem Server deaktiviert. Vorhandene Schlüssel funktionieren erst wieder, wenn ein Administrator sie aktiviert.",
+    "ownerNotPermitted": "Diese Person benötigt die Berechtigung „API-Schlüssel erstellen“, bevor ein Schlüssel für sie ausgestellt werden kann. Ihre vorhandenen Schlüssel funktionieren ohne diese Berechtigung nicht mehr.",
+    "empty": {
+      "title": "Noch keine API-Schlüssel",
+      "hint": "Erstellen Sie einen Schlüssel, damit ein Backup-Skript, eine Hausautomation oder eine andere App ohne Ihr Passwort auf Ihre Bibliothek zugreifen kann.",
+      "issuedTitle": "Keine API-Schlüssel",
+      "issuedHint": "Schlüssel, die diese Person erstellt oder die für sie ausgestellt werden, erscheinen hier."
+    },
+    "admin": {
+      "section": "API-Schlüssel",
+      "sectionSummary": "Schlüssel für Skripte und Apps",
+      "title": "API-Schlüssel",
+      "hint": "Änderungen hier werden sofort wirksam und müssen nicht gespeichert werden."
+    },
+    "server": {
+      "enabled": "API-Schlüssel erlauben",
+      "enabledHint": "Wenn deaktiviert, funktioniert kein Schlüssel und es kann keiner erstellt werden. Schlüssel bleiben erhalten und funktionieren wieder, sobald dies aktiviert wird.",
+      "maxLifetime": "Maximale Gültigkeitsdauer",
+      "maxLifetimeHint": "Neue Schlüssel können nicht länger gültig sein, und unbegrenzt gültige Schlüssel werden nicht angeboten. Vorhandene Schlüssel behalten ihr Ablaufdatum.",
+      "noLimit": "Kein Limit",
+      "saved": "Einstellungen für API-Schlüssel gespeichert.",
+      "perUserHint": "Wer Schlüssel erstellen darf, wird pro Person über die Berechtigung „API-Schlüssel erstellen“ unter „Benutzer“ festgelegt."
+    }
+  },
+  "serverText": {
+    "achievements": {
+      "books_finished_1": {
+        "name": "Tintenneuling",
+        "description": "Beende dein erstes Buch"
+      },
+      "books_finished_2": {
+        "name": "Buchrücken-Späher",
+        "description": "Beende 10 Bücher"
+      },
+      "books_finished_3": {
+        "name": "Geschichtenbewahrer",
+        "description": "Beende 35 Bücher"
+      },
+      "books_finished_4": {
+        "name": "Großarchivar",
+        "description": "Beende 100 Bücher"
+      },
+      "pages_read_1": {
+        "name": "Erste Blätter",
+        "description": "Lies 500 Seiten"
+      },
+      "pages_read_2": {
+        "name": "Kapitelweber",
+        "description": "Lies 5.000 Seiten"
+      },
+      "pages_read_3": {
+        "name": "Wälzer-Taktiker",
+        "description": "Lies 25.000 Seiten"
+      },
+      "pages_read_4": {
+        "name": "Großes Lexikon",
+        "description": "Lies 100.000 Seiten"
+      },
+      "hours_read_1": {
+        "name": "Stundenneuling",
+        "description": "Lies 10 Stunden lang"
+      },
+      "hours_read_2": {
+        "name": "Zeitgebundener Leser",
+        "description": "Lies 100 Stunden lang"
+      },
+      "hours_read_3": {
+        "name": "Chronik-Veteran",
+        "description": "Lies 500 Stunden lang"
+      },
+      "hours_read_4": {
+        "name": "Zeitloser Gelehrter",
+        "description": "Lies 1.000 Stunden lang"
+      },
+      "marathoner": {
+        "name": "Marathonläufer",
+        "description": "Schließe eine Lesesitzung von 90 Minuten oder mehr ab"
+      },
+      "all_nighter": {
+        "name": "Nachtschwärmer",
+        "description": "Lies zwischen 1 und 4 Uhr nachts"
+      },
+      "early_bird": {
+        "name": "Frühaufsteher",
+        "description": "Beginne eine Lesesitzung zwischen 5 und 7 Uhr morgens"
+      },
+      "long_book_1": {
+        "description": "Beende ein Buch mit 300 oder mehr Seiten"
+      },
+      "page_turner": {
+        "name": "Seitenpfadfinder",
+        "description": "Beende ein Buch mit 500 oder mehr Seiten"
+      },
+      "long_book_3": {
+        "name": "Epischer Reisender",
+        "description": "Beende ein Buch mit 750 oder mehr Seiten"
+      },
+      "tome_tamer": {
+        "name": "Herrscher der Wälzer",
+        "description": "Beende ein Buch mit 1.000 oder mehr Seiten"
+      },
+      "sprint": {
+        "name": "Sprint",
+        "description": "Beende ein Buch an einem einzigen Tag"
+      },
+      "binge_reader": {
+        "name": "Bücherverschlinger",
+        "description": "Beende 3 oder mehr Bücher in einer einzigen Woche"
+      },
+      "library_builder_1": {
+        "name": "Regalsamen",
+        "description": "Habe 50 Bücher in deiner Bibliothek"
+      },
+      "library_builder_2": {
+        "name": "Sammlungsarchitekt",
+        "description": "Habe 250 Bücher in deiner Bibliothek"
+      },
+      "library_builder_3": {
+        "name": "Herrscher der Stapel",
+        "description": "Habe 1.000 Bücher in deiner Bibliothek"
+      },
+      "library_builder_4": {
+        "name": "Bibliothek von Alexandria",
+        "description": "Habe 5.000 Bücher in deiner Bibliothek"
+      },
+      "annotator_1": {
+        "name": "Notizenschreiber",
+        "description": "Erstelle 10 Anmerkungen"
+      },
+      "annotator_2": {
+        "name": "Aktiver Kommentator",
+        "description": "Erstelle 50 Anmerkungen"
+      },
+      "annotator_3": {
+        "name": "Fleißiger Kommentator",
+        "description": "Erstelle 200 Anmerkungen"
+      },
+      "annotator_4": {
+        "name": "Meister der Anmerkungen",
+        "description": "Erstelle 500 Anmerkungen"
+      },
+      "multi_format": {
+        "name": "Multiformat",
+        "description": "Besitze Bücher in 3 oder mehr verschiedenen Formaten"
+      },
+      "curator": {
+        "name": "Kurator",
+        "description": "Erstelle 10 oder mehr Sammlungen"
+      },
+      "genre_explorer_1": {
+        "name": "Genre-Neugierig",
+        "description": "Beende Bücher in 5 verschiedenen Genres"
+      },
+      "genre_explorer_2": {
+        "name": "Genre-Abenteurer",
+        "description": "Beende Bücher in 10 verschiedenen Genres"
+      },
+      "genre_explorer_3": {
+        "name": "Genre-Kenner",
+        "description": "Beende Bücher in 15 verschiedenen Genres"
+      },
+      "genre_explorer_4": {
+        "name": "Genre-Meister",
+        "description": "Beende Bücher in 20 verschiedenen Genres"
+      },
+      "polyglot_1": {
+        "name": "Zweisprachig",
+        "description": "Beende Bücher in 2 verschiedenen Sprachen"
+      },
+      "polyglot_2": {
+        "name": "Dreisprachig",
+        "description": "Beende Bücher in 3 verschiedenen Sprachen"
+      },
+      "polyglot_3": {
+        "name": "Mehrsprachig",
+        "description": "Beende Bücher in 5 verschiedenen Sprachen"
+      },
+      "polyglot_4": {
+        "name": "Polyglott",
+        "description": "Beende Bücher in 7 verschiedenen Sprachen"
+      },
+      "old_soul": {
+        "name": "Alte Seele",
+        "description": "Beende ein Buch, das vor 1900 veröffentlicht wurde"
+      },
+      "new_release": {
+        "name": "Neuerscheinung",
+        "description": "Beende ein Buch, das im aktuellen Jahr veröffentlicht wurde"
+      },
+      "century_span": {
+        "name": "Jahrhundertspanne",
+        "description": "Beende Bücher aus 3 oder mehr verschiedenen Jahrhunderten"
+      },
+      "author_deep_dive": {
+        "name": "Autoren-Tiefgang",
+        "description": "Lies 5 oder mehr Bücher desselben Autors"
+      },
+      "streak_1": {
+        "name": "Guter Anfang",
+        "description": "Halte eine 7-tägige Lese-Streak"
+      },
+      "streak_2": {
+        "name": "Gewohnheitsleser",
+        "description": "Halte eine 30-tägige Lese-Streak"
+      },
+      "streak_3": {
+        "name": "Unaufhaltsam",
+        "description": "Halte eine 100-tägige Lese-Streak"
+      },
+      "streak_4": {
+        "name": "Ganzjährige Flamme",
+        "description": "Halte eine 365-tägige Lese-Streak"
+      },
+      "year_round_reader": {
+        "name": "Ganzjahresleser",
+        "description": "Lies in allen 12 Monaten eines Kalenderjahres"
+      },
+      "reborn": {
+        "name": "Wiedergeboren",
+        "description": "Beende ein Buch, das du über 6 Monate lang abgebrochen hattest"
+      },
+      "comeback_kid": {
+        "name": "Comeback",
+        "description": "Lies nach einer 30-tägigen Pause weiter"
+      },
+      "bookmarked": {
+        "name": "Lesezeichen gesetzt",
+        "description": "Erstelle deine erste Anmerkung oder Markierung"
+      },
+      "new_year_reader": {
+        "name": "Neujahrsleser",
+        "description": "Schließe am 1. Januar eine Lesesitzung ab"
+      },
+      "monthly_reader_2": {
+        "name": "Monatsmaschine",
+        "description": "Beende 10 Bücher in einem einzigen Kalendermonat"
+      },
+      "slow_burn": {
+        "name": "Langsam, aber sicher",
+        "description": "Brauche vom Beginn bis zum Ende eines Buchs über 90 Tage"
+      },
+      "one_sitting": {
+        "name": "In einem Rutsch",
+        "description": "Lies 90 % oder mehr eines Buchs in einer einzigen Lesesitzung"
+      },
+      "decade_sampler": {
+        "name": "Jahrzehnte-Kostprobe",
+        "description": "Beende Bücher aus 5 verschiedenen Jahrzehnten"
+      },
+      "short_story_fan": {
+        "name": "Kurzgeschichten-Fan",
+        "description": "Beende 5 Bücher mit weniger als 100 Seiten"
+      },
+      "thick_and_thin": {
+        "name": "Dick und Dünn",
+        "description": "Beende mindestens ein Buch unter 100 Seiten und eines über 800 Seiten"
+      },
+      "trilogy_master": {
+        "name": "Trilogie-Meister",
+        "description": "Beende eine vollständige Reihe mit 3 Büchern"
+      },
+      "genre_devotee": {
+        "name": "Genre-Anhänger",
+        "description": "Beende 10 Bücher im selben Genre"
+      },
+      "seasonal_reader": {
+        "name": "Vier Jahreszeiten",
+        "description": "Lies in allen 4 Jahreszeiten eines Jahres"
+      },
+      "perfect_month": {
+        "name": "Perfekter Monat",
+        "description": "Lies an jedem Tag eines Kalendermonats"
+      },
+      "consistent_reader": {
+        "name": "Beständigkeit ist alles",
+        "description": "Lies an 14 aufeinanderfolgenden Tagen jeweils mindestens 30 Minuten"
+      },
+      "weekend_rhythm": {
+        "name": "Wochenendrhythmus",
+        "description": "Lies an 8 aufeinanderfolgenden Wochenenden"
+      },
+      "weekend_warrior": {
+        "name": "Wochenendkrieger",
+        "description": "Lies 5 oder mehr Stunden an einem einzigen Wochenende"
+      },
+      "yearly_finisher_12": {
+        "name": "Jahresabschluss",
+        "description": "Beende 12 Bücher in einem einzigen Kalenderjahr"
+      },
+      "note_keeper": {
+        "name": "Notizenhüter",
+        "description": "Erstelle 25 Anmerkungen mit einer Notiz"
+      },
+      "deep_dive_session": {
+        "name": "Tiefgang",
+        "description": "Erstelle 10 Anmerkungen an einem einzigen Tag"
+      },
+      "first_series": {
+        "name": "Reihe begonnen",
+        "description": "Beende dein erstes Buch, das zu einer benannten Reihe gehört"
+      },
+      "category_sweeper": {
+        "name": "Kategorie-Abräumer",
+        "description": "Erhalte mindestens einen Erfolg in allen 4 Kategorien"
+      },
+      "power_hour": {
+        "name": "Power-Stunde",
+        "description": "Lies 75 oder mehr Seiten in einer einzigen Lesesitzung"
+      },
+      "speed_reader": {
+        "name": "Schnellleser",
+        "description": "Lies 100 oder mehr Seiten an einem einzigen Tag"
+      },
+      "old_friend": {
+        "name": "Alter Freund",
+        "description": "Beende ein Buch, das du erneut gelesen hast"
+      },
+      "dnf_self_aware": {
+        "name": "Es liegt nicht an dir, sondern an mir",
+        "description": "Markiere ein Buch als abgebrochen"
+      },
+      "first_verdict": {
+        "name": "Erstes Urteil",
+        "description": "Bewerte dein erstes Buch"
+      },
+      "critic_1": {
+        "name": "Junger Kritiker",
+        "description": "Bewerte 10 Bücher"
+      },
+      "critic_2": {
+        "name": "Erfahrener Kritiker",
+        "description": "Bewerte 50 Bücher"
+      },
+      "critic_3": {
+        "name": "Geschätzter Kritiker",
+        "description": "Bewerte 200 Bücher"
+      },
+      "critic_4": {
+        "name": "Maßgeblicher Kritiker",
+        "description": "Bewerte 500 Bücher"
+      },
+      "standing_ovation": {
+        "name": "Standing Ovation",
+        "description": "Gib einem Buch 5 Sterne"
+      },
+      "across_the_board": {
+        "name": "Auf ganzer Linie",
+        "description": "Verwende jede der fünf Sternebewertungen mindestens einmal"
+      },
+      "tough_crowd": {
+        "name": "Strenges Publikum",
+        "description": "Gib 10 Büchern eine Bewertung von 2 Sternen oder weniger"
+      },
+      "wordsmith": {
+        "name": "Wortschmied",
+        "description": "Schreibe eine Notiz mit mehr als 280 Zeichen"
+      },
+      "box_of_crayons": {
+        "name": "Malkasten",
+        "description": "Verwende alle 5 Markierungsfarben"
+      },
+      "synced_up": {
+        "name": "Synchron",
+        "description": "Synchronisiere zum ersten Mal den Lesefortschritt von einem Kobo- oder KOReader-Gerät"
+      },
+      "full_orbit": {
+        "name": "Volle Umlaufbahn",
+        "description": "Erfasse Lesezeit aus drei verschiedenen Lesequellen"
+      },
+      "two_worlds": {
+        "name": "Zwei Welten",
+        "description": "Lies dasselbe Buch aus zwei oder mehr verschiedenen Quellen"
+      }
+    },
+    "achievementSecret": {
+      "name": "Geheimer Erfolg",
+      "description": "Lies weiter, um diesen Erfolg aufzudecken."
+    },
+    "monthlyChallenge": {
+      "short-read": {
+        "title": "Schnelle Lektüre",
+        "description": "Beende diesen Monat ein Buch mit weniger als 200 Seiten"
+      },
+      "genre-explorer": {
+        "title": "Genre-Entdecker",
+        "description": "Lies diesen Monat ein Buch aus einem Genre, das neu für dich ist"
+      },
+      "finish-oldest": {
+        "title": "Stapel abbauen",
+        "description": "Beende dein ältestes begonnenes Buch"
+      },
+      "streak-builder": {
+        "title": "Streak-bauer",
+        "description": "Lies diesen Monat an 5 aufeinanderfolgenden Tagen"
+      },
+      "new-author": {
+        "title": "Neue Stimme",
+        "description": "Lies diesen Monat ein Buch von einem Autor, der neu für dich ist"
+      },
+      "page-milestone": {
+        "title": "Pageturner",
+        "description": "Lies diesen Monat 500 Seiten"
+      }
+    }
+  },
+  "setupOverview": {
+    "title": "Wie dies eingerichtet ist",
+    "navDescription": "Alle Abläufe, die BookOrbit für Sie ausführt, mit Ihren eigenen Einstellungen. Hier wird nichts geändert.",
+    "loading": "Die Einrichtung dieser Installation wird gelesen",
+    "empty": "Noch nichts eingerichtet. Fügen Sie eine Bibliothek und eine Ablage hinzu, damit sich dies füllt.",
+    "needYou": "{count, plural, one {# braucht Sie} other {# brauchen Sie}}",
+    "allClear": "Nichts braucht Sie",
+    "error": {
+      "title": "Dies konnte nicht gelesen werden"
+    }
   }
 }

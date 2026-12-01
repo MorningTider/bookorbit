@@ -1,6 +1,7 @@
 import { SelfWriteRegistryModule } from '../../common/self-write-registry.module';
 import { ImportReviewModule } from '../import-review/import-review.module';
 import { BookDockImportReviewService } from './book-dock-import-review.service';
+import { PathModule } from '../path/path.module';
 import { Module, forwardRef } from '@nestjs/common';
 
 import { AppSettingsModule } from '../app-settings/app-settings.module';
@@ -40,6 +41,7 @@ import { LibraryDockRepository } from './library-dock.repository';
   imports: [
     ImportReviewModule,
     SelfWriteRegistryModule,
+    PathModule,
     SetupOverviewModule,
     UploadModule,
     AuthModule,

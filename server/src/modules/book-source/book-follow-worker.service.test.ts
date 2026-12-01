@@ -250,4 +250,19 @@ describe('book follow worker orchestration', () => {
     await worker.schedule();
     expect(repo.enqueue).toHaveBeenCalledWith(pending, 'automatic');
   });
+  it('disables automatic follow when its library becomes read-only', async () => {
+    repo.due.mockResolvedValue([follow]);
+    books.verifyFileAccess.mockResolvedValue({ id: 20, bookId: 10, libraryId: 7, readOnly: true, format: 'epub' });
+    await worker.schedule();
+    expect(repo.enqueue).not.toHaveBeenCalled();
+    expect(repo.patch).toHaveBeenCalledWith(2, 1, { autoEnabled: false, nextCheckAt: null });
+  });
+  it('refuses an already queued update before downloading or writing a read-only book', async () => {
+    repo.claim.mockResolvedValue({ ...job, operation: 'update' });
+    books.verifyFileAccess.mockResolvedValue({ id: 20, bookId: 10, libraryId: 7, readOnly: true, format: 'epub' });
+    await run();
+    expect(tomato.download).not.toHaveBeenCalled();
+    expect(commits.replace).not.toHaveBeenCalled();
+    expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'failed', expect.any(String));
+  });
 });

@@ -67,4 +67,15 @@ describe('manual follow status metadata synchronization', () => {
     expect(repository.save).not.toHaveBeenCalled();
     expect(metadata.synchronizeSerializationTags).not.toHaveBeenCalled();
   });
+  it('rejects automatic updates in a read-only library before saving settings', async () => {
+    books.verifyFileAccess.mockResolvedValue({ id: 20, bookId: 10, libraryId: 7, readOnly: true, format: 'epub' });
+    await expect(service.save(10, { fileId: 20, sourceBookId, autoEnabled: true }, user)).rejects.toThrow(ForbiddenException);
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+  it('allows manual completion metadata in a read-only library with automatic updates disabled', async () => {
+    books.verifyFileAccess.mockResolvedValue({ id: 20, bookId: 10, libraryId: 7, readOnly: true, format: 'epub' });
+    await service.save(10, { fileId: 20, sourceBookId, statusOverride: 'completed' }, user);
+    expect(repository.save).toHaveBeenCalledWith(1, 10, expect.objectContaining({ autoEnabled: false }), undefined);
+    expect(metadata.synchronizeSerializationTags).toHaveBeenCalledWith(10, 'completed');
+  });
 });

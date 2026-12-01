@@ -31,11 +31,13 @@ const { picker, canUse, results, detail, files, target, loading, failed, search,
       <p v-if="picker.query.value.trim() && !picker.searching.value && !picker.failed.value && !results.length">{{ t('epubToc.noBooks') }}</p>
       <section v-if="detail" class="space-y-2 rounded border border-border bg-card p-4">
         <h2 class="font-medium">{{ detail.title }}</h2>
+        <p v-if="detail.libraryReadOnly">{{ t('library.readOnly.reason') }}</p>
         <p v-if="!files.length">{{ t('epubToc.noEpub') }}</p>
         <button
           v-for="file in files"
           :key="file.id"
           type="button"
+          :disabled="detail.libraryReadOnly"
           class="block w-full rounded border border-border px-3 py-2 text-start hover:bg-muted"
           @click="openFile(file.id)"
         >

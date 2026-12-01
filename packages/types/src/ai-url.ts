@@ -1,6 +1,19 @@
 import type { AiApiType } from "./ai";
 
-export const AI_PRESET_IDS = ["openai", "anthropic", "gemini", "openrouter", "cliproxyapi", "ollama", "lmstudio", "vllm", "azure", "other"] as const;
+export const AI_PRESET_IDS = [
+  "openai",
+  "anthropic",
+  "gemini",
+  "openrouter",
+  "opencodezen",
+  "opencodego",
+  "cliproxyapi",
+  "ollama",
+  "lmstudio",
+  "vllm",
+  "azure",
+  "other",
+] as const;
 export type AiPresetId = (typeof AI_PRESET_IDS)[number];
 
 export interface AiPreset {
@@ -19,8 +32,26 @@ export interface AiPreset {
 }
 
 export const AI_PRESETS: Record<AiPresetId, AiPreset> = {
-  openai: { id: "openai", name: "OpenAI", baseUrl: "https://api.openai.com/v1", apiType: "openai-responses", keyOptional: false, headers: [], modelLabel: "model", warning: false },
-  anthropic: { id: "anthropic", name: "Anthropic", baseUrl: "https://api.anthropic.com", apiType: "anthropic-messages", keyOptional: false, headers: [], modelLabel: "model", warning: true },
+  openai: {
+    id: "openai",
+    name: "OpenAI",
+    baseUrl: "https://api.openai.com/v1",
+    apiType: "openai-responses",
+    keyOptional: false,
+    headers: [],
+    modelLabel: "model",
+    warning: false,
+  },
+  anthropic: {
+    id: "anthropic",
+    name: "Anthropic",
+    baseUrl: "https://api.anthropic.com",
+    apiType: "anthropic-messages",
+    keyOptional: false,
+    headers: [],
+    modelLabel: "model",
+    warning: true,
+  },
   gemini: {
     id: "gemini",
     name: "Google Gemini",
@@ -44,10 +75,66 @@ export const AI_PRESETS: Record<AiPresetId, AiPreset> = {
     modelLabel: "model",
     warning: true,
   },
-  cliproxyapi: { id: "cliproxyapi", name: "CLIProxyAPI", baseUrl: "http://localhost:8317/v1", apiType: "openai-chat", keyOptional: true, headers: [], modelLabel: "model", warning: true },
-  ollama: { id: "ollama", name: "Ollama", baseUrl: "http://localhost:11434/v1", apiType: "openai-chat", keyOptional: true, headers: [], modelLabel: "model", warning: true },
-  lmstudio: { id: "lmstudio", name: "LM Studio", baseUrl: "http://localhost:1234/v1", apiType: "openai-chat", keyOptional: true, headers: [], modelLabel: "model", warning: true },
-  vllm: { id: "vllm", name: "vLLM", baseUrl: "http://localhost:8000/v1", apiType: "openai-chat", keyOptional: true, headers: [], modelLabel: "model", warning: false },
+  opencodezen: {
+    id: "opencodezen",
+    name: "OpenCode Zen",
+    baseUrl: "https://opencode.ai/inference/openai/v1",
+    apiType: "openai-chat",
+    keyOptional: false,
+    headers: [],
+    modelLabel: "model",
+    warning: true,
+  },
+  opencodego: {
+    id: "opencodego",
+    name: "OpenCode Go",
+    baseUrl: "https://opencode.ai/inference/go/openai/v1",
+    apiType: "openai-chat",
+    keyOptional: false,
+    headers: [],
+    modelLabel: "model",
+    warning: true,
+  },
+  cliproxyapi: {
+    id: "cliproxyapi",
+    name: "CLIProxyAPI",
+    baseUrl: "http://localhost:8317/v1",
+    apiType: "openai-chat",
+    keyOptional: true,
+    headers: [],
+    modelLabel: "model",
+    warning: true,
+  },
+  ollama: {
+    id: "ollama",
+    name: "Ollama",
+    baseUrl: "http://localhost:11434/v1",
+    apiType: "openai-chat",
+    keyOptional: true,
+    headers: [],
+    modelLabel: "model",
+    warning: true,
+  },
+  lmstudio: {
+    id: "lmstudio",
+    name: "LM Studio",
+    baseUrl: "http://localhost:1234/v1",
+    apiType: "openai-chat",
+    keyOptional: true,
+    headers: [],
+    modelLabel: "model",
+    warning: true,
+  },
+  vllm: {
+    id: "vllm",
+    name: "vLLM",
+    baseUrl: "http://localhost:8000/v1",
+    apiType: "openai-chat",
+    keyOptional: true,
+    headers: [],
+    modelLabel: "model",
+    warning: false,
+  },
   azure: {
     id: "azure",
     name: "Azure OpenAI",
@@ -67,6 +154,7 @@ const PORT_PRESETS: Record<string, AiPresetId> = { "11434": "ollama", "1234": "l
 const ENDPOINT_SUFFIXES = ["/chat/completions", "/completions", "/responses", "/messages", "/models", "/embeddings"];
 
 const VERSION_SEGMENT_RE = /\/v\d+(?:(?:alpha|beta)\d*)?$/i;
+const OPENCODE_INFERENCE_PATH = /^(\/inference(?:\/go)?)(?:\/(?:openai|anthropic))?(?:\/v1)?$/i;
 
 /** A URL as typed, with a scheme added when it has none. Null when it cannot be read as a URL. */
 function parseLoose(raw: string): URL | null {
@@ -98,6 +186,20 @@ function hostOf(url: URL): string {
   return url.hostname.toLowerCase();
 }
 
+function detectOpenCodePreset(host: string, path: string): "opencodezen" | "opencodego" | null {
+  if (host !== "opencode.ai") return null;
+  switch ((OPENCODE_INFERENCE_PATH.exec(path)?.[1] ?? path).toLowerCase()) {
+    case "/inference/go":
+    case "/zen/go":
+      return "opencodego";
+    case "/inference":
+    case "/zen":
+      return "opencodezen";
+    default:
+      return null;
+  }
+}
+
 function isAzureHost(host: string): boolean {
   return host.endsWith(".openai.azure.com") || host.endsWith(".services.ai.azure.com") || host.endsWith(".cognitiveservices.azure.com");
 }
@@ -105,7 +207,7 @@ function isAzureHost(host: string): boolean {
 /** The path with any pasted endpoint and trailing slashes removed. */
 function stripEndpoint(pathname: string): string {
   let path = pathname.replace(/\/+$/, "");
-  for (let changed = true; changed; ) {
+  for (let changed = true; changed;) {
     changed = false;
     for (const suffix of ENDPOINT_SUFFIXES) {
       if (path.toLowerCase().endsWith(suffix)) {
@@ -130,8 +232,11 @@ export function normaliseAiBaseUrl(raw: string, apiType: AiApiType): string {
   if (!url) return raw.trim();
   const host = hostOf(url);
   let path = stripEndpoint(url.pathname);
+  const openCodePrefix = host === "opencode.ai" ? OPENCODE_INFERENCE_PATH.exec(path)?.[1]?.toLowerCase() : undefined;
 
-  if (apiType === "anthropic-messages") {
+  if (openCodePrefix) {
+    path = apiType === "anthropic-messages" ? `${openCodePrefix}/anthropic` : `${openCodePrefix}/openai/v1`;
+  } else if (apiType === "anthropic-messages") {
     path = path.replace(/\/v1$/i, "");
   } else if (host === "generativelanguage.googleapis.com") {
     path = "/v1beta/openai";
@@ -176,10 +281,15 @@ export function detectAiConnection(raw: string): AiUrlDetection | null {
   const host = hostOf(url);
   const pasted = url.pathname.replace(/\/+$/, "").toLowerCase();
   const path = stripEndpoint(url.pathname).replace(/\/v1$/i, "");
+  const openCodePreset = detectOpenCodePreset(host, path);
 
   let preset: AiPresetId = "other";
   let apiType: AiApiType = "openai-chat";
-  if (host === "api.anthropic.com") {
+  if (openCodePreset) {
+    preset = openCodePreset;
+    if (pasted.endsWith("/responses")) apiType = "openai-responses";
+    else if (pasted.endsWith("/messages") || /\/anthropic$/i.test(path)) apiType = "anthropic-messages";
+  } else if (host === "api.anthropic.com") {
     preset = "anthropic";
     apiType = "anthropic-messages";
   } else if (/\/anthropic$/i.test(path) || pasted.endsWith("/messages")) {

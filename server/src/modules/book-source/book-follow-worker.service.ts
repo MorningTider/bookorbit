@@ -1,5 +1,6 @@
 import { ConflictException, Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
+import { libraryFilePolicy } from '../../common/services/library-file-policy';
 import type { ConfigType } from '@nestjs/config';
 import { createHash, randomUUID } from 'node:crypto';
 import { chmod, copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
@@ -80,7 +81,13 @@ export class BookFollowWorker implements OnModuleDestroy {
             disabled++;
             continue;
           }
-          await this.user(follow.userId, follow.bookId);
+          const user = await this.user(follow.userId, follow.bookId);
+          const file = await this.books.verifyFileAccess(follow.fileId, user);
+          if (libraryFilePolicy.isReadOnly(file.libraryId, file.readOnly)) {
+            await this.repository.patch(follow.id, follow.userId, { autoEnabled: false, nextCheckAt: null });
+            disabled++;
+            continue;
+          }
           await this.repository.enqueue(follow, 'automatic');
           queued++;
           this.changes.notify({ type: 'book-follow', ownerId: follow.userId, state: true });
@@ -159,6 +166,7 @@ export class BookFollowWorker implements OnModuleDestroy {
       }
       const file = await this.books.verifyFileAccess(follow.fileId, user);
       if (file.bookId !== job.bookId || file.format !== 'epub') throw new ConflictException('追更目标已改变');
+      if (job.operation !== 'check') libraryFilePolicy.assertWritable(file.libraryId, file.readOnly);
       const version = await this.versions.fileVersion(follow.fileId, user);
       const catalog = await this.catalogs.fetch(follow.sourceBookId, signal);
       signal.throwIfAborted();

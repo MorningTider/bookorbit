@@ -18,6 +18,7 @@ const {
   visible,
   saveDisabled,
   downloadDisabled,
+  checkDisabled,
   autoDisabled,
   save,
   check,
@@ -31,6 +32,7 @@ const completed = computed(() => response.value?.follow?.effectiveStatus === 'co
   <section v-if="visible" class="rounded-xl border border-border bg-card p-4 text-card-foreground">
     <h3 class="font-semibold">{{ t('bookFollow.title') }}</h3>
     <p class="mt-2 text-sm text-muted-foreground">{{ t('bookFollow.description') }}</p>
+    <p v-if="response?.readOnly" class="mt-2 text-sm text-muted-foreground">{{ t('library.readOnly.reason') }}</p>
     <p v-if="!response?.downloadEnabled" class="mt-2 text-sm text-muted-foreground">{{ t('bookFollow.disabledSource') }}</p>
     <div class="mt-3 flex flex-wrap gap-3 text-sm">
       <span>{{ t('bookFollow.statusLabel') }}: {{ t(`bookFollow.status.${response?.follow?.effectiveStatus ?? 'unknown'}`) }}</span>
@@ -72,7 +74,7 @@ const completed = computed(() => response.value?.follow?.effectiveStatus === 'co
           <button type="submit" :disabled="saveDisabled" class="rounded-md border border-input px-3 py-2 disabled:opacity-50">
             {{ t('bookFollow.save') }}
           </button>
-          <button type="button" :disabled="downloadDisabled" class="rounded-md border border-input px-3 py-2 disabled:opacity-50" @click="check">
+          <button type="button" :disabled="checkDisabled" class="rounded-md border border-input px-3 py-2 disabled:opacity-50" @click="check">
             {{ t('bookFollow.check') }}
           </button>
           <button
@@ -88,7 +90,7 @@ const completed = computed(() => response.value?.follow?.effectiveStatus === 'co
           <button
             v-if="response?.follow?.reviewReason"
             type="button"
-            :disabled="downloadDisabled"
+            :disabled="checkDisabled"
             class="rounded-md border border-input px-3 py-2 disabled:opacity-50"
             @click="recheck"
           >

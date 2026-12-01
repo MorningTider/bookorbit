@@ -46,7 +46,7 @@ export function useEpubTocTool() {
     }
   }
   function openFile(fileId: number) {
-    if (!detail.value || !files.value.some((file) => file.id === fileId)) return
+    if (!detail.value || detail.value.libraryReadOnly || !files.value.some((file) => file.id === fileId)) return
     target.value = { bookId: detail.value.id, fileId }
   }
   function close() {
