@@ -10,7 +10,7 @@ COPY preload-store.tgz /tmp/preload-store.tgz
 ARG STORE_CACHE=bookorbit-native-source-v11-none
 RUN --mount=type=cache,id=${STORE_CACHE},target=/pnpm/store,sharing=locked if [ ! -f /pnpm/store/v11/index.db ]; then tar -xzf /tmp/preload-store.tgz -C /pnpm/store; fi && pnpm --filter client... --filter server... install --frozen-lockfile --config.allow-unused-patches=true --store-dir /pnpm/store --fetch-timeout 300000 --network-concurrency 8
 ADD source.tar /source/
-RUN pnpm --filter client run build-only
+RUN pnpm --filter @bookorbit/types run build && pnpm --filter @bookorbit/plugin-api run build && pnpm --filter client run build-only
 RUN pnpm --filter server run build
 RUN --mount=type=cache,id=${STORE_CACHE},target=/pnpm/store,sharing=locked pnpm --config.store-dir=/pnpm/store --config.allow-unused-patches=true --config.inject-workspace-packages=true --filter server deploy --prod /out/app
 RUN mkdir -p /out/app/dist /out/app/migrations /out/app/public && cp -a server/dist/. /out/app/dist/ && cp -a server/src/db/migrations/. /out/app/migrations/ && cp -a client/dist/. /out/app/public/ && cp -a client/src/locales /out/app/locales
