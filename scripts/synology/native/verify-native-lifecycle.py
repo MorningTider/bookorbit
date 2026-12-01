@@ -23,7 +23,7 @@ def verify(root, output, node_root=None, readiness_delay=0):
     checks={}
     with tempfile.TemporaryDirectory(prefix='native-lifecycle-',dir=root) as directory:
         work=pathlib.Path(directory);package=work/'package';state=work/'state'
-        state.mkdir(mode=0o700)
+        state.mkdir(mode=0o700);state.chmod(0o700)
         for name in ['bin','lib','app/dist']:(package/name).mkdir(parents=True,exist_ok=True)
         source=pathlib.Path(node_root) if node_root else None
         if source and (source/'lib').is_dir():
