@@ -79,7 +79,7 @@ def build(stage,report,output,revision=10000,production_report=None,private_stab
     runtime_lock=json.loads((here/'runtime-source-lock.json').read_text())
     if digest(stage/'bin/node')!=runtime_lock['node']['binarySha256'] or digest(stage/'lib/libatomic.so.1')!=runtime_lock['libatomic']['binarySha256']:raise ValueError('Core runtime identity differs from lock')
     if (stage/'native-service.py').exists() or (stage/'acceptance-build.json').exists():raise ValueError('Reserved lifecycle destination already exists')
-    metadata={'schemaVersion':1,'status':'isolated-dsm-install-acceptance-not-release','sourceCommit':source['sourceCommit'],'packageVersion':application_version+'-'+str(revision),'payloadInventorySha256':digest(stage.with_name(stage.name+'.inventory.json')),'packagingCommit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=repo,text=True).strip(),'controllerSha256':digest(controller),'applicationMigrationSha256':migration_digest(stage),'productionEnabled':False,'pending':['dedicated account ACL','DSM lifecycle and upgrade','native PG full application','production backup and path cutover','complete redistribution audit']}
+    metadata={'schemaVersion':1,'status':'isolated-dsm-install-acceptance-not-release','sourceCommit':source['sourceCommit'],'packageVersion':application_version+'-'+str(revision),'payloadInventorySha256':digest(stage.with_name(stage.name+'.inventory.json')),'packagingCommit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=repo,text=True).strip(),'controllerSha256':digest(controller),'applicationMigrationSha256':migration_digest(stage),'productionEnabled':False,'generalInstallationEnabled':True,'pending':['dedicated account ACL','DSM lifecycle and upgrade','native PG full application','production backup and path cutover','complete redistribution audit']}
     metadata['schemaUpgradePolicySha256']=digest(schema_policy)
     if schema_upgrade_report:
         schema_spec=importlib.util.spec_from_file_location('schema_policy',schema_policy)
@@ -101,17 +101,20 @@ def build(stage,report,output,revision=10000,production_report=None,private_stab
                 with tarfile.open(fileobj=zipped,mode='w|',format=tarfile.PAX_FORMAT) as tar:
                     for path in sorted(stage.rglob('*')):member(tar,path,path.relative_to(stage).as_posix())
                     member(tar,controller,'native-service.py')
+                    member(tar,here/'initialize-service.py','initialize-service.py')
+                    member(tar,here/'initialize-database.cjs','initialize-database.cjs')
                     member(tar,schema_policy,'schema-upgrade-policy.py')
                     if schema_upgrade_report:member(tar,pathlib.Path(schema_upgrade_report),'schema-upgrade-acceptance.json',0o644)
                     data=(json.dumps(metadata,indent=2)+'\n').encode();entry=tarfile.TarInfo('acceptance-build.json');entry.size=len(data);entry.mode=0o644;entry.mtime=0;tar.addfile(entry,io.BytesIO(data))
         import shutil
-        shutil.copytree(here/'spk/conf',outer/'conf');shutil.copytree(here/'spk/scripts',outer/'scripts')
+        shutil.copytree(here/'spk/WIZARD_UIFILES',outer/'WIZARD_UIFILES');shutil.copytree(here/'spk/conf',outer/'conf');shutil.copytree(here/'spk/scripts',outer/'scripts')
         for path in (outer/'scripts').iterdir():path.chmod(0o755)
         version=application_version+'-'+str(revision)
         fields={'package':'bookorbit-native','version':version,'arch':'x86_64','os_min_ver':'7.4.1-90080','displayname':'BookOrbit 原生验收','maintainer':'MorningTider','description':'Private native installation acceptance. Isolated database only. Production mode disabled.','description_chs':'BookOrbit 原生安装验收候选，仅允许隔离数据库，尚未启用生产模式。','thirdparty':'yes','startable':'yes','precheckstartstop':'yes','install_dep_packages':'postgresql18>=18.6-10020','beta':'yes','checksum':hashlib.md5((outer/'package.tgz').read_bytes()).hexdigest()}
         if production_report:
             fields.update(displayname='BookOrbit',description='Private native production migration candidate. Requires explicit production configuration.',description_chs='BookOrbit 原生生产迁移候选，需显式生产配置。')
         if stable_policy:stable_policy.apply_info(fields)
+        fields.update(displayname='听雨书库',description='Tingyu Library, a modified BookOrbit native Synology edition.',description_chs='听雨书库，基于BookOrbit修改的群晖原生版。')
         (outer/'INFO').write_text(''.join(key+'='+json.dumps(value,ensure_ascii=False)+'\n' for key,value in fields.items()))
         for name in ['PACKAGE_ICON.PNG','PACKAGE_ICON_256.PNG']:shutil.copyfile(here/'spk'/name,outer/name)
         output.mkdir(parents=True)

@@ -130,6 +130,8 @@ def build(root, output, cache, docker="docker", preload_store=None):
         artifact = context / "artifact"
         subprocess.run([docker, "buildx", "build", "--platform", config["platform"],
                         "--build-arg", "BUILD_IMAGE=" + config["image"],
+                        "--build-arg", "SOURCE_COMMIT=" + report["sourceCommit"],
+                        "--build-arg", "MODIFICATION_DATE=" + subprocess.check_output(["git", "show", "-s", "--format=%cs", report["sourceCommit"]], cwd=root, text=True).strip(),
                         "--build-arg", "STORE_CACHE=bookorbit-native-source-v11-" + preload_key, "--target", "artifact",
                         "--output", "type=local,dest=" + str(artifact), "--progress=plain", str(context)], check=True)
         generated = json.loads((artifact / "source-build.json").read_text())

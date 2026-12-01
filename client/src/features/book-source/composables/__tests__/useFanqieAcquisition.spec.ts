@@ -5,13 +5,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BookSourceJob, MetadataCandidate, GithubSourceCandidate } from '@bookorbit/types'
 
 vi.mock('@/features/book-requests/composables/useRequestDestinationDefault', () => ({
-  useRequestDestinationDefault: () => ({ load: vi.fn<() => Promise<void>>(), defaultFor: () => ({ libraryId: null }) }),
+  useRequestDestinationDefault: () => ({
+    load: vi.fn<() => Promise<void>>(),
+    defaultFor: () => ({ libraryId: mocks.preferredLibrary, folderId: mocks.preferredFolder }),
+  }),
 }))
 
 const mocks = vi.hoisted(() => ({
   api: vi.fn<typeof import('@/lib/api').api>(),
   hasPermission: vi.fn<(permission: string) => boolean>(),
   extraEditor: false,
+  multipleFolders: false,
+  preferredLibrary: null as number | null,
+  preferredFolder: null as number | null,
   search: vi.fn<(...args: unknown[]) => Promise<void>>(),
   cancel: vi.fn<() => void>(),
 }))
@@ -26,9 +32,23 @@ vi.mock('@/features/library/composables/useLibraries', async () => {
   return {
     useLibraries: () => ({
       libraries: ref([
-        { id: 3, type: 'books', name: '电子书', allowedFormats: ['epub'], accessLevel: 'editor' },
+        {
+          id: 3,
+          type: 'books',
+          name: '电子书',
+          allowedFormats: ['epub'],
+          accessLevel: 'editor',
+          folders: mocks.multipleFolders
+            ? [
+                { id: 2, path: '/books/audiobook' },
+                { id: 7, path: '/books/ebook' },
+              ]
+            : [{ id: 31, path: '/books/ebook' }],
+        },
         { id: 4, type: 'books', name: '只读', allowedFormats: [], accessLevel: 'viewer' },
-        ...(mocks.extraEditor ? [{ id: 9, type: 'books', name: '另一个可写书库', allowedFormats: [], accessLevel: 'editor' }] : []),
+        ...(mocks.extraEditor
+          ? [{ id: 9, type: 'books', name: '另一个可写书库', allowedFormats: [], accessLevel: 'editor', folders: [{ id: 91, path: '/other/ebook' }] }]
+          : []),
       ]),
       fetchLibraries: vi.fn<() => Promise<void>>(),
     }),
@@ -81,6 +101,9 @@ function harness() {
 describe('Fanqie background acquisition', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    mocks.multipleFolders = false
+    mocks.preferredLibrary = null
+    mocks.preferredFolder = null
     mocks.extraEditor = false
     mocks.hasPermission.mockReturnValue(true)
     mocks.api.mockImplementation((url) =>
@@ -97,6 +120,30 @@ describe('Fanqie background acquisition', () => {
       ),
     )
   })
+  it('blocks a download until an ambiguous folder is selected', async () => {
+    mocks.multipleFolders = true
+    const { model, wrapper } = harness()
+    await model.load()
+    expect(model.folderId.value).toBeNull()
+    expect(model.hasDestination.value).toBe(false)
+    await model.acquire(candidate)
+    expect(mocks.api.mock.calls.some(([url]) => String(url).includes('/sources/fanqie'))).toBe(false)
+    model.folderId.value = 7
+    await model.acquire(candidate)
+    const [, request] = mocks.api.mock.calls.find(([url]) => String(url).includes('/sources/fanqie'))!
+    expect(JSON.parse(String(request?.body)).folderId).toBe(7)
+    wrapper.unmount()
+  })
+  it('uses the configured ebook folder instead of the first audiobook root', async () => {
+    mocks.multipleFolders = true
+    mocks.preferredLibrary = 3
+    mocks.preferredFolder = 7
+    const { model, wrapper } = harness()
+    await model.load()
+    expect(model.folderId.value).toBe(7)
+    expect(model.hasDestination.value).toBe(true)
+    wrapper.unmount()
+  })
   it('submits a job with exact DTO fields and restores persistent tasks on load', async () => {
     const { model, wrapper } = harness()
     await model.load()
@@ -106,7 +153,7 @@ describe('Fanqie background acquisition', () => {
     const [url, request] = mocks.api.mock.calls.find(([url]) => String(url).includes('/sources/fanqie'))!
     expect(url).toBe('/api/v1/libraries/3/sources/fanqie')
     expect(request?.method).toBe('POST')
-    expect(JSON.parse(String(request?.body))).toEqual({ bookId: candidate.providerId })
+    expect(JSON.parse(String(request?.body))).toEqual({ bookId: candidate.providerId, folderId: 31 })
     expect(request?.signal).toBeUndefined()
     expect(model.pendingId.value).toBeNull()
     wrapper.unmount()
@@ -184,7 +231,7 @@ describe('Fanqie background acquisition', () => {
     await model.acquireGithub(file)
     const request = mocks.api.mock.calls.find(([url]) => String(url).endsWith('/sources/github'))![1]!
     expect(request.headers).toEqual({ 'Content-Type': 'application/json' })
-    expect(JSON.parse(String(request.body))).toEqual({ entryId: 1, blobSha: null })
+    expect(JSON.parse(String(request.body))).toEqual({ entryId: 1, blobSha: null, folderId: 31 })
     expect(model.pendingId.value).toBeNull()
     wrapper.unmount()
   })
@@ -238,7 +285,7 @@ describe('Fanqie background acquisition', () => {
     await model.acquire({ ...candidate, provider: 'qidian', providerId: '1010868264' })
     expect(mocks.api).toHaveBeenCalledWith(
       '/api/v1/libraries/3/sources/qidian',
-      expect.objectContaining({ method: 'POST', body: JSON.stringify({ bookId: '1010868264' }) }),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ bookId: '1010868264', folderId: 31 }) }),
     )
     wrapper.unmount()
   })

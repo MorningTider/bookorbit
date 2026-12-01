@@ -1,3 +1,4 @@
+import { resolveSourceFolder } from './source-destination';
 import { Optional } from '@nestjs/common';
 import { GithubSourceService, githubJobIdentity } from './github-source.service';
 import { UploadValidatorService } from '../upload/upload-validator.service';
@@ -60,7 +61,7 @@ export class BookSourceJobService {
       await this.downloadPolicy.assertEnabled('fanqie');
       tomatoBookId(bookId);
       if (!this.config.tomatoBinaryPath) throw new ServiceUnavailableException('番茄下载器未配置');
-      await this.verifyDestination(libraryId, user);
+      folderId = await this.verifyDestination(libraryId, user, 'book.epub', folderId);
       return sourceJobResponse(
         await (resolution
           ? this.repository.enqueue(user.id, libraryId, folderId, bookId, importResolutionFromDto(resolution))
@@ -73,7 +74,7 @@ export class BookSourceJobService {
     return this.mutate('book_source.enqueue', `userId=${user.id} libraryId=${libraryId}`, async () => {
       await this.downloadPolicy.assertEnabled('qidian');
       qidianBookId(bookId);
-      await this.verifyDestination(libraryId, user);
+      folderId = await this.verifyDestination(libraryId, user, 'book.epub', folderId);
       return sourceJobResponse(
         await (resolution
           ? this.repository.enqueue(user.id, libraryId, folderId, `qidian:${bookId}`, importResolutionFromDto(resolution))
@@ -86,7 +87,7 @@ export class BookSourceJobService {
     return this.mutate('book_source.enqueue', `userId=${user.id} libraryId=${libraryId}`, async () => {
       if (!/^[a-z][a-z0-9-]{0,6}$/.test(source) || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,15}$/.test(bookId))
         throw new BadRequestException('书源或书籍编号无效');
-      await this.verifyDestination(libraryId, user);
+      folderId = await this.verifyDestination(libraryId, user, 'book.epub', folderId);
       await this.rules.get(source);
       return sourceJobResponse(await this.repository.enqueue(user.id, libraryId, folderId, `${source}:${bookId}`));
     });
@@ -104,7 +105,7 @@ export class BookSourceJobService {
       if (!this.github) throw new ServiceUnavailableException('GitHub source is unavailable');
       await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
       const file = await this.github.prepare(entryId, blobSha);
-      await this.verifyDestination(libraryId, user, file.filename);
+      folderId = await this.verifyDestination(libraryId, user, file.filename, folderId);
       return sourceJobResponse(
         await this.repository.enqueue(
           user.id,
@@ -118,10 +119,11 @@ export class BookSourceJobService {
     });
   }
 
-  private async verifyDestination(libraryId: number, user: RequestUser, filename = 'book.epub'): Promise<void> {
+  private async verifyDestination(libraryId: number, user: RequestUser, filename = 'book.epub', folderId?: number): Promise<number> {
     await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
     const library = await this.libraries.findOne(libraryId);
     this.validator.validateFormat(filename, library.allowedFormats);
+    return resolveSourceFolder(library, folderId);
   }
 
   async list(user: RequestUser, cursor?: number): Promise<BookSourceJobPage> {
@@ -160,7 +162,7 @@ export class BookSourceJobService {
       if (!user.active) throw new ForbiddenException();
       if (job.sourceBookId.startsWith('qidian:')) await this.downloadPolicy.assertEnabled('qidian');
       else if (!job.sourceBookId.includes(':')) await this.downloadPolicy.assertEnabled('fanqie');
-      await this.verifyDestination(job.libraryId, user, job.sourceFile?.filename);
+      await this.verifyDestination(job.libraryId, user, job.sourceFile?.filename, job.folderId ?? undefined);
       if (/^github:[a-f0-9]{18}$/.test(job.sourceBookId)) {
         if (!this.github || !job.sourceFile) throw new ServiceUnavailableException('GitHub task snapshot is missing');
         await this.github.assertCurrent(job.sourceFile);

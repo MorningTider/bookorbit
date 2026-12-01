@@ -1,3 +1,4 @@
+import { resolveSourceFolder } from './source-destination';
 import { createReadStream } from 'node:fs';
 import { GithubSourceService, githubJobIdentity } from './github-source.service';
 import type { GithubSourceFile } from '@bookorbit/types';
@@ -64,11 +65,13 @@ export class BookSourceService {
       throw new BadRequestException('GitHub task snapshot is missing or invalid');
     const file = sourceFile;
     await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
+    folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
     const library = await this.libraries.findOne(libraryId);
     this.validator.validateFormat(file.filename, library.allowedFormats);
     return this.github.withDownload(file, signal, onProgress, async (path) => {
       signal.throwIfAborted();
       await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
+      folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
       const destination = await this.libraries.findOne(libraryId);
       this.validator.validateFormat(file.filename, destination.allowedFormats);
       await beforeImport?.(file.title);
@@ -96,11 +99,13 @@ export class BookSourceService {
     if (!/^[a-z][a-z0-9-]{0,6}:[a-zA-Z0-9][a-zA-Z0-9_-]{0,15}$/.test(identity)) throw new BadRequestException('书源任务标识无效');
     const [key, bookId] = identity.split(':');
     await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
+    folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
     const adapter = new RuleChapterSource(await this.rules.get(key!));
     const file = await this.chapters.download(adapter, bookId!, signal, onProgress);
     signal.throwIfAborted();
     await beforeImport?.(file.title);
     await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
+    folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
     return this.upload.upload(libraryId, folderId, this.validator.sanitizeFilename(`${file.title}.epub`), Readable.from([file.content]), user, {
       ...(importResolution ? { resolution: importResolution } : {}),
       origin: { provider: adapter.key, id: bookId! },
@@ -120,10 +125,12 @@ export class BookSourceService {
     await this.downloadPolicy.assertEnabled('qidian');
     qidianBookId(bookId);
     await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
+    folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
     const file = await this.chapters.download(this.qidian, bookId, signal, onProgress);
     signal.throwIfAborted();
     await beforeImport?.(file.title);
     await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
+    folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
     return this.upload.upload(libraryId, folderId, this.validator.sanitizeFilename(`${file.title}.epub`), Readable.from([file.content]), user, {
       ...(importResolution ? { resolution: importResolution } : {}),
       origin: { provider: 'qidian', id: bookId },
@@ -143,6 +150,7 @@ export class BookSourceService {
     await this.downloadPolicy.assertEnabled('fanqie');
     tomatoBookId(bookId);
     await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
+    folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
     const startedAt = Date.now();
     this.logger.log(`[book_source.acquire] [start] userId=${user.id} libraryId=${libraryId} bookId=${bookId} - acquisition started`);
     try {
@@ -150,6 +158,7 @@ export class BookSourceService {
       signal.throwIfAborted();
       await beforeImport?.(file.title);
       await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
+      folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
       const result = await this.upload.upload(
         libraryId,
         folderId,

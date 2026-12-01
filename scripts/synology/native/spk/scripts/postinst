@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 umask 077
-exec /usr/bin/python3 - "${SYNOPKG_PKGVAR:?}" <<'PY'
+/usr/bin/python3 - "${SYNOPKG_PKGVAR:?}" <<'PY'
 import json,os,pathlib,sys
 state=pathlib.Path(sys.argv[1]);state.mkdir(exist_ok=True);state.chmod(0o700)
 for name in ['data','home','tmp']:(state/name).mkdir(mode=0o700,exist_ok=True)
@@ -13,3 +13,7 @@ config=state/'service.json'
 if config.is_file() and json.loads(config.read_text()).get('mode')=='production':print('Existing private production configuration retained. Schema acceptance is checked before DSM starts the service.')
 else:print('Private configuration and scoped library permissions must be configured before starting. Production is not selected by installation.')
 PY
+
+if [ -n "${wizard_database_url:-}" ]; then
+  exec /usr/bin/python3 "${SYNOPKG_PKGDEST:?}/initialize-service.py" --root "$SYNOPKG_PKGDEST" --state "$SYNOPKG_PKGVAR"
+fi

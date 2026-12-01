@@ -48,6 +48,9 @@ const {
   aliasHints,
   searchAlias,
   libraryId,
+  folderId,
+  destinationFolders,
+  hasDestination,
   editableLibraries,
   canAcquire,
   configured,
@@ -127,6 +130,13 @@ onMounted(load)
         <option v-for="library in editableLibraries" :key="library.id" :value="library.id">{{ library.name }}</option>
       </select>
     </label>
+    <label v-if="canAcquire && libraryId" class="flex flex-wrap items-center gap-2 text-sm">
+      {{ t('library.destination.selectFolder') }}
+      <select v-model="folderId" :disabled="pendingId !== null" class="max-w-full rounded-md border border-input bg-background px-3 py-2">
+        <option :value="null">{{ t('library.destination.selectFolder') }}</option>
+        <option v-for="folder in destinationFolders" :key="folder.id" :value="folder.id">{{ folder.path }}</option>
+      </select>
+    </label>
     <form class="flex flex-wrap gap-2" @submit.prevent="search">
       <input
         v-model="title"
@@ -157,7 +167,7 @@ onMounted(load)
         required
         class="min-w-40 flex-1 rounded-md border border-input bg-background px-3 py-2"
       />
-      <Button type="submit" :disabled="pendingId !== null || !libraryId">{{ t('chapterSources.acquirePublic') }}</Button>
+      <Button type="submit" :disabled="pendingId !== null || !hasDestination">{{ t('chapterSources.acquirePublic') }}</Button>
       <p class="w-full text-sm text-muted-foreground">{{ t('chapterSources.customScope') }}</p>
     </form>
     <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>

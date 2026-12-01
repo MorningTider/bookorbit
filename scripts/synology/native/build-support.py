@@ -49,7 +49,7 @@ def build(directory, output, docker='docker'):
     pins, requirements = inputs(directory)
     with tempfile.TemporaryDirectory(prefix='bookorbit-support-context-') as temporary:
         context = pathlib.Path(temporary)
-        for name in ('Support.Dockerfile', 'prepare-support.sh', 'patch-poppler.py', 'build-poppler.sh', 'collect-support.py', 'support-abi.py'):
+        for name in ('Support.Dockerfile', 'support-apt.sources', 'prepare-support.sh', 'patch-poppler.py', 'build-poppler.sh', 'collect-support.py', 'support-abi.py'):
             shutil.copyfile(directory / name, context / ('Dockerfile' if name == 'Support.Dockerfile' else name))
         (context / 'apt-packages.lock').write_text(pins)
         (context / 'python-requirements.lock').write_text(requirements)
@@ -67,5 +67,6 @@ def build(directory, output, docker='docker'):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', required=True)
+    parser.add_argument('--docker', default='docker')
     args = parser.parse_args()
-    build(pathlib.Path(__file__).parent, args.output)
+    build(pathlib.Path(__file__).parent, args.output, args.docker)

@@ -50,10 +50,22 @@ async function service(assertEnabled = () => Promise.resolve(undefined)) {
 describe('chapter acquisition job identity and permissions', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    libraries.findOne.mockResolvedValue({ allowedFormats: [] });
+    libraries.findOne.mockResolvedValue({ allowedFormats: [], folders: [{ id: 31 }] });
     repository.enqueue.mockResolvedValue(row);
     repository.owned.mockResolvedValue({ ...row, status: 'failed' });
     repository.retry.mockResolvedValue(row);
+  });
+  it('requires an explicit folder when ebook and audio roots share a library', async () => {
+    libraries.findOne.mockResolvedValue({ allowedFormats: [], folders: [{ id: 2 }, { id: 7 }] });
+    const jobs = await service();
+    await expect(jobs.enqueue(3, undefined, '7290175791344651298', user)).rejects.toThrow('Select a download folder');
+    expect(repository.enqueue).not.toHaveBeenCalled();
+    await jobs.enqueue(3, 7, '7290175791344651298', user);
+    expect(repository.enqueue).toHaveBeenCalledWith(7, 3, 7, '7290175791344651298');
+  });
+  it('rejects a folder from a different library before creating a job', async () => {
+    await expect((await service()).enqueue(3, 999, '7290175791344651298', user)).rejects.toThrow('Folder does not belong');
+    expect(repository.enqueue).not.toHaveBeenCalled();
   });
   it('checks library access before resolving a GitHub catalog file', async () => {
     libraries.verifyAccessLevel.mockRejectedValue(new ForbiddenException());
@@ -64,17 +76,17 @@ describe('chapter acquisition job identity and permissions', () => {
   it('queues GitHub files using their actual format and a complete immutable snapshot', async () => {
     const file = { repositoryId: 1, repository: 'owner/books', path: '书.mobi', filename: '书.mobi', blobSha: 'a'.repeat(40), format: 'mobi' };
     github.prepare.mockResolvedValue(file);
-    libraries.findOne.mockResolvedValue({ allowedFormats: ['mobi'] });
+    libraries.findOne.mockResolvedValue({ allowedFormats: ['mobi'], folders: [{ id: 31 }] });
     await (await service()).enqueueGithub(3, undefined, 1, null, user);
-    expect(repository.enqueue).toHaveBeenCalledWith(7, 3, undefined, expect.stringMatching(/^github:[a-f0-9]{18}$/), undefined, file);
-    libraries.findOne.mockResolvedValue({ allowedFormats: ['epub'] });
+    expect(repository.enqueue).toHaveBeenCalledWith(7, 3, 31, expect.stringMatching(/^github:[a-f0-9]{18}$/), undefined, file);
+    libraries.findOne.mockResolvedValue({ allowedFormats: ['epub'], folders: [{ id: 31 }] });
     repository.enqueue.mockClear();
     await expect((await service()).enqueueGithub(3, undefined, 1, null, user)).rejects.toThrow('does not allow');
     expect(repository.enqueue).not.toHaveBeenCalled();
   });
   it('namespaces the durable identity while exposing a numeric source ID and provider', async () => {
     expect(await (await service()).enqueueQidian(3, undefined, '1010868264', user)).toMatchObject({ source: 'qidian', sourceBookId: '1010868264' });
-    expect(repository.enqueue).toHaveBeenCalledWith(7, 3, undefined, 'qidian:1010868264');
+    expect(repository.enqueue).toHaveBeenCalledWith(7, 3, 31, 'qidian:1010868264');
   });
   it('requires current library editor access before queueing', async () => {
     libraries.verifyAccessLevel.mockRejectedValue(new ForbiddenException());
@@ -82,7 +94,7 @@ describe('chapter acquisition job identity and permissions', () => {
     expect(repository.enqueue).not.toHaveBeenCalled();
   });
   it.each([['fanqie'], ['qidian'], ['rule'], ['retry']])('rejects %s jobs before queue mutation when EPUB is excluded', async (entry) => {
-    libraries.findOne.mockResolvedValue({ allowedFormats: ['m4a', 'txt'] });
+    libraries.findOne.mockResolvedValue({ allowedFormats: ['m4a', 'txt'], folders: [{ id: 31 }] });
     const jobs = await service();
     const operation =
       entry === 'fanqie'
@@ -97,7 +109,7 @@ describe('chapter acquisition job identity and permissions', () => {
     expect(repository.retry).not.toHaveBeenCalled();
   });
   it('accepts an editable library that explicitly allows EPUB', async () => {
-    libraries.findOne.mockResolvedValue({ allowedFormats: ['epub', 'txt'] });
+    libraries.findOne.mockResolvedValue({ allowedFormats: ['epub', 'txt'], folders: [{ id: 31 }] });
     await expect((await service()).enqueueQidian(3, undefined, '101', user)).resolves.toMatchObject({ status: 'queued' });
   });
 

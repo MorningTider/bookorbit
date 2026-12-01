@@ -27,7 +27,7 @@ async function service() {
       { provide: ChapterDownloadService, useValue: { download: vi.fn() } },
       { provide: QidianChapterSource, useValue: {} },
       { provide: bookSourceConfig.KEY, useValue: { tomatoBinaryPath: '/opt/tomato/downloader' } },
-      { provide: LibraryService, useValue: { verifyAccessLevel } },
+      { provide: LibraryService, useValue: { verifyAccessLevel, findOne: vi.fn().mockResolvedValue({ folders: [{ id: 4 }] }) } },
       { provide: UploadService, useValue: { upload } },
       { provide: UploadValidatorService, useValue: { sanitizeFilename: (name: string) => name } },
       { provide: TomatoRuntimeService, useValue: { download } },

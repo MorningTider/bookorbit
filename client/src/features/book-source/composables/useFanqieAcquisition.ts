@@ -1,7 +1,7 @@
 import { sourceResponseError, sourceErrorMessage } from './source-errors'
 import { githubSourceError } from './github-source-errors'
 import { i18n } from '@/i18n'
-import { selectSourceDestination } from './source-destination'
+import { selectSourceDestination, selectSourceFolder } from './source-destination'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { MetadataProviderKey, Permission } from '@bookorbit/types'
@@ -83,6 +83,14 @@ export function useFanqieAcquisition() {
   const customBookId = ref('')
   const canManageSources = computed(() => hasPermission(Permission.ManageBookRequests))
   const libraryId = ref<number | null>(null)
+  const folderId = ref<number | null>(null)
+  const destinationFolders = computed(() => editableLibraries.value.find((library) => library.id === libraryId.value)?.folders ?? [])
+  const hasDestination = computed(() => destinationFolders.value.some((folder) => folder.id === folderId.value))
+  function settleFolder() {
+    const preferred = destinations.defaultFor('ebook')
+    folderId.value = selectSourceFolder(destinationFolders.value, preferred.libraryId === libraryId.value ? preferred.folderId : null)
+  }
+  watch(libraryId, settleFolder)
   const status = ref<BookSourceStatus | null>(null)
   const pendingId = ref<string | null>(null)
   const error = ref<string | null>(null)
@@ -107,6 +115,7 @@ export function useFanqieAcquisition() {
   const editableLibraries = computed(() =>
     libraries.value.filter(
       (library) =>
+        !library.readOnly &&
         (!library.allowedFormats.length ||
           library.allowedFormats.some(
             (format) =>
@@ -188,7 +197,12 @@ export function useFanqieAcquisition() {
 
   function destinationAllows(format: string) {
     const library = editableLibraries.value.find((item) => item.id === libraryId.value)
-    return !!library && (!library.allowedFormats.length || library.allowedFormats.some((item) => item.toLowerCase() === format))
+    return (
+      hasDestination.value &&
+      !!library &&
+      !library.readOnly &&
+      (!library.allowedFormats.length || library.allowedFormats.some((item) => item.toLowerCase() === format))
+    )
   }
   function canDownloadGithub(book: GithubSourceCandidate) {
     return canAcquire.value && status.value?.github?.enabled === true && destinationAllows(book.format)
@@ -202,7 +216,7 @@ export function useFanqieAcquisition() {
         await api(`/api/v1/libraries/${libraryId.value}/sources/github`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entryId: book.id, blobSha: book.blobSha }),
+          body: JSON.stringify({ entryId: book.id, blobSha: book.blobSha, folderId: folderId.value }),
         }),
       )
       cursor.value = null
@@ -291,6 +305,7 @@ export function useFanqieAcquisition() {
   async function acquireCustom() {
     if (
       !canAcquire.value ||
+      !hasDestination.value ||
       !libraryId.value ||
       pendingId.value ||
       !customSource.value ||
@@ -304,7 +319,7 @@ export function useFanqieAcquisition() {
         await api(`/api/v1/libraries/${libraryId.value}/sources/chapters`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ source: customSource.value, bookId: customBookId.value }),
+          body: JSON.stringify({ source: customSource.value, bookId: customBookId.value, folderId: folderId.value }),
         }),
       )
       cursor.value = null
@@ -333,6 +348,7 @@ export function useFanqieAcquisition() {
       if (!editableLibraries.value.some((library) => library.id === libraryId.value)) {
         libraryId.value = selectSourceDestination(editableLibraries.value, preferredId)
       }
+      settleFolder()
     } catch (cause) {
       error.value = sourceErrorMessage(cause, 'chapterSources.statusFailed')
     }
@@ -404,7 +420,11 @@ export function useFanqieAcquisition() {
     pendingId.value = candidate.providerId
     error.value = null
     try {
-      const body: FanqieAcquisitionRequest = { bookId: candidate.providerId, ...(resolution ? { importResolution: resolution } : {}) }
+      const body: FanqieAcquisitionRequest = {
+        bookId: candidate.providerId,
+        folderId: folderId.value!,
+        ...(resolution ? { importResolution: resolution } : {}),
+      }
       await readResponse<BookSourceJob>(
         await api(`/api/v1/libraries/${libraryId.value}/sources/${candidate.provider}`, {
           method: 'POST',
@@ -586,6 +606,9 @@ export function useFanqieAcquisition() {
     cancelImportReview,
     confirmImportRetry,
     libraryId,
+    folderId,
+    destinationFolders,
+    hasDestination,
     editableLibraries,
     canAcquire,
     configured,

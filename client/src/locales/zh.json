@@ -12716,7 +12716,8 @@
       "licenseSummary": "本软件依据 GNU Affero 通用公共许可证第 3 版（仅此版本）及附加条款授权。本软件不提供任何保证。您可以在上述条款下重新分发和修改本软件。",
       "sourceCode": "源代码",
       "license": "AGPLv3 许可证",
-      "additionalTerms": "附加条款"
+      "additionalTerms": "附加条款",
+      "modifiedVersion": "这是基于 BookOrbit 的修改版本，并非官方发行版。修改日期："
     },
     "confirmDialog": {
       "typeToConfirm": "输入“{phrase}”以确认"

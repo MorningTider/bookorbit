@@ -104,6 +104,15 @@ class ServicePolicyTests(unittest.TestCase):
         self.assertEqual(m.environment(root,self.state,config)['HOST'],'0.0.0.0')
         self.config['environment']['DATABASE_URL']='postgres://role:pass@127.0.0.1:5433/postgres';self.save()
         with self.assertRaisesRegex(ValueError,'reviewed production'):m.configuration(self.state,root)
+    def test_configured_installation_accepts_explicit_ports(self):
+        root=self.production_root()
+        (root/'acceptance-build.json').write_text(json.dumps({'productionEnabled':True,'generalInstallationEnabled':True}))
+        self.config.update(installationProfile='configured',port=19226)
+        self.config['environment']['DATABASE_URL']='postgresql://app:password@127.0.0.1:5544/bookorbit_personal'
+        self.save();self.assertEqual(m.configuration(self.state,root)['port'],19226)
+    def test_unapproved_configured_profile_rejected(self):
+        root=self.production_root();self.config['installationProfile']='configured';self.save()
+        with self.assertRaisesRegex(ValueError,'not enabled'):m.configuration(self.state,root)
     def test_production_ports_are_fixed(self):
         root=self.production_root();self.config['port']=18185;self.save()
         with self.assertRaisesRegex(ValueError,'reviewed application'):m.configuration(self.state,root)

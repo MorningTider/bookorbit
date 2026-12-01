@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { distributionName, isCustomDistribution } from '@/lib/custom-distribution'
 import { computed, defineAsyncComponent, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -196,10 +197,12 @@ async function onLibrarySaved(library: Library) {
             class="flex h-9 w-9 shrink-0 items-center justify-center rounded-(--shell-radius) bg-primary ring-1 ring-(--shell-accent-line)"
             aria-hidden="true"
           >
-            <Orbit :size="21" class="text-primary-foreground" />
+            <span v-if="isCustomDistribution" class="font-serif font-semibold text-primary-foreground">听</span>
+            <Orbit v-else :size="21" class="text-primary-foreground" />
           </div>
           <span class="truncate font-serif text-[18px] font-semibold leading-none text-sidebar-foreground group-data-[collapsible=icon]:hidden">
-            Book<span class="text-primary"> Orbit</span>
+            <template v-if="isCustomDistribution">{{ distributionName }}</template>
+            <template v-else>Book<span class="text-primary"> Orbit</span></template>
           </span>
         </RouterLink>
         <SidebarTrigger

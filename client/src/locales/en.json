@@ -12859,7 +12859,8 @@
       "licenseSummary": "Licensed under the GNU Affero General Public License, version 3 only, with additional terms. This software is provided without warranty. You may redistribute and modify it under those terms.",
       "sourceCode": "Source code",
       "license": "AGPLv3 license",
-      "additionalTerms": "Additional terms"
+      "additionalTerms": "Additional terms",
+      "modifiedVersion": "This is a modified version of BookOrbit and is not an official BookOrbit release. Modified:"
     },
     "confirmDialog": {
       "typeToConfirm": "Type “{phrase}” to confirm"

@@ -1,4 +1,6 @@
-export const APP_TITLE = 'BookOrbit'
+import { distributionName } from './custom-distribution'
+
+export const APP_TITLE = distributionName
 
 export function formatPageTitle(leaf: string | null | undefined): string {
   const trimmed = (leaf ?? '').trim()

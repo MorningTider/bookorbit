@@ -43,11 +43,16 @@ def configuration(state, root=None):
         if key not in ALLOWED or not isinstance(item, str) or '\x00' in item:
             raise ValueError('Unsupported service environment entry')
     url = urllib.parse.urlsplit(environment['DATABASE_URL'])
-    pattern = r'/bookorbit(?:_prod[a-z0-9_]*)?' if production else r'/bookorbit_spk_pathcheck_[a-z0-9_]+'
+    portable = production and value.get('installationProfile') == 'configured'
+    if portable and not json.loads((root/'acceptance-build.json').read_text()).get('generalInstallationEnabled'):
+        raise ValueError('Fresh installation profile is not enabled by this package')
+    pattern = r'/bookorbit(?:_[a-z0-9_]+)?' if portable else r'/bookorbit(?:_prod[a-z0-9_]*)?' if production else r'/bookorbit_spk_pathcheck_[a-z0-9_]+'
     if url.scheme not in ('postgres', 'postgresql') or not re.fullmatch(pattern, url.path):
         raise ValueError('A reviewed production database is required' if production else 'An isolated database identity is required')
-    if production and (port != 8184 or url.port != 5433):
+    if production and not portable and (port != 8184 or url.port != 5433):
         raise ValueError('Production requires reviewed application and database ports')
+    if portable and (url.port is None or not 1024 < url.port < 65536 or not url.username or not url.password or url.username in ('postgres', 'postgresql18') or url.query or url.fragment):
+        raise ValueError('A dedicated local application database connection is required')
     if url.hostname != '127.0.0.1':
         raise ValueError('Isolation database must use loopback')
     if len(environment['SETUP_BOOTSTRAP_TOKEN']) < 32:

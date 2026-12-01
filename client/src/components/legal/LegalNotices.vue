@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { customSourceUrl, isCustomDistribution, modificationDate } from '@/lib/custom-distribution'
 import { ExternalLink, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
@@ -8,8 +9,11 @@ const { t } = useI18n()
 const { open, closeLegalNotices, handleOpenChange } = useLegalNotices()
 
 const PROJECT_URL = 'https://github.com/bookorbit/bookorbit'
-const LICENSE_URL = `${PROJECT_URL}/blob/main/LICENSE`
-const ADDITIONAL_TERMS_URL = `${PROJECT_URL}/blob/main/ADDITIONAL_TERMS.md`
+const SOURCE_URL = isCustomDistribution ? customSourceUrl : PROJECT_URL
+const LICENSE_URL = isCustomDistribution ? `${customSourceUrl.replace('/tree/', '/blob/')}/LICENSE` : `${PROJECT_URL}/blob/main/LICENSE`
+const ADDITIONAL_TERMS_URL = isCustomDistribution
+  ? `${customSourceUrl.replace('/tree/', '/blob/')}/ADDITIONAL_TERMS.md`
+  : `${PROJECT_URL}/blob/main/ADDITIONAL_TERMS.md`
 </script>
 
 <template>
@@ -40,6 +44,7 @@ const ADDITIONAL_TERMS_URL = `${PROJECT_URL}/blob/main/ADDITIONAL_TERMS.md`
         </div>
 
         <div class="mt-6 space-y-4 text-sm">
+          <p v-if="isCustomDistribution" class="font-medium">{{ t('components.legalNotices.modifiedVersion') }} {{ modificationDate }}</p>
           <a
             :href="PROJECT_URL"
             target="_blank"
@@ -60,7 +65,7 @@ const ADDITIONAL_TERMS_URL = `${PROJECT_URL}/blob/main/ADDITIONAL_TERMS.md`
 
           <div class="grid gap-2 sm:grid-cols-3">
             <a
-              :href="PROJECT_URL"
+              :href="SOURCE_URL"
               target="_blank"
               rel="noopener noreferrer"
               class="inline-flex items-center justify-center gap-1.5 rounded-md border border-border px-3 py-2 font-medium text-foreground outline-hidden hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"

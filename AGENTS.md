@@ -126,6 +126,8 @@ This is a multi-user app. Every feature must be user-scoped by default:
 
 ## Feature Checklist
 
+- Before custom development or an upstream upgrade, review [CUSTOM_FEATURE_STATUS.md](docs/CUSTOM_FEATURE_STATUS.md), the detailed requirements, matrix, and patch index. Update current status and evidence when implementing, validating, or deploying a customization.
+
 Before marking any feature as done, verify all the following:
 
 **API contract**
