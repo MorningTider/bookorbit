@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "distribution": "custom-synology",
+  "releaseKind": "source-release",
+  "tag": "synology-v3.11.0-r10093",
+  "tagCommit": "e616e9efa8eb81c3afb00c4580ad1a7db799d28a",
+  "applicationSourceCommit": "e616e9efa8eb81c3afb00c4580ad1a7db799d28a",
+  "upstreamTag": "v3.11.0",
+  "packageId": "bookorbit-native",
+  "packageVersion": "3.11.0-10093",
+  "architecture": "x86_64",
+  "historical": false,
+  "historicalSpkSha256": "d71f2efa1113dc0909f145e841f9d0a9839f18c34e3b86c95807bbb35e4bea37",
+  "binaryAttached": false,
+  "generalInstallationReady": false,
+  "publicSpkDistributionReady": false,
+  "automatedBuildRecipeReady": false,
+  "validationScope": "tested-and-deployed-native-upgrade",
+  "knownLimitations": [
+    "全新初始化及升级已做隔离验证；DSM全新安装向导实际交互尚未验收。",
+    "公开SPK的完整组件许可、对应源码和构建材料绑定尚未完成，平台须保持公开发布门槛关闭。",
+    "统一入口已完成独立载荷构建；公开正式SPK的完整自动组包与发行验收尚未就绪。"
+  ],
+  "checks": {
+    "serverTestsPassed": 22697,
+    "serverTestsSkipped": 47,
+    "clientTestsPassed": 10145,
+    "nativeIsolatedChecksPassed": 46,
+    "productionApiChecksPassed": 14,
+    "existingTablesPreservedInClone": 201,
+    "businessTablesPreservedAfterUpgrade": 31,
+    "configurationTablesPreserved": 8,
+    "configurationFilesPreserved": 16,
+    "nativeLifecycleChecksPassed": 9,
+    "freshInitializationChecksPassed": 5
+  },
+  "automatedPayloadBuildReady": true
+}
