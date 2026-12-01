@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "distribution": "custom-synology",
+  "releaseKind": "source-release",
+  "tag": "synology-v3.11.0-r10091",
+  "tagCommit": "382d16139212bb41167a2d6163c9ee1a8b105f50",
+  "applicationSourceCommit": "382d16139212bb41167a2d6163c9ee1a8b105f50",
+  "upstreamTag": "v3.11.0",
+  "packageId": "bookorbit-native",
+  "packageVersion": "3.11.0-10091",
+  "architecture": "x86_64",
+  "historical": false,
+  "historicalSpkSha256": "7daccd34a7105b9adb2b65f964cc69cafc997ae90ecd20b807277c1d5130ba7a",
+  "binaryAttached": false,
+  "generalInstallationReady": false,
+  "publicSpkDistributionReady": false,
+  "automatedBuildRecipeReady": false,
+  "validationScope": "tested-and-deployed-native-upgrade",
+  "knownLimitations": [
+    "现有SPK采用私有环境初始化配置，通用全新安装向导和公开分发材料尚未完成。",
+    "平台可归档源码版本，但不可仅凭正式Release状态认定通用SPK已经可公开发布。",
+    "书源下载未指定folderId时可能选中最小编号目录，默认入库目录防错修正尚未包含。"
+  ],
+  "checks": {
+    "serverTestsPassed": 22695,
+    "serverTestsSkipped": 47,
+    "clientTestsPassed": 10139,
+    "nativeIsolatedChecksPassed": 46,
+    "productionApiChecksPassed": 14,
+    "existingTablesPreservedInClone": 200,
+    "businessTablesPreservedAfterUpgrade": 31,
+    "configurationTablesPreserved": 8,
+    "configurationFilesPreserved": 16
+  }
+}

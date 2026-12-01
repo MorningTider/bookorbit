@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "distribution": "custom-synology",
+  "releaseKind": "source-release",
+  "tag": "synology-v3.7.0-r10044",
+  "tagCommit": "0f5e138d680376f665e6a3010ec8495f57c8cae0",
+  "applicationSourceCommit": "7d867edd1d1e60d57470b52098857594017037b6",
+  "upstreamTag": "v3.7.0",
+  "packageId": "bookorbit-native",
+  "packageVersion": "3.7.0-10044",
+  "architecture": "x86_64",
+  "historical": true,
+  "historicalSpkSha256": "534ffe77bab2ec5a829be06dbb6467145a06ff23868dae42c22172f2f21f9a90",
+  "binaryAttached": false,
+  "generalInstallationReady": false,
+  "publicSpkDistributionReady": false,
+  "automatedBuildRecipeReady": false,
+  "validationScope": "historical-acceptance-records",
+  "knownLimitations": [
+    "现有SPK采用私有环境初始化配置，通用全新安装向导和公开分发材料尚未完成。",
+    "平台可归档源码版本，但不可仅凭正式Release状态认定通用SPK已经可公开发布。"
+  ]
+}

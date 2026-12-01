@@ -1,0 +1,26 @@
+# 群晖定制源码版本发布记录
+
+这些Release用于标记已验收的定制代码版本，独立于官方v3.x Tag。正式Release不自动表示通用SPK已可公开分发，平台需读取附带清单中的就绪标记。
+
+| 版本         | GitHub Release                                                                                            | 状态                 |
+| ------------ | --------------------------------------------------------------------------------------------------------- | -------------------- |
+| 3.7.0-10044  | [synology-v3.7.0-r10044](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.7.0-r10044)   | 历史归档             |
+| 3.8.0-10059  | [synology-v3.8.0-r10059](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.8.0-r10059)   | 历史归档             |
+| 3.9.0-10085  | [synology-v3.9.0-r10085](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.9.0-r10085)   | 历史归档             |
+| 3.10.0-10089 | [synology-v3.10.0-r10089](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.10.0-r10089) | 历史归档             |
+| 3.11.0-10091 | [synology-v3.11.0-r10091](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.11.0-r10091) | 当前已测试并部署版本 |
+
+历史Tag固定在实际打包提交，应用构建源码单列记录；不重写官方Tag，不同版重建不得覆盖同版产物。现有SPK不作为本次公开Release附件。
+
+## 分支清理
+
+以下远程分支没有独有提交，全部内容已包含于保留的codex/upgrade-v3.11.0分支。先保留最新分支及版本Tag，再按预期SHA原子删除旧分支。
+
+| 分支                    | 清理前SHA                                  |
+| ----------------------- | ------------------------------------------ |
+| codex/upgrade-v3.10.0   | `c26489cce94e37d035490ee6a1b816a5168156d4` |
+| custom/bookorbit-v3.8.0 | `26006e975b42666dae48fc90777aeaf9ad4be553` |
+| upgrade/upstream-v3.7.0 | `e25ebb5f43535832db664b1e7fc39dc4869c163a` |
+| upgrade/upstream-v3.8.0 | `e33a8f14299a2e2c5c59b4b098d22cc9e385b31a` |
+
+main、dependabot、generated-charts、l10n_main含未进入最新定制分支的独有提交，保留，不强行合并或删除。当前开发分支继续使用codex/upgrade-v3.11.0。
