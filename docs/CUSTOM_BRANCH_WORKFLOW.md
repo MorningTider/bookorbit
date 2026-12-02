@@ -4,13 +4,15 @@
 
 2026-12-01：长期定制开发分支统一为 `codex/bookorbit-custom`。当前已部署版本为3.11.0-10091，发布Tag为 `synology-v3.11.0-r10091`，完整证据见[3.11验收记录](UPGRADE_V3_11_0_ACCEPTANCE.md)。历史版本及分支清理见[发布记录](releases/README.md)。
 
+2026-12-02：当前私用正式版为3.11.0-10095，已恢复BookOrbit名称和原图标，详见[验收记录](BRANDING_RESTORE_20261202.md)。以上2026-12-01版本段落为历史记录。
+
 ## 当前分支状态
 
 - 上游仓库：`https://github.com/bookorbit/bookorbit.git`
 - 用户fork：`https://github.com/MorningTider/bookorbit.git`
 - 长期定制开发分支：`codex/bookorbit-custom`，包含原 `codex/upgrade-v3.11.0` 的全部代码、部署记录和发布清单。
 - 上游基线：`v3.11.0`，对应提交 `17ffd73efc41bfe7d471204799f5e4462a7c1b03`。
-- 生产应用源码：`382d16139212bb41167a2d6163c9ee1a8b105f50`。长期分支可以包含后续文档或开发提交，不能把分支最新提交自动视为已发布版本。
+- 生产应用源码：`f2283c06b22d6160c636b8f3a1814c998b2dae35`。长期分支可以包含后续文档或开发提交，不能把分支最新提交自动视为已发布版本。
 - `main`及其他含独有提交的分支保留，不强推覆盖，不视为当前定制开发入口。
 
 ## 日常开发

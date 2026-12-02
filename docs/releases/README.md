@@ -2,13 +2,15 @@
 
 这些Release用于标记已验收的定制代码版本，独立于官方v3.x Tag。正式Release不自动表示通用SPK已可公开分发，平台需读取附带清单中的就绪标记。
 
-| 版本         | GitHub Release                                                                                            | 状态                 |
-| ------------ | --------------------------------------------------------------------------------------------------------- | -------------------- |
-| 3.7.0-10044  | [synology-v3.7.0-r10044](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.7.0-r10044)   | 历史归档             |
-| 3.8.0-10059  | [synology-v3.8.0-r10059](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.8.0-r10059)   | 历史归档             |
-| 3.9.0-10085  | [synology-v3.9.0-r10085](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.9.0-r10085)   | 历史归档             |
-| 3.10.0-10089 | [synology-v3.10.0-r10089](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.10.0-r10089) | 历史归档             |
-| 3.11.0-10091 | [synology-v3.11.0-r10091](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.11.0-r10091) | 当前已测试并部署版本 |
+| 版本         | GitHub Release                                                                                            | 状态                                    |
+| ------------ | --------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 3.7.0-10044  | [synology-v3.7.0-r10044](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.7.0-r10044)   | 历史归档                                |
+| 3.8.0-10059  | [synology-v3.8.0-r10059](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.8.0-r10059)   | 历史归档                                |
+| 3.9.0-10085  | [synology-v3.9.0-r10085](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.9.0-r10085)   | 历史归档                                |
+| 3.10.0-10089 | [synology-v3.10.0-r10089](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.10.0-r10089) | 历史归档                                |
+| 3.11.0-10091 | [synology-v3.11.0-r10091](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.11.0-r10091) | 已部署历史修订                          |
+| 3.11.0-10093 | [synology-v3.11.0-r10093](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.11.0-r10093) | 目录防错历史修订                        |
+| 3.11.0-10095 | [synology-v3.11.0-r10095](https://github.com/MorningTider/bookorbit/releases/tag/synology-v3.11.0-r10095) | 当前已测试并部署版本，恢复BookOrbit标识 |
 
 历史Tag固定在实际打包提交，应用构建源码单列记录；不重写官方Tag，不同版重建不得覆盖同版产物。现有SPK不作为本次公开Release附件。
 
