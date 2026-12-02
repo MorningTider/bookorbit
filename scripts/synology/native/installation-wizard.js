@@ -1,6 +1,6 @@
 SYNO.SDS.PkgManApp.Custom.JsonpLoader.load({
   default: {
-    name: "tingyu_install",
+    name: "bookorbit_install",
     render: {
       props: { ...SYNO.SDS.PkgManApp.Custom.useHook.props },
       setup(props) {
@@ -52,7 +52,7 @@ SYNO.SDS.PkgManApp.Custom.JsonpLoader.load({
           checkState,
           getNext: hook.getNext,
           getValues: () => ({ ...values }),
-          headline: chinese ? "听雨书库初始化" : "Tingyu Library setup",
+          headline: chinese ? "BookOrbit 初始化" : "BookOrbit setup",
           description: chinese
             ? "请先创建专用空数据库及非管理员应用账号，并在DSM中授予套件账号访问书库的权限。升级已有实例会保留原设置。"
             : "Create a dedicated empty database and restricted application role first. Grant the package account library access in DSM. Existing installations retain their settings.",
