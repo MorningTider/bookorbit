@@ -8,9 +8,6 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { lucideIconsPlugin } from './build/vite-plugin-lucide-icons'
 
-const customDistribution = process.env.VITE_CUSTOM_DISTRIBUTION === 'synology'
-const applicationName = customDistribution ? '听雨书库' : 'BookOrbit'
-
 const apiAgent = new Agent({ keepAlive: true })
 /** Lets a second dev client point at a throwaway API instance, so restart testing leaves the main stack alone. */
 const apiTarget = process.env.BOOKORBIT_API_TARGET ?? 'http://localhost:6262'
@@ -25,13 +22,6 @@ export default defineConfig({
     __VUE_I18N_LEGACY_API__: false,
   },
   plugins: [
-    {
-      name: 'custom-distribution-title',
-      transformIndexHtml: (html) =>
-        customDistribution
-          ? html.replaceAll('content="BookOrbit"', 'content="听雨书库"').replace('<title>BookOrbit</title>', '<title>听雨书库</title>')
-          : html,
-    },
     vue(),
     vueDevTools(),
     tailwindcss(),
@@ -49,8 +39,8 @@ export default defineConfig({
         'maskable-icon-512x512.png',
       ],
       manifest: {
-        name: applicationName,
-        short_name: applicationName,
+        name: 'BookOrbit',
+        short_name: 'BookOrbit',
         description: 'Your personal book library and reading space',
         theme_color: '#1e1e18',
         background_color: '#fafaf8',

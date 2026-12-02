@@ -114,7 +114,7 @@ def build(stage,report,output,revision=10000,production_report=None,private_stab
         if production_report:
             fields.update(displayname='BookOrbit',description='Private native production migration candidate. Requires explicit production configuration.',description_chs='BookOrbit 原生生产迁移候选，需显式生产配置。')
         if stable_policy:stable_policy.apply_info(fields)
-        fields.update(displayname='听雨书库',description='Tingyu Library, a modified BookOrbit native Synology edition.',description_chs='听雨书库，基于BookOrbit修改的群晖原生版。')
+        fields.update(displayname='BookOrbit',description='BookOrbit native Synology edition.',description_chs='BookOrbit 群晖原生定制版。')
         (outer/'INFO').write_text(''.join(key+'='+json.dumps(value,ensure_ascii=False)+'\n' for key,value in fields.items()))
         for name in ['PACKAGE_ICON.PNG','PACKAGE_ICON_256.PNG']:shutil.copyfile(here/'spk'/name,outer/name)
         output.mkdir(parents=True)
