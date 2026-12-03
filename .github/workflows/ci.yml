@@ -4,8 +4,6 @@ run-name: >-
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "17 4 * * *"
   pull_request:
     branches: [main]
   push:
