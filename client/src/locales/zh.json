@@ -770,6 +770,11 @@
         "profile": "个人信息",
         "preferences": "首选项",
         "security": "安全和访问"
+      },
+      "achievementReset": {
+        "title": "重置成就",
+        "action": "重置",
+        "dialogTitle": "是否重置成就？"
       }
     },
     "magicLinks": {

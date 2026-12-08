@@ -5,6 +5,7 @@ export const AI_PRESET_IDS = [
   "anthropic",
   "gemini",
   "openrouter",
+  "deepseek",
   "opencodezen",
   "opencodego",
   "cliproxyapi",
@@ -74,6 +75,16 @@ export const AI_PRESETS: Record<AiPresetId, AiPreset> = {
     ],
     modelLabel: "model",
     warning: true,
+  },
+  deepseek: {
+    id: "deepseek",
+    name: "DeepSeek",
+    baseUrl: "https://api.deepseek.com",
+    apiType: "openai-chat",
+    keyOptional: false,
+    headers: [],
+    modelLabel: "model",
+    warning: false,
   },
   opencodezen: {
     id: "opencodezen",
@@ -238,6 +249,8 @@ export function normaliseAiBaseUrl(raw: string, apiType: AiApiType): string {
     path = apiType === "anthropic-messages" ? `${openCodePrefix}/anthropic` : `${openCodePrefix}/openai/v1`;
   } else if (apiType === "anthropic-messages") {
     path = path.replace(/\/v1$/i, "");
+  } else if (host === "api.deepseek.com" && apiType === "openai-chat" && /^(?:\/v1)?$/i.test(path)) {
+    path = "";
   } else if (host === "generativelanguage.googleapis.com") {
     path = "/v1beta/openai";
   } else if (isAzureHost(host)) {
@@ -308,6 +321,8 @@ export function detectAiConnection(raw: string): AiUrlDetection | null {
     preset = "azure";
   } else if (host === "openrouter.ai") {
     preset = "openrouter";
+  } else if (host === "api.deepseek.com") {
+    preset = "deepseek";
   } else {
     preset = PORT_PRESETS[url.port] ?? "other";
   }
