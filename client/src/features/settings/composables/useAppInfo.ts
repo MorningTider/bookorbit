@@ -1,7 +1,7 @@
 import { i18n } from '@/i18n'
 import { ref } from 'vue'
 
-import type { AppInfoResponse, ServerFeature, StoryGuidesAppInfo } from '@bookorbit/types'
+import type { AppInfoResponse, ReadAloudAppInfo, ServerFeature, StoryGuidesAppInfo } from '@bookorbit/types'
 
 import { api } from '@/lib/api'
 
@@ -13,6 +13,8 @@ const maxUploadSizeMb = ref(500)
 const features = ref<readonly ServerFeature[]>([])
 /** Absent on servers without story guides. */
 const storyGuides = ref<StoryGuidesAppInfo | null>(null)
+/** Absent on servers older than the field. */
+const readAloud = ref<ReadAloudAppInfo | null>(null)
 const loaded = ref(false)
 const isLoading = ref(false)
 const error = ref<string | null>(null)
@@ -32,6 +34,7 @@ async function fetchAppInfo(): Promise<void> {
     maxUploadSizeMb.value = data.maxUploadSizeMb ?? 500
     features.value = Array.isArray(data.features) ? data.features : []
     storyGuides.value = data.storyGuides ?? null
+    readAloud.value = data.readAloud ?? null
     loaded.value = true
   } catch (e) {
     error.value = e instanceof Error ? e.message : i18n.global.t('customUi.fallbackErrors.failedToLoadAppInfo')
@@ -65,6 +68,7 @@ export function useAppInfo() {
     maxUploadSizeMb,
     features,
     storyGuides,
+    readAloud,
     loaded,
     isLoading,
     error,

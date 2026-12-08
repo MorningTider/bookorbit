@@ -142,6 +142,7 @@ function makeService(
   const bookRepo = {
     findCards: vi.fn(),
     countWhere: vi.fn(),
+    countBooksAndWorks: vi.fn(),
     countFormatFacets: vi.fn(),
     findPatternMetadataByBookIds: vi.fn(),
     findLibraryIdsByBookIds: vi.fn(),
@@ -291,6 +292,7 @@ function makeService(
     getBookIdsWithLockedField: vi.fn().mockResolvedValue(new Set()),
     getLockedFieldsMap: vi.fn().mockResolvedValue(new Map()),
     replaceLockedFields: vi.fn().mockResolvedValue([]),
+    bulkReplaceLockedFields: vi.fn().mockResolvedValue(undefined),
   };
   const userBookStatusService = {
     autoUpdate: vi.fn().mockResolvedValue(undefined),
@@ -336,6 +338,7 @@ function makeService(
   const selfWriteRegistry = new SelfWriteRegistry();
   const fileLocks = new FileLockService();
   const readingEvents = new ReadingAttemptEventsService();
+  const bookChanges = { notify: vi.fn() };
 
   const service = new BookService(
     { beginFileWrites: vi.fn().mockResolvedValue(null) } as never,
@@ -369,10 +372,17 @@ function makeService(
     undefined,
     overrides.metadataExtraction as never,
     overrides.positionConverter as never,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    bookChanges as never,
   );
 
   return {
     service,
+    bookChanges,
     readingEvents,
     bookRepo,
     libraryService,
@@ -2493,7 +2503,7 @@ describe('BookService', () => {
     });
 
     it('updateMetadataLocks replaces lock state and returns updated detail', async () => {
-      const { service, bookMetadataLockService } = makeService();
+      const { service, bookMetadataLockService, bookChanges } = makeService();
       const user = makeUser();
       vi.spyOn(service, 'verifyBookAccess').mockResolvedValue(undefined);
       const detailSpy = vi.spyOn(service, 'getDetail').mockResolvedValue({ id: 5, lockedFields: ['title'] } as never);
@@ -2504,6 +2514,19 @@ describe('BookService', () => {
       expect(bookMetadataLockService.replaceLockedFields).toHaveBeenCalledWith(5, ['title', 'title']);
       expect(detailSpy).toHaveBeenCalledWith(5, user);
       expect(result).toEqual({ id: 5, lockedFields: ['title'] });
+      expect(bookChanges.notify).toHaveBeenCalledExactlyOnceWith({ bookIds: [5] });
+    });
+
+    it('bulkSetMetadataLock reports every book as one change', async () => {
+      const { service, bookRepo, bookChanges } = makeService();
+      bookRepo.findLibraryIdsByBookIds.mockResolvedValue([
+        { id: 5, libraryId: 1 },
+        { id: 6, libraryId: 1 },
+      ]);
+
+      await service.bulkSetMetadataLock([5, 6], true, makeUser());
+
+      expect(bookChanges.notify).toHaveBeenCalledExactlyOnceWith({ bookIds: [5, 6] });
     });
   });
 
@@ -2978,7 +3001,9 @@ describe('BookService', () => {
 
       const result = await service.deleteBooks([3, 4], user);
 
-      expect(libraryService.verifyAccess).toHaveBeenCalledTimes(2);
+      expect(libraryService.verifyAccessLevel).toHaveBeenCalledTimes(2);
+      expect(libraryService.verifyAccessLevel).toHaveBeenCalledWith(user, 7, 'editor');
+      expect(libraryService.verifyAccessLevel).toHaveBeenCalledWith(user, 9, 'editor');
       expect(bookRepo.deleteByIdsAndInvalidateScanState).toHaveBeenCalledWith([3, 4]);
       expect(mockRm).toHaveBeenCalledWith('/tmp/books/covers/3', { recursive: true, force: true });
       expect(mockRm).toHaveBeenCalledWith('/tmp/books/covers/4', { recursive: true, force: true });
@@ -3230,13 +3255,15 @@ describe('BookService', () => {
       expect(mockRm).toHaveBeenCalledWith('/path/to/data/covers/3', { recursive: true, force: true });
     });
 
-    it('does not mutate any files or records when library access is denied', async () => {
+    it('does not mutate any files or records when one selected library grants viewer access only', async () => {
       const { service, bookRepo, libraryService } = makeService();
       bookRepo.findLibraryIdsByBookIds.mockResolvedValue([
         { id: 3, libraryId: 7 },
         { id: 4, libraryId: 9 },
       ]);
-      libraryService.verifyAccess.mockRejectedValue(new ForbiddenException());
+      libraryService.verifyAccessLevel.mockImplementation((_user: RequestUser, libraryId: number) =>
+        libraryId === 9 ? Promise.reject(new ForbiddenException()) : Promise.resolve(),
+      );
       await expect(service.deleteBooks([3, 4], makeUser())).rejects.toBeInstanceOf(ForbiddenException);
       expect(bookRepo.findDeletionFiles).not.toHaveBeenCalled();
       expect(bookRepo.deleteByIdsAndInvalidateScanState).not.toHaveBeenCalled();
@@ -3409,10 +3436,10 @@ describe('BookService', () => {
         await expect(service.deleteMissingBookRecords([3], makeUser())).resolves.toMatchObject({ total: 1 });
       });
 
-      it('does not delete anything when library access is denied', async () => {
+      it('does not delete anything when editor access is denied', async () => {
         const { service, bookRepo, libraryService } = makeService();
         bookRepo.findLibraryIdsByBookIds.mockResolvedValue([{ id: 3, libraryId: 7 }]);
-        libraryService.verifyAccess.mockRejectedValue(new ForbiddenException());
+        libraryService.verifyAccessLevel.mockRejectedValue(new ForbiddenException());
 
         await expect(service.deleteMissingBookRecords([3], makeUser())).rejects.toBeInstanceOf(ForbiddenException);
         expect(bookRepo.deleteByIdsAndInvalidateScanState).not.toHaveBeenCalled();
@@ -3513,6 +3540,26 @@ describe('BookService', () => {
           updatedAt: new Date('2026-01-04T00:00:00.000Z'),
         },
       ]);
+    });
+  });
+
+  describe('saveProgress - book changes', () => {
+    it.each([
+      ['the first page', null, 2, true],
+      ['a page turn', 40, 41, false],
+      ['the last page', 98, 100, true],
+      ['starting over', 100, 0, true],
+      ['opening an unread book', 0, 0, false],
+    ])('reports %s (%s to %s) as a change: %s', async (_label, before, after, reported) => {
+      const { service, bookRepo, libraryService, bookChanges } = makeService();
+      const user = makeUser();
+      bookRepo.findFileById.mockResolvedValue({ id: 7, bookId: 10, libraryId: 1, absolutePath: '/books/a.pdf', format: 'pdf' });
+      bookRepo.findProgress.mockResolvedValue(before === null ? null : { percentage: before });
+      libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 1, markAsFinishedPercentComplete: 99 });
+
+      await service.saveProgress(user.id, 7, { percentage: after } as never, user);
+
+      expect(bookChanges.notify.mock.calls).toEqual(reported ? [[{ userId: user.id }]] : []);
     });
   });
 
@@ -6281,11 +6328,17 @@ describe('BookService', () => {
   describe('facetsForLibrary', () => {
     type WhereToken = { filter: GroupRule | undefined; q: string | undefined };
 
-    function makeFacetService(counts: { total?: number; libraryTotal?: number } = {}) {
+    type Counts = { bookCount: number; workCount: number };
+
+    function makeFacetService(counts: { matching?: Counts; library?: Counts } = {}) {
       const harness = makeService();
       harness.queryBuilder.buildWhere.mockImplementation(((filter: GroupRule | undefined, ctx: { q?: string }) => ({ filter, q: ctx.q })) as never);
-      harness.bookRepo.countWhere.mockImplementation((where: WhereToken) =>
-        Promise.resolve(where.filter === undefined && where.q === undefined ? (counts.libraryTotal ?? 40) : (counts.total ?? 12)),
+      harness.bookRepo.countBooksAndWorks.mockImplementation((where: WhereToken) =>
+        Promise.resolve(
+          where.filter === undefined && where.q === undefined
+            ? (counts.library ?? { bookCount: 40, workCount: 33 })
+            : (counts.matching ?? { bookCount: 12, workCount: 9 }),
+        ),
       );
       harness.bookRepo.countFormatFacets.mockResolvedValue([]);
       return harness;
@@ -6316,10 +6369,10 @@ describe('BookService', () => {
       expect(queryBuilder.buildWhere).toHaveBeenCalledWith(filter, { ...scope, q: 'dune' });
       expect(queryBuilder.buildWhere).toHaveBeenCalledWith(undefined, scope);
       expect(queryBuilder.buildWhere).toHaveBeenCalledTimes(2);
-      expect(bookRepo.countWhere).toHaveBeenCalledWith({ filter, q: 'dune' });
-      expect(bookRepo.countWhere).toHaveBeenCalledWith({ filter: undefined, q: undefined });
+      expect(bookRepo.countBooksAndWorks).toHaveBeenCalledWith({ filter, q: 'dune' });
+      expect(bookRepo.countBooksAndWorks).toHaveBeenCalledWith({ filter: undefined, q: undefined });
       expect(bookRepo.countFormatFacets).toHaveBeenCalledWith({ filter, q: 'dune' }, BOOK_FILTER_FORMATS);
-      expect(result).toEqual({ total: 12, libraryTotal: 40, formats: [] });
+      expect(result).toEqual({ total: 12, libraryTotal: 40, workTotal: 9, libraryWorkTotal: 33, formats: [] });
     });
 
     it('leaves content filters off for superusers', async () => {
@@ -6346,7 +6399,7 @@ describe('BookService', () => {
       const stripped: GroupRule = { type: 'group', join: 'AND', rules: [unreadRule, nested] };
       expect(queryBuilder.buildWhere).toHaveBeenCalledWith(filter, expect.objectContaining({ q: 'dune' }));
       expect(queryBuilder.buildWhere).toHaveBeenCalledWith(stripped, expect.objectContaining({ q: 'dune' }));
-      expect(bookRepo.countWhere).toHaveBeenCalledWith({ filter, q: 'dune' });
+      expect(bookRepo.countBooksAndWorks).toHaveBeenCalledWith({ filter, q: 'dune' });
       expect(bookRepo.countFormatFacets).toHaveBeenCalledWith({ filter: stripped, q: 'dune' }, BOOK_FILTER_FORMATS);
       expect(filter.rules).toHaveLength(4);
     });
@@ -6358,7 +6411,7 @@ describe('BookService', () => {
       await service.facetsForLibrary(makeUser(), 7, facetQuery(filter));
 
       expect(queryBuilder.buildWhere).toHaveBeenCalledTimes(2);
-      expect(bookRepo.countWhere).toHaveBeenCalledWith({ filter, q: undefined });
+      expect(bookRepo.countBooksAndWorks).toHaveBeenCalledWith({ filter, q: undefined });
       expect(bookRepo.countFormatFacets).toHaveBeenCalledWith({ filter, q: undefined }, BOOK_FILTER_FORMATS);
     });
 
@@ -6395,40 +6448,40 @@ describe('BookService', () => {
       await service.facetsForLibrary(makeUser(), 7, facetQuery(filter, 'dune'));
 
       expect(queryBuilder.buildWhere).toHaveBeenCalledWith(undefined, expect.objectContaining({ q: 'dune' }));
-      expect(bookRepo.countWhere).toHaveBeenCalledWith({ filter, q: 'dune' });
+      expect(bookRepo.countBooksAndWorks).toHaveBeenCalledWith({ filter, q: 'dune' });
       expect(bookRepo.countFormatFacets).toHaveBeenCalledWith({ filter: undefined, q: 'dune' }, BOOK_FILTER_FORMATS);
     });
 
-    it('sorts formats by count then name and omits empty ones', async () => {
+    it('sorts formats by works, then books, then name, and omits empty ones', async () => {
       const { service, bookRepo } = makeFacetService();
       bookRepo.countFormatFacets.mockResolvedValue([
-        { format: 'epub:readalong', count: 4 },
-        { format: 'pdf', count: 3 },
-        { format: 'epub', count: 7 },
-        { format: 'cbz', count: 0 },
-        { format: 'mobi', count: 3 },
-        { format: 'azw3', count: 1 },
+        { format: 'epub:readalong', count: 4, workCount: 4 },
+        { format: 'pdf', count: 3, workCount: 3 },
+        { format: 'epub', count: 7, workCount: 3 },
+        { format: 'cbz', count: 0, workCount: 0 },
+        { format: 'mobi', count: 3, workCount: 3 },
+        { format: 'azw3', count: 1, workCount: 1 },
       ]);
 
       const result = await service.facetsForLibrary(makeUser(), 7, facetQuery({ type: 'group', join: 'AND', rules: [unreadRule] }));
 
       expect(result.formats).toEqual([
-        { format: 'epub', count: 7 },
-        { format: 'epub:readalong', count: 4 },
-        { format: 'mobi', count: 3 },
-        { format: 'pdf', count: 3 },
-        { format: 'azw3', count: 1 },
+        { format: 'epub:readalong', count: 4, workCount: 4 },
+        { format: 'epub', count: 7, workCount: 3 },
+        { format: 'mobi', count: 3, workCount: 3 },
+        { format: 'pdf', count: 3, workCount: 3 },
+        { format: 'azw3', count: 1, workCount: 1 },
       ]);
     });
 
     it('reuses the total as the library total when neither a filter nor q narrows it', async () => {
-      const { service, queryBuilder, bookRepo } = makeFacetService({ total: 40 });
+      const { service, queryBuilder, bookRepo } = makeFacetService({ matching: { bookCount: 40, workCount: 33 } });
 
       const result = await service.facetsForLibrary(makeUser(), 7, facetQuery(undefined, '   '));
 
       expect(queryBuilder.buildWhere).toHaveBeenCalledTimes(1);
-      expect(bookRepo.countWhere).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({ total: 40, libraryTotal: 40, formats: [] });
+      expect(bookRepo.countBooksAndWorks).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({ total: 40, libraryTotal: 40, workTotal: 33, libraryWorkTotal: 33, formats: [] });
     });
 
     it('refuses before querying when the user cannot see the library', async () => {
@@ -6436,7 +6489,7 @@ describe('BookService', () => {
       libraryService.verifyAccess.mockRejectedValue(new ForbiddenException('No library access'));
 
       await expect(service.facetsForLibrary(makeUser(), 7, facetQuery(undefined))).rejects.toBeInstanceOf(ForbiddenException);
-      expect(bookRepo.countWhere).not.toHaveBeenCalled();
+      expect(bookRepo.countBooksAndWorks).not.toHaveBeenCalled();
       expect(bookRepo.countFormatFacets).not.toHaveBeenCalled();
     });
   });
@@ -6557,12 +6610,13 @@ describe('BookService', () => {
     it('reports the series-collapsed book total beside the card total', async () => {
       const { service, bookRepo } = makeService();
       vi.spyOn(BookQueryBuilder, 'hasSeriesSelectionFilter').mockReturnValue(false);
-      bookRepo.findCardsCollapsed.mockResolvedValue({ ...emptyCardQueryResult, total: 3, bookTotal: 7 });
+      bookRepo.findCardsCollapsed.mockResolvedValue({ ...emptyCardQueryResult, total: 3, workTotal: 7, bookTotal: 7 });
 
       const result = await service.executeBooksQuery(12, undefined, { pagination: { page: 0, size: 50 }, sort: [], collapseSeries: true });
 
       expect(result.total).toBe(3);
       expect(result.bookTotal).toBe(7);
+      expect(result).not.toHaveProperty('workTotal');
     });
 
     it('leaves bookTotal out and skips the link probe when no collapse flag is set', async () => {
@@ -6575,6 +6629,7 @@ describe('BookService', () => {
       expect(bookRepo.hasCollapsibleLinks).not.toHaveBeenCalled();
       expect(bookRepo.findCardsLinkCollapsed).not.toHaveBeenCalled();
       expect(result).not.toHaveProperty('bookTotal');
+      expect(result).not.toHaveProperty('workTotal');
     });
 
     it('runs the plain query and reports bookTotal = total when no link group has two matching members', async () => {
@@ -6590,6 +6645,7 @@ describe('BookService', () => {
       expect(bookRepo.findCardsLinkCollapsed).not.toHaveBeenCalled();
       expect(result.total).toBe(4);
       expect(result.bookTotal).toBe(4);
+      expect(result.workTotal).toBe(4);
     });
 
     it('folds linked books with the listing order when a link group matches twice', async () => {
@@ -6604,13 +6660,14 @@ describe('BookService', () => {
       expect(bookRepo.findCards).not.toHaveBeenCalled();
       expect(result.total).toBe(5);
       expect(result.bookTotal).toBe(6);
+      expect(result.workTotal).toBe(5);
     });
 
     it('folds links inside the series-collapsed query when both flags are set', async () => {
       const { service, bookRepo } = makeService();
       vi.spyOn(BookQueryBuilder, 'hasSeriesSelectionFilter').mockReturnValue(false);
       bookRepo.hasCollapsibleLinks.mockResolvedValue(true);
-      bookRepo.findCardsCollapsed.mockResolvedValue({ ...emptyCardQueryResult, total: 2, bookTotal: 5 });
+      bookRepo.findCardsCollapsed.mockResolvedValue({ ...emptyCardQueryResult, total: 2, workTotal: 4, bookTotal: 5 });
 
       const result = await service.executeBooksQuery(12, undefined, {
         pagination: { page: 0, size: 50 },
@@ -6621,6 +6678,7 @@ describe('BookService', () => {
 
       expect(bookRepo.findCardsCollapsed).toHaveBeenCalledWith(expect.objectContaining({ collapseLinked: true }));
       expect(bookRepo.findCardsLinkCollapsed).not.toHaveBeenCalled();
+      expect(result.workTotal).toBe(4);
       expect(result.bookTotal).toBe(5);
     });
 
@@ -7536,6 +7594,20 @@ describe('BookService', () => {
   });
 
   describe('deleteFile', () => {
+    it('leaves the file and its record intact when editor access is denied', async () => {
+      const { service, bookRepo, libraryService } = makeService();
+      const user = makeUser();
+      bookRepo.findFileById.mockResolvedValue({ absolutePath: '/path/to/book.epub', bookId: 10, libraryId: 7 });
+      bookRepo.deleteBookFile = vi.fn();
+      libraryService.verifyAccessLevel.mockRejectedValue(new ForbiddenException());
+
+      await expect(service.deleteFile(100, user)).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(libraryService.verifyAccessLevel).toHaveBeenCalledWith(user, 7, 'editor');
+      expect(rm).not.toHaveBeenCalled();
+      expect(bookRepo.deleteBookFile).not.toHaveBeenCalled();
+    });
+
     it('deletes file on disk and updates db and marks missing if last file', async () => {
       const { service, bookRepo, libraryService } = makeService();
       const user = makeUser({ id: 1 });
@@ -7560,6 +7632,7 @@ describe('BookService', () => {
       expect(bookRepo.deleteBookFile).toHaveBeenCalledWith(fileId);
       expect(bookRepo.updateBookPrimaryFile).toHaveBeenCalledWith(10, null);
       expect(coverReconciler.enqueue).toHaveBeenCalledWith([10], { filesChanged: true });
+      expect((service as unknown as { bookChanges: { notify: unknown } }).bookChanges.notify).toHaveBeenCalledExactlyOnceWith({ bookIds: [10] });
     });
 
     it('elects new primary file if deleted file was primary and other files exist', async () => {

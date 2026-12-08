@@ -770,6 +770,23 @@
         "profile": "个人信息",
         "preferences": "首选项",
         "security": "安全和访问"
+      },
+      "achievementReset": {
+        "title": "重置成就",
+        "action": "重置",
+        "dialogTitle": "是否重置成就？",
+        "hint": "重新计算阅读成就，只统计指定日期起的阅读记录。",
+        "dialogDescription": "已获得的成就将清除，之后只统计起始日及之后的阅读。藏书量等与书库本身相关的成就会立即恢复。",
+        "startLegend": "开始统计",
+        "startTomorrow": "明天",
+        "startTomorrowHint": "今天及以前的记录均不计入，包括刚导入的记录。",
+        "startDate": "从某个日期开始",
+        "startDateHint": "统计所选日期当天及之后的阅读记录。",
+        "dateLabel": "统计起始日期",
+        "confirm": "重置成就",
+        "done": "已重置成就，将从 {date} 开始统计。",
+        "doneNoDate": "成就重置。",
+        "failed": "重置成就失败"
       }
     },
     "magicLinks": {
@@ -1903,7 +1920,12 @@
           "deleteFailed": "无法删除提供商。",
           "inUseTitle": "{name} 正在使用中",
           "inUseSlots": "{count, plural, one {{slots}模型用途正在使用此提供商，请先更换提供商再删除。} other {{slots}模型用途正在使用此提供商，请先更换提供商再删除。}}",
-          "goToModels": "前往模型设置"
+          "goToModels": "前往模型设置",
+          "statusQuota": "配额已用完",
+          "quotaUntil": "{model}：配额已用完直至{time}。",
+          "quotaChecking": "{model}：配额已用完。每 15 分钟再次检查一次。",
+          "testQuota": "{name} 已响应，但额度已经用完。请求会等到额度重置后继续。",
+          "testQuotaUntil": "{name} 已响应，但额度已用完。请求会等到 {time} 后继续。"
         },
         "models": {
           "title": "模型",
@@ -2358,7 +2380,9 @@
           "provider-error": "提供商返回错误。",
           "no-image-input": "此模型不支持图片识别。拍照识书需要支持图片的模型，阅读指南没有此要求。",
           "effort-rejected": "模型拒绝了所选推理强度，请选择其他等级或“自动”。",
-          "unknown": "提供商返回错误。"
+          "unknown": "提供商返回错误。",
+          "quota": "提供商的配额已用完。请求等待直至其重置。",
+          "quotaUntil": "提供商的额度已用完，请求会等到 {time} 后继续。"
         }
       }
     },
@@ -3930,7 +3954,8 @@
           "manyAuthors": "五位作者",
           "audiobook": "音频簿",
           "standalone": "无丛书",
-          "multipleSeries": "两个编号不同的系列"
+          "multipleSeries": "两个编号不同的系列",
+          "comicIssue": "漫画第2卷"
         },
         "previewingCase": "正在预览：{case}",
         "showComplete": "显示完整结果",
@@ -3947,7 +3972,9 @@
         "renameNote": "磁盘上已有的书籍会保留其路径。启用了文件重命名的书库将在下次保存书籍详情时应用此模式：{libraries}。",
         "tokenFirstPublishedYear": "作品首次出版年份",
         "tokenIndexedSeries": "按位置选择系列名称。[0]表示主要系列，[1]表示第二个系列。",
-        "tokenIndexedSeriesIndex": "所选系列中的图书序号，前面补零"
+        "tokenIndexedSeriesIndex": "所选系列中的图书序号，前面补零",
+        "tokenIndexedVolume": "所选系列的卷号，前面补零",
+        "tokenVolume": "章节或期刊所属的卷号，前面补零"
       },
       "kobo": {
         "title": "Kobo 同步",
@@ -4872,9 +4899,36 @@
             "credentialNone": "无",
             "trustWarning": "插件在 BookOrbit 内部运行,可以访问你的数据库、书库文件和加密密钥。只从你信任的来源安装,并先阅读其内容。",
             "sectionTitle": "插件",
-            "removeUnusedWarning": "该插件将从服务器上永久删除。"
+            "removeUnusedWarning": "该插件将从服务器上永久删除。",
+            "checkNow": "立即查看",
+            "checkNowAria": "立即检查 {label} 的更新",
+            "checkAndInstall": "检查并安装",
+            "checkAndInstallAria": "检查并安装 {label} 的最新更新",
+            "installVersion": "安装{version}",
+            "installVersionAria": "安装 {label} 的 {version} 更新",
+            "checkedAt": "已检查 {time}",
+            "checkedCurrent": "{label} 已是最新版本。",
+            "checkedAvailable": "{label} 版本 {version} 现已推出。",
+            "checkedCustom": "{label} 是定制版本，因此无需安装任何内容。"
           },
-          "posture": "BookOrbit 不提供也不认可任何索引器来源。这里的每个来源都由你自己配置，你需要对自己通过它搜索和下载的内容负责。"
+          "posture": "BookOrbit 不提供也不认可任何索引器来源。这里的每个来源都由你自己配置，你需要对自己通过它搜索和下载的内容负责。",
+          "account": {
+            "hint": "账号信息由来源提供，打开此页面时读取。",
+            "refresh": "刷新账号信息",
+            "loading": "正在读取账号信息…",
+            "failed": "来源未返回账号信息：{error}",
+            "failedNoReason": "来源未返回账号信息。",
+            "className": "等级",
+            "vipUntil": "VIP 直至 {date}",
+            "unsatisfied": "未满足做种要求的种子",
+            "unsatisfiedOf": "{count} / {limit}",
+            "atLimit": "已达上限。部分种子完成做种前，来源会拒绝新的下载。",
+            "nearLimit": "接近上限。达到上限后，来源会拒绝新的下载。",
+            "freeleechTokens": "免费流量券",
+            "bonusPoints": "奖励积分",
+            "ratio": "分享率",
+            "checkedAt": "阅读 {time}"
+          }
         },
         "managers": {
           "add": "添加 Prowlarr",
@@ -5052,7 +5106,8 @@
           "access": "访问权限",
           "seeding": "做种",
           "availability": "可用性",
-          "behaviour": "行为"
+          "behaviour": "行为",
+          "account": "帐户"
         },
         "continueWithType": "继续",
         "external": "外部储存",
@@ -5246,7 +5301,8 @@
       "closest": "最接近解锁的",
       "allInProgress": "所有的 {count}",
       "tierOfSet": "层 {tier} 共 {set}",
-      "nothingCounting": "还没有任何正在给奖牌打算。"
+      "nothingCounting": "还没有任何正在给奖牌打算。",
+      "countingFrom": "从{date}开始计数"
     },
     "shelf": {
       "tiers": "{earned} / {total}",
@@ -6044,7 +6100,9 @@
         "syncKoboBody": "在设备上做的标注会在下次同步时传来。",
         "syncKoreader": "同步 KOReader",
         "syncKoreaderBody": "插件会上传带位置的批注。",
-        "goToLibrary": "前往书库"
+        "goToLibrary": "前往书库",
+        "importFile": "导入文件",
+        "importFileBody": "从 CSV 或 JSON 文件引入突出显示。"
       },
       "toast": {
         "movedToTrash": "移动到回收站",
@@ -6113,7 +6171,8 @@
       "web": "网页",
       "koreader": "KOReader",
       "kobo": "Kobo",
-      "bookorbit": "BookOrbit"
+      "bookorbit": "BookOrbit",
+      "import": "导入"
     },
     "colors": {
       "yellow": "黄色",
@@ -6128,7 +6187,96 @@
       "gray": "灰色"
     },
     "textUnavailable": "此划线的正文暂不可用",
-    "pageNote": "第{page}页的笔记"
+    "pageNote": "第{page}页的笔记",
+    "import": {
+      "title": "导入高亮",
+      "reviewTitle": "审核导入",
+      "description": "从 BookOrbit 导出或相同布局的任何文件",
+      "drop": "将文件拖放到此处，或单击选择",
+      "chooseFile": "选择文件",
+      "fileTypes": "CSV 或 JSON",
+      "columns": "专栏",
+      "required": "必填",
+      "optional": "选修的",
+      "template": "下载模板",
+      "reading": "读取文件",
+      "checking": "{total, plural, other {寻找#的书籍}}",
+      "checkedOf": "{done} {total}",
+      "fileTotals": "{highlights, plural, other {#高亮}} 于 {books, plural, other {#书籍}}",
+      "skippedRows": "{count, plural, other {# 行没有书籍或文本}}",
+      "alreadyHere": "{count} 已经在这里",
+      "restore": "{count, plural, other {恢复#删除的高亮}}",
+      "show": "展示",
+      "filters": {
+        "all": "全部",
+        "need": "需要一本书",
+        "needShort": "无匹配结果",
+        "check": "校验",
+        "ready": "准备好",
+        "none": "没什么新意",
+        "skip": "被排除在外"
+      },
+      "headers": {
+        "file": "在文件中",
+        "book": "在 BookOrbit 中预订",
+        "highlights": "高亮",
+        "found": "在文中发现",
+        "status": "地位"
+      },
+      "status": {
+        "need": "需要一本书",
+        "fewFound": "发现的很少",
+        "noPlaces": "没有地方",
+        "ready": "准备好",
+        "none": "没什么新意",
+        "skip": "被排除在外",
+        "pending": "检查中"
+      },
+      "newOf": "{fresh} 新款 {total}",
+      "foundOf": "{found} {total}",
+      "notInFormat": "尚未包含在 {format} 文件中",
+      "noFile": "该书没有文件",
+      "unreadable": "无法读取文件",
+      "pickBook": "选择一本书",
+      "possibleBooks": "{count, plural, other {# 可能的书}}",
+      "notImporting": "不导入",
+      "pickFor": "为{title}选择一本书",
+      "changeBook": "{book}，适用于{title}。换本书",
+      "detail": {
+        "noMatch": "{count, plural, other {#高亮，不匹配}}",
+        "possible": "{count, plural, other {#高亮}}、{books, plural, other {# 可能的书}}",
+        "allHere": "{count, plural, other {所有 # 都已在这里}}",
+        "noPlaces": "{count, plural, other {#高亮，没地方}}",
+        "allFound": "{count, plural, other {#高亮，全部找到}}",
+        "someFound": "找到{count, plural, other {#高亮}}、{found}"
+      },
+      "picker": {
+        "search": "搜索书库",
+        "several": "{count, plural, other {# 书籍与标题和作者相符}}",
+        "closest": "最近的书库",
+        "results": "搜索结果",
+        "empty": "未找到书籍。",
+        "failed": "搜索失败，请重试。",
+        "byline": "{author}、{year}",
+        "found": "找到 {total} 的 {found}",
+        "skip": "{count, plural, other {不要导入这些 # 高亮}}"
+      },
+      "summary": "{highlights, plural, other {#高亮}} 来自 {books, plural, other {#书籍}}。",
+      "withoutPlace": "{count, plural, other {# 在他们的书中没有位置。}}",
+      "leftOut": "{count, plural, other {# 没有匹配的书籍将被排除。}}",
+      "submit": "{count, plural, other {进口#高亮}}",
+      "nothing": "没有什么可导入的",
+      "noRows": "这里没有书。",
+      "tooLarge": "文件大于 {size}。",
+      "readFailed": "无法读取该文件。再试一次。",
+      "running": "导入高亮",
+      "runningOf": "{done}之{total}书籍",
+      "done": "{count, plural, =0 {没有什么新的东西可以导入} other {进口#高亮}}",
+      "doneBooks": "{count, plural, other {来自#书籍。}}",
+      "reviewThem": "去核查",
+      "stopped": "{count, plural, =0 {导入未开始} other {# 高亮后导入停止}}",
+      "stoppedHint": "再次导入相同的文件以添加其余部分。没有添加两次。"
+    }
   },
   "audit": {
     "pageTitle": "审计日志",
@@ -6435,7 +6583,12 @@
       "AiSpeedsReset": "重置 AI 模型速度",
       "AiPrivacyConfirm": "确认 AI 隐私说明",
       "AuthorBulkMetadataRefresh": "刷新作者元数据",
-      "BulkRunCancel": "取消批量操作"
+      "BulkRunCancel": "取消批量操作",
+      "BookBulkReadAloud": "排队朗读所选书籍",
+      "BookBulkStoryGuide": "精选书籍的排队阅读指南",
+      "StoryGuideExport": "导出阅读指南",
+      "StoryGuideImport": "导入阅读指南",
+      "StoryGuideRestore": "放回阅读指南"
     },
     "views": {
       "label": "显示",
@@ -7028,7 +7181,8 @@
         "resume": "继续",
         "readAgain": "重新阅读",
         "listenAgain": "重新收听"
-      }
+      },
+      "selectBook": "选择 {title}"
     },
     "file": {
       "primary": "主要的",
@@ -7078,7 +7232,13 @@
       "sendViaEmail": "通过电子邮件发送",
       "rate": "评分 {star}",
       "openAs": "以 {format} 格式打开",
-      "openReadAlong": "打开跟读 EPUB"
+      "openReadAlong": "打开跟读 EPUB",
+      "organize": "组织",
+      "create": "创建",
+      "storyGuide": "阅读指南...",
+      "readAloud": "大声朗读...",
+      "buildStoryGuide": "构建阅读指南...",
+      "createReadAloud": "创建朗读..."
     },
     "refreshMetadata": {
       "success": "元数据已刷新",
@@ -7737,7 +7897,11 @@
           "editAria": "编辑个人评论",
           "placeholder": "私人评论",
           "clearAria": "清除个人评论",
-          "cancelEditAria": "取消个人评论编辑"
+          "cancelEditAria": "取消个人评论编辑",
+          "read": "阅读评论",
+          "add": "添加个人书评",
+          "updated": "更新{date}",
+          "saveFailed": "无法保存个人评论。"
         },
         "editCover": "编辑封面",
         "viewCover": "查看更大封面",
@@ -9727,7 +9891,10 @@
           "couldNotBuild": "无法生成故事导读。",
           "language": "故事指南支持的图书语言为：{languages}。暂不支持本书的语言。",
           "languageNamed": "本书语言为{language}。故事指南支持的语言为：{languages}。",
-          "languageUnsupported": "故事指南暂不支持本书的语言。"
+          "languageUnsupported": "故事指南暂不支持本书的语言。",
+          "pausedQuota": "已暂停：AI提供商的配额已用完。重置后会再次恢复。",
+          "pausedQuotaUntil": "暂停直至{time}：AI提供商的配额用完。",
+          "quotaGaveUp": "已停止：AI 提供商的配额用完时间过长。"
         },
         "actions": {
           "build": "生成故事导读",
@@ -9738,7 +9905,13 @@
           "resume": "恢复",
           "cancelBuild": "取消生成",
           "dismiss": "关闭",
-          "delete": "删除故事导读"
+          "delete": "删除故事导读",
+          "useOffer": "使用另一份指南",
+          "skipOffer": "不适用于此副本",
+          "restore": "把它放回去",
+          "export": "导出",
+          "import": "导入",
+          "decideImport": "决定进口"
         },
         "confirm": {
           "estimate": "{count, plural, one {约 # 分钟。} other {约 # 分钟。}}",
@@ -9764,14 +9937,203 @@
           "keepBuilding": "继续生成",
           "continueTitle": "继续生成？",
           "continueBodyCost": "本次生成已花费{cost}，达到预计费用的三倍。继续后最多再花费{cost}，随后将再次询问。",
-          "continueBody": "本次生成消耗的 AI 预算远超预期。继续后最多再消耗同等预算，随后将再次询问。"
+          "continueBody": "本次生成消耗的 AI 预算远超预期。继续后最多再消耗同等预算，随后将再次询问。",
+          "rebuildBodyCopies": "为所有阅读本书的人替换每本包含该书的指南。为每个人所做的修复都会被保留。",
+          "rebuildBodyThisCopy": "以整个构建为代价，单独构建此副本的指南。它取代了来自另一副本的那个。为每个人所做的修复都会被保留。",
+          "rebuildBodyImported": "以整个构建为代价构建一个新指南。对于每一个阅读本书的人来说，它都会取代进口的。为每个人所做的修复都会被保留。",
+          "deleteBodyCopies": "{count, plural, other {每个读过这本书的人都会失去它，在这个副本和 # 其他副本上。}}",
+          "deleteBodyCopiesStopsBuild": "{count, plural, other {每个读过这本书的人都会失去它，在这个副本和 # 其他副本上。正在进行的构建也会停止。}}",
+          "deleteThisCopy": "仅从此副本中删除"
         },
         "failed": {
           "load": "无法加载故事导读。",
           "build": "无法启动故事导读生成任务。",
           "retry": "无法重新启动故事导读生成任务。",
           "cancel": "无法停止故事导读生成任务。",
-          "delete": "无法删除故事导读。"
+          "delete": "无法删除故事导读。",
+          "match": "无法使用其他副本的阅读指南。",
+          "restore": "无法放回其他阅读指南。"
+        },
+        "cardWholeBook": "全书·内置{date}",
+        "cardPartOfBook": "本书{percent}·内置{date}",
+        "importedOn": "进口{date}",
+        "copy": {
+          "file": "文件",
+          "sameBook": "来自本书的另一个文件（{format}）",
+          "otherBook": "来自您的 {format} 的 {book}",
+          "unknown": "来自本书的另一本"
+        },
+        "offer": {
+          "sameBook": "本书的另一个文件（{format}）有一个阅读指南，适合这本书的大部分内容。",
+          "otherBook": "您的 {format} 的 {book} 有一个适合本副本大部分内容的阅读指南。",
+          "missing": "该副本没有 {chapters}，因此指南中有关它的内容被省略。",
+          "chapter": "“{title}”",
+          "gap": "这本书的部分内容不在本副本中，因此指南中有关该内容的内容被省略。",
+          "close": "文本略有不同，因此某些细节可能会晚于应有的时间显示。",
+          "more": "{count, plural, one {另有 # 章} other {另有 # 章}}",
+          "use": "使用它",
+          "skip": "不适用于此副本"
+        },
+        "facts": {
+          "people": "{count, plural, other {# 人}}",
+          "places": "{count, plural, other {#位}}",
+          "terms": "{count, plural, other {#条款}}",
+          "ties": "{count, plural, other {# 领带}}",
+          "summaries": "{count, plural, other {# 章节摘要}}"
+        },
+        "previous": {
+          "earlierUntil": "早期指南保留至 {date}。",
+          "earlierKept": "早期的指南仍然保留。",
+          "importedUntil": "导入的指南将保留到{date}。",
+          "importedKept": "导入的指南仍然保留。"
+        },
+        "export": {
+          "title": "导出阅读指南",
+          "preparing": "准备好指南",
+          "about": "书名、作者和 ISBN、人工智能模型及其构建日期",
+          "without": "书中没有任何文字，此服务器上没有名称，无需任何费用",
+          "fixes": "{count, plural, other {包括为每个人制作的 # 修复}}",
+          "fixesHint": "隐藏的名字、删除的台词等等，不知道是谁创造的",
+          "fileSize": "{extension} 文件，{size}",
+          "file": "{extension} 文件",
+          "download": "下载",
+          "failed": "无法导出阅读指南。"
+        },
+        "publish": {
+          "action": "发布并复制链接",
+          "working": "出版指南",
+          "about": "连接 GitHub 一次即可在该帐户下发布指南。已发布的指南是公开的。 BookOrbit 中所做的修复保留在此服务器上。",
+          "code": "连接代码：{code}",
+          "connect": "连接 GitHub",
+          "continueToGitHub": "继续前往 GitHub",
+          "preparingConnection": "准备连接",
+          "connectHint": "在您的 GitHub 帐户下公开发布。",
+          "connecting": "等待 GitHub 批准",
+          "publisher": "发布为 {login}",
+          "publicLinkAs": "公共链接·{login}",
+          "copy": "复制链接",
+          "copied": "链接已复制",
+          "link": "公共指南链接",
+          "held": "等待审核",
+          "heldHint": "复制链接在批准后可用。",
+          "challenge": "Guide Hub 人工检查",
+          "unavailable": "无法访问指南中心。稍后再试一次。",
+          "rateLimited": "已达到 Guide Hub 速率限制。稍后再试。",
+          "rateLimitedUntil": "已达到 Guide Hub 速率限制。 {time} 后重试。",
+          "expired": "连接已过期。连接 GitHub 并重试。",
+          "tooLarge": "本指南比指南中心接受的内容要大。",
+          "refused": "指南中心无法发布该指南。",
+          "captcha": "人工检查没有通过。再次尝试发布。"
+        },
+        "import": {
+          "action": "导入",
+          "title": "导入阅读指南",
+          "cardHint": "该服务器现在无法构建一个，但它可以使用另一台服务器上的一个。",
+          "settingsHint": "设置人工智能来在这里构建它们。",
+          "drop": "将文件拖放到此处，或单击选择",
+          "chooseFile": "选择文件",
+          "fileType": "来自另一个 BookOrbit 的 {extension} 文件",
+          "trust": "每个读过这本书的人都会看到该指南。来自你信任的人的建议：一个坏人可能会泄露故事。",
+          "reading": "发送文件",
+          "read": "文件读取",
+          "comparing": "和这本书对比一下",
+          "checking": "检查导入的指南",
+          "waiting": "进口指南正在等待选择。",
+          "compare": "对比",
+          "decide": "选择",
+          "most": "本指南适合本副本的大部分内容",
+          "chaptersLabel": "{total, plural, other {# 章节的 {here} 在此副本中}}",
+          "chaptersHere": "{count, plural, other {本副本中的#章节}}",
+          "chaptersMissing": "{count, plural, other {# 章节缺失}}",
+          "skip": "不导入",
+          "use": "使用它",
+          "there": "在那里导入它",
+          "another": "选择另一个文件",
+          "added": "导入阅读指南",
+          "addedTo": "阅读指南导入{title}",
+          "addedFacts": "{facts}。已在 BookOrbit 应用程序中准备就绪。",
+          "openBook": "打开",
+          "answers": {
+            "noMatchTitle": "本指南适用于另一本书",
+            "noMatchUnknown": "与本文的正文不符。",
+            "madeFor": "它是为 {title} 制作的。",
+            "madeForBy": "它是由 {authors} 为 {title} 制作的。",
+            "suggestion": "那本书在你的书库里。",
+            "otherEditionTitle": "本指南不适合本副本",
+            "otherEdition": "它是为具有不同文本的版本而制作的。此副本中仅包含该文本的 {percent}。",
+            "boxSetTitle": "此副本包含不止一本书",
+            "boxSet": "该指南涵盖其中之一，因此不能用于整个文件。",
+            "unchangedTitle": "本指南已经在这里",
+            "unchanged": "和正在使用的那个是一样的。一切都没有改变。",
+            "unchangedFixes": "{count, plural, other {和正在使用的那个是一样的。 # 为每个人提供了修复。}}",
+            "buildingTitle": "本书的构建正在运行",
+            "building": "完成后重试，或者先取消构建。",
+            "spoilersTitle": "本指南透露了太多内容",
+            "spoilers": "{count, plural, other {#其台词名先于书名。没有进口任何东西。}}",
+            "spoilersSome": "其中的一些台词在书中提到人物之前就已经提到了。没有进口任何东西。",
+            "languageTitle": "本指南位于 {language}",
+            "languageUnknownTitle": "本指南使用的语言不受支持",
+            "language": "阅读指南支持 {languages} 中的书籍。",
+            "languageUnsupported": "阅读指南尚不支持该语言。",
+            "damagedTitle": "该文件已损坏",
+            "damaged": "它可能尚未完整复制。再次导出并尝试新文件。",
+            "notAGuideTitle": "这不是阅读指南",
+            "notAGuide": "选择从阅读指南导出的文件。",
+            "newerTitle": "该文件需要更新的 BookOrbit",
+            "newer": "它是由{version}版本制作的。更新此服务器以使用它。",
+            "newerUnknown": "更新此服务器以使用它。",
+            "tooLargeTitle": "该文件太大",
+            "tooLarge": "阅读指南最多可以是{size}。",
+            "unreadableTitle": "无法读取这本书的文件",
+            "unreadable": "在打开文件之前，无法将指南与书籍进行比较。",
+            "noAccessTitle": "这本书打不开",
+            "noAccess": "它已被删除，或者您无法再访问它。",
+            "failedTitle": "无法导入指南",
+            "failed": "服务器出现问题。一切都没有改变。"
+          },
+          "failed": {
+            "send": "无法发送文件。检查连接并重试。",
+            "load": "无法加载导入的指南。",
+            "gone": "此导入不再位于服务器上。",
+            "decide": "无法保存选择。再试一次。",
+            "cancel": "无法取消导入。再试一次。",
+            "keep": "无法保留指南。再试一次。"
+          },
+          "keep": "保留它直到书到达",
+          "kept": "指南将一直保留到书籍到达为止",
+          "keptOpen": "查看导入的指南"
+        },
+        "compare": {
+          "title": "选择阅读指南",
+          "description": "{title} 已经有一张了",
+          "caption": "使用指南与进口指南",
+          "current": "现已使用中",
+          "imported": "已导入",
+          "rows": {
+            "built": "生成时间",
+            "models": "人工智能模型",
+            "fit": "适合这个副本",
+            "people": "人们",
+            "places": "地点",
+            "terms": "条款",
+            "ties": "领带",
+            "summaries": "章节摘要",
+            "fixes": "适合所有人的修复"
+          },
+          "fitWhole": "全书",
+          "fitMost": "{percent}，一些细节可能会晚一些显示",
+          "fitChapters": "{here}之{total}章节",
+          "fixesStay": "无论哪种方式",
+          "fixesCome": "随之而来",
+          "unknown": "未知",
+          "moved": "与此同时，使用的指南也发生了变化。这和新的一比。",
+          "people": "各自如何描述",
+          "person": "人",
+          "noPeople": "一旦您阅读了本书的部分内容，您所遇到的人的描述都会显示在此处。",
+          "kept": "{count, plural, other {正在使用的指南将保留 # 天，因此可以改回来。}}",
+          "later": "稍后再决定",
+          "keep": "保留当前的一个",
+          "use": "使用进口的"
         }
       }
     },
@@ -10549,6 +10911,91 @@
       },
       "othersNotAffected": "所选图书的其他版本不受影响。",
       "formatsWithEditions": "格式：{formats}。其他版本：{editions}"
+    },
+    "generation": {
+      "readAloudTitle": "创建朗读",
+      "storyGuideTitle": "生成阅读指南",
+      "queueReadAloud": "队列朗读",
+      "queueStoryGuide": "队列阅读指南",
+      "resultsTitle": "批次结果",
+      "resultsDescription": "查看哪些书已排队等待生成。",
+      "selected": "{count, plural, one {已选择 # 本书} other {已选择 # 本书}}",
+      "max": "{count, plural, other {每批次最多选择 # 书籍。}}",
+      "useBookLanguage": "使用每本书的语言",
+      "languageOverride": "对该批次中的每本书使用 {language}，包括元数据中使用不同语言的书籍。",
+      "fallback": "当书籍没有语言时，请使用 {language}。",
+      "noFallback": "没有语言的书籍需要语言选择。",
+      "wordHighlighting": "词（实验）",
+      "readAloudDetails": "每本书都需要一个纯 EPUB 和有声读物曲目。曲目按书籍顺序使用。需要来源或语言选择的书籍，或者已经有朗读或工作的书籍都会被跳过。",
+      "storyGuideDetails": "符合条件的电子书格式为 {formats}。配置的 AI 提供商会收到符合条件的图书的全文。现有指南和活动构建将被跳过。",
+      "previewSkipped": "{count, plural, other {# 书籍预计将被跳过。}}",
+      "previewReason": "{count, plural, other {#书籍}} · {reason}",
+      "estimatedCost": "预计总计{cost}",
+      "estimateOnQueue": "服务器在后台准备估算并在构建开始之前应用其预算。",
+      "processed": "（已检查 {total} 的 {done}）",
+      "totals": "{queued} 已排队，{skipped} 已跳过，{failed} 失败",
+      "bookId": "书籍编号 #{id}",
+      "loadingResult": "正在加载批次结果...",
+      "submitting": "正在提交...",
+      "checkingReadAloud": "检查朗读可用性...",
+      "readAloudUnavailable": "本书不支持朗读创作。",
+      "singleReadAloudQueued": "朗读排队。",
+      "saveHighlighting": "将突出显示保存为默认值",
+      "highlightingDefault": "已保存突出显示默认值",
+      "saveHighlightingFailed": "无法保存突出显示默认值。",
+      "status": {
+        "queued": "等待查书",
+        "running": "检查和排队书籍",
+        "completed": "批量完成",
+        "failed": "批次因错误而停止",
+        "interrupted": "批次中断。在“乔布斯”中继续。",
+        "cancelled": "批量取消"
+      },
+      "errors": {
+        "queue": "无法确认该批次已排队。重试之前请检查作业。",
+        "limit": "太多批量操作正在等待或正在运行。完成后重试一次。",
+        "refresh": "无法加载批次结果。",
+        "access": "此帐户无法将此批次排队。检查您的访问权限并重试。",
+        "missing": "一本或多本选定的书籍不可用。刷新网格并再次选择它们。",
+        "invalid": "所选书籍或生成设置无效。检查选择并重试。"
+      },
+      "reasons": {
+        "already-read-along": "已经有朗读了。",
+        "no_audiobook": "本书中没有有声读物曲目。",
+        "single_file_library": "该书库只允许每本书一个文件。",
+        "worker_not_configured": "尚未配置朗读工作线程。",
+        "no-read-aloud-sources": "需要纯 EPUB 和有声读物曲目。",
+        "read-aloud-input-changed": "书籍的来源或书库设置在检查时发生了变化。",
+        "job-or-read-along-exists": "朗读或作业已存在。",
+        "job_active": "一项工作已经在进行中。",
+        "choose-epub": "从图书菜单中选择要使用的 EPUB。",
+        "choose-language": "从书籍的菜单中选择一种语言。",
+        "unsupported_language": "语音模型不支持这种语言。",
+        "library_read_only": "该库是只读的。",
+        "already-guide": "已经有阅读指南了。",
+        "no-story-text": "没有支持的电子书文件。",
+        "same-story-text": "另一本选定的书有相同的文字。",
+        "guide-offer": "现有指南正在匹配或可供审查。",
+        "language": "阅读指南不支持本书的语言。",
+        "too-short": "书上的文字太短了。",
+        "too-long": "这本书超出了阅读指南的字数限制。",
+        "too-large": "该电子书太大，无法作为阅读指南阅读。",
+        "unreadable": "电子书文本无法阅读。",
+        "off": "阅读指南构建已禁用。",
+        "unavailable-book": "这本书不可用。",
+        "error": "无法为这本书排队作业。"
+      }
+    },
+    "storyGuideBuild": {
+      "cannotTitle": "无法构建阅读指南",
+      "alreadyBuilding": "这本书已经有了阅读指南。它的页面显示了它的进展情况。",
+      "alreadyBuilt": "这本书已经有阅读指南了。",
+      "unavailable": "无法为这本书构建阅读指南。",
+      "openBook": "打开书本",
+      "queued": "阅读指南排队等待 {title}。",
+      "offerTitle": "使用另一个副本的阅读指南？",
+      "offerUsed": "{title}现在有阅读指南了。",
+      "buildInstead": "改为构建一个"
     }
   },
   "bookMetadataFetch": {
@@ -11460,7 +11907,8 @@
         "seeders": "做种数",
         "size": "大小",
         "bitrate": "比特率",
-        "added": "添加日期"
+        "added": "添加日期",
+        "grabs": "下载"
       },
       "freeleechOnly": "仅 freeleech（{count}）",
       "clearFilters": "清除筛选",
@@ -11590,7 +12038,8 @@
         "suspiciousSize": "大小可疑 {detail}",
         "seeders": "{detail} 个做种人数",
         "freeleech": "免下载流量",
-        "likelySeveralBooks": "{detail} 个文件,可能是多本书"
+        "likelySeveralBooks": "{detail} 个文件,可能是多本书",
+        "abridged": "简略"
       },
       "errors": {
         "loadFailed": "无法搜索发布"
@@ -11650,6 +12099,31 @@
         "outside": "不符合任何档位",
         "inTierHint": "这些资源可用于自动下载",
         "outsideHint": "自动下载会跳过这些资源，仍可手动发送。"
+      },
+      "allNarrator": "全部由{name}讲述",
+      "allSeries": "全部 {series}",
+      "allDramatized": "全部戏剧化",
+      "abridged": "简略",
+      "dramatized": "戏剧化",
+      "hideAbridged": "隐藏缩略版",
+      "hideDramatized": "隐藏戏剧化",
+      "grabCount": "{count, plural, other {# 下载}}",
+      "narrator": "旁白",
+      "narratedBy": "由{names}讲述",
+      "moreNarrators": "+{count}",
+      "series": "系列",
+      "seriesBook": "预订 {name} 的 {position}",
+      "seriesBooks": "{name} 的书籍 {position}",
+      "seriesPart": "{name}的一部分",
+      "moreSeries": "+{count}",
+      "coverLightbox": {
+        "title": "释放盖",
+        "description": "来源显示的此版本的封面。",
+        "open": "显示{title}的封面放大图",
+        "previous": "上一封面",
+        "next": "下一个封面",
+        "position": "{current} {total}",
+        "peekHint": "点击查看全尺寸"
       }
     },
     "seed": {
@@ -12512,7 +12986,8 @@
       "typeDelete": "输入删除",
       "embedAudioCover": "将有声书封面嵌入伴读 EPUB",
       "embedAudioCoverConfirm": "{count, plural, one {将有声书封面嵌入 # 本书的伴读 EPUB？每个 EPUB 文件都会被重写。} other {将有声书封面嵌入 # 本书的伴读 EPUB？每个 EPUB 文件都会被重写。}}",
-      "embedAudioCoverConfirmAction": "嵌入"
+      "embedAudioCoverConfirmAction": "嵌入",
+      "exportStoryGuides": "导出阅读指南"
     },
     "viewHeader": {
       "select": "选择",
@@ -12570,7 +13045,8 @@
         "series": "{count, plural, one {# 系列} other {# 系列}}",
         "scanned": "已扫描 {time}",
         "scanningProgress": "正在扫描 {processed} / {total}",
-        "syncsToKobo": "同步到 Kobo"
+        "syncsToKobo": "同步到 Kobo",
+        "editions": "{count, plural, other {#}} 个版本"
       },
       "switcher": {
         "open": "切换自 {name}",
@@ -13501,7 +13977,13 @@
       "AI_CONNECTION_IN_USE": "{unfinishedJobs, plural, =0 {有模型槽位正在使用此连接，请先为其选择其他连接。} one {有 # 个未完成的生成任务正在使用此连接。} other {有 # 个未完成的生成任务正在使用此连接。}}",
       "AI_PRIVACY_CONFIRMATION_REQUIRED": "启用此功能前，请确认发送给提供商的数据内容。",
       "AI_SLOT_EMPTY": "请先为此槽位选择连接和模型。",
-      "AI_PROVIDER_FAILED": "无法连接提供商，或请求被提供商拒绝。"
+      "AI_PROVIDER_FAILED": "无法连接提供商，或请求被提供商拒绝。",
+      "ANNOTATION_IMPORT_UNREADABLE": "这不是高亮的 CSV 或 JSON 文件。",
+      "ANNOTATION_IMPORT_MISSING_COLUMNS": "该文件需要一本书和一个文本栏。",
+      "ANNOTATION_IMPORT_EMPTY": "该文件中没有高亮。",
+      "ANNOTATION_IMPORT_TOO_MANY_ROWS": "该文件包含太多高亮。将其分割成更小的文件。",
+      "STORY_GUIDE_IMPORTS_FULL": "太多的进口阅读指南正在等待。首先决定其中一些。",
+      "STORY_GUIDE_EXPORT_UNREADABLE": "现在无法读取该书的文件，因此无法导出其指南。"
     }
   },
   "hardcover": {
@@ -15135,6 +15617,18 @@
       "completedWithErrorsMessage": "{total, plural, one {共 # 项，{failed} 项失败。} other {共 # 项，{failed} 项失败。}}",
       "failedTitle": "无法完成：{action}",
       "interruptedTitle": "已中断：{action}"
+    },
+    "storyGuides": {
+      "importedTitle": "{count, plural, other {# 阅读指南导入}}",
+      "arrivedTitle": "进口阅读指南书籍已抵达",
+      "added": "{count, plural, other {添加 #}}",
+      "choose": "{count, plural, other {#可供选择}}",
+      "waiting": "{count, plural, other {# 等待他们的书}}",
+      "refused": "{count, plural, other {#不能使用}}",
+      "nothingNew": "没什么新意。",
+      "readyTitle": "阅读指南已准备好：{title}",
+      "arrivedMessage": "进口指南从{date}就开始等这本书了。",
+      "untitledBook": "无标题书"
     }
   },
   "reader": {
@@ -17207,7 +17701,8 @@
     "tag": "标签",
     "jobs": "任务中心",
     "aiActivity": "AI 任务",
-    "aiStoryGuides": "阅读指南"
+    "aiStoryGuides": "阅读指南",
+    "importedGuides": "导入阅读指南"
   },
   "tts": {
     "readerControls": {
@@ -18401,6 +18896,10 @@
       "success": "已从历史中移除阅读记录。",
       "unavailable": "此阅读历史记录已不存在，无法移除。",
       "failed": "无法移除阅读记录，请重试。"
+    },
+    "personalReview": {
+      "loading": "正在加载个人评论",
+      "failed": "无法加载个人评论。"
     }
   },
   "serverText": {
@@ -19342,7 +19841,9 @@
           "book-re-extract-cover": "重新提取封面",
           "book-embed-audio-cover": "嵌入有声书封面",
           "author-refresh-metadata": "刷新作者元数据",
-          "book-move": "移动书籍"
+          "book-move": "移动书籍",
+          "book-read-aloud": "队列朗读",
+          "book-story-guide": "队列阅读指南"
         },
         "next": "你的批量操作队列的下一项",
         "position": "你的批量操作队列第 {position} 项",
@@ -19382,6 +19883,12 @@
           "failed": "追更失败，请到书籍详情查看错误。",
           "restricted": "来源目录包含受限章节，未更新本地文件。书籍完结状态不受影响，请到书籍详情核对。"
         }
+      },
+      "story-guide-import": {
+        "label": "故事引导导入",
+        "title": "导入阅读指南",
+        "progress": "{done} {total}",
+        "toReview": "{count, plural, other {# 指南可供选择}}"
       }
     },
     "reasons": {
@@ -19396,7 +19903,9 @@
       "labels": {
         "book-refresh-metadata": "正在刷新元数据",
         "author-refresh-metadata": "正在刷新作者元数据",
-        "book-move": "正在移动书籍"
+        "book-move": "正在移动书籍",
+        "book-read-aloud": "排队朗读",
+        "book-story-guide": "排队阅读指南"
       },
       "count": "{processed} / {total}",
       "waiting": "等待开始",
@@ -19410,6 +19919,10 @@
       "cancelled": "已处理 {processed} / {total} 项后取消。",
       "cancelFailed": "无法取消批量操作。",
       "tooMany": "{count, plural, one {你已有 # 项批量操作正在等待或运行，请等待完成，或到任务中心取消。} other {你已有 # 项批量操作正在等待或运行，请等待完成，或到任务中心取消。}}"
+    },
+    "providerMessage": {
+      "show": "AI提供商对{name}的评价",
+      "title": "供应商表示"
     }
   },
   "setupOverview": {
@@ -19902,7 +20415,9 @@
         "noBook": "已不属于任何书库的图书",
         "rebuild": "重新生成",
         "rebuildOn": "重新生成 {name} 的阅读指南",
-        "deleteOn": "删除 {name} 的阅读指南"
+        "deleteOn": "删除 {name} 的阅读指南",
+        "copies": "{count, plural, other {# 其他副本}}",
+        "imported": "已导入"
       },
       "models": {
         "columns": {
@@ -19920,7 +20435,8 @@
         "title": "删除此阅读指南？",
         "body": "将为所有用户删除 {name} 的阅读指南。面向所有用户的修正会保留，重新生成时仍会应用。",
         "done": "已删除 {name} 的阅读指南。",
-        "failed": "无法删除阅读指南。"
+        "failed": "无法删除阅读指南。",
+        "bodyCopies": "{count, plural, other {{name}的阅读指南已为大家删除，#其他副本也已删除。为每个人所做的修复都会被保留，因此再次构建它会应用它们。}}"
       },
       "time": {
         "seconds": "{seconds} 秒",
@@ -20033,7 +20549,11 @@
         "source-changed": "生成期间图书文件发生变化。",
         "unreadable": "无法读取图书文件。",
         "error": "服务器发生错误。",
-        "pausedOther": "等待暂停原因消除。"
+        "pausedOther": "等待暂停原因消除。",
+        "quota": "AI提供商的配额已用完。重置后它会再次拾起。",
+        "quotaUntil": "AI提供商的配额将用完直至{time}。",
+        "quotaGaveUp": "人工智能提供商的配额用完的时间太长了。",
+        "providerRefused": "AI 提供商拒绝了请求。"
       },
       "nextUp": "下一个开始",
       "position": "队列第 {position} 位",
@@ -20107,5 +20627,157 @@
     "unknownHint": "请先检查来源状态，确认连载中后才能开启自动追更。",
     "badgeUpdated": "更新",
     "badgeOngoing": "连载"
+  },
+  "storyGuideImports": {
+    "title": "进口指南",
+    "drop": {
+      "title": "将阅读指南放在此处",
+      "chooseTitle": "导入阅读指南",
+      "hint": "{extension} 文件或其中的 ZIP。每个人都找到自己的书。",
+      "action": "选择文件",
+      "reading": "翻阅文件"
+    },
+    "trust": "每个读一本书的人都会看到它的指南。来自你信任的人的建议：一个坏人可能会泄露故事。",
+    "progress": {
+      "checking": "检查 {done} 或 {total}",
+      "checkingCount": "{count, plural, other {检查 # 导轨}}",
+      "sending": "保持此选项卡打开，直到发送所有文件。",
+      "sent": "您可以离开此页面。",
+      "stop": "停止",
+      "stopLabel": "停止导入"
+    },
+    "unsent": {
+      "title": "{count, plural, other {# 文件未发送}}",
+      "connection": "无法访问服务器。",
+      "full": "这么多进口指南正在等待，已经没有空间了。先决定一些或删除一些。",
+      "ended": "发送已停止。",
+      "refused": "此帐户无法再导入阅读指南。",
+      "failed": "他们出了点问题。",
+      "elsewhere": "在作业中打开导入的指南以再次发送它们。",
+      "again": "再次发送"
+    },
+    "problems": {
+      "zip-empty": "{name} 中没有阅读指南。",
+      "zip-damaged": "{name}无法打开。它可能会被损坏。",
+      "unreadable": "无法读取 {name}。",
+      "nothing": "其中没有阅读指南。"
+    },
+    "empty": {
+      "title": "尚未导入任何内容",
+      "body": "来自同一本书的其他人的指南也适用于这里，没有任何人工智能。从一本书的阅读指南卡中导出一张，或者询问拥有该卡的人。"
+    },
+    "loadFailed": "无法阅读导入的指南。",
+    "groups": {
+      "choose": "待处理",
+      "waiting": "等待出书",
+      "refused": "无法使用",
+      "done": "完毕"
+    },
+    "notes": {
+      "choose": "在您选择之前一切都不会改变",
+      "waiting": "当它到达您的书库时添加",
+      "done": "{added, plural, other {添加 #}}"
+    },
+    "useAll": "使用全部进口",
+    "keepAll": "保持所有最新状态",
+    "chooseEach": "一一选择",
+    "removeAll": "全部删除",
+    "clear": "清除",
+    "more": "显示 {count} 更多",
+    "row": {
+      "hasGuide": "有向导。人物 {people} → {newPeople}，领带 {ties} → {newTies}",
+      "fitsMost": "适合本副本的大部分内容",
+      "missing": "该副本没有{chapters}",
+      "notHere": "尚未在您的书库中",
+      "building": "本书构建结束后添加",
+      "picked": {
+        "no-match": "{title} 不是它的目标书",
+        "box-set": "{title} 可容纳一本书以上",
+        "unreadable": "{title}的文件无法读取"
+      },
+      "added": "额外",
+      "addedFixes": "{count, plural, other {添加，修复了 #}}",
+      "replaced": "添加到指南的位置",
+      "superseded": "额外。本书不再使用它。",
+      "unchanged": "这本书已经有这个指南了",
+      "unchangedFixes": "{count, plural, other {这本书已经有这个指南了。添加了 # 修复。}}",
+      "kept": "未使用",
+      "built": "生成于{date}",
+      "since": "自 {date}",
+      "compare": "对比",
+      "compareOn": "比较 {title} 的两个指南",
+      "review": "审查",
+      "reviewOn": "查看 {title} 指南",
+      "pick": "选择一本书",
+      "pickOn": "选择一本书作为 {title} 的指南",
+      "again": "再试一次",
+      "againOn": "再次尝试 {title} 的指南",
+      "putBack": "放回去",
+      "putBackOn": "放回{title}之前的指南",
+      "remove": "消除",
+      "removeOn": "删除 {title} 的导入"
+    },
+    "queue": {
+      "two": "本书的两个指南",
+      "most": "本指南适合您的大部分文案",
+      "position": "{at} {total}",
+      "previous": "上一本书",
+      "next": "下一本书",
+      "skip": "跳过"
+    },
+    "pick": {
+      "title": "选择一本书",
+      "description": "对于为 {title} 制作的指南",
+      "search": "搜索您的书库",
+      "hint": "首先将指南与书本文本进行比较，因此即使错误也不会发生任何情况。",
+      "empty": "没有找到书。",
+      "failed": "无法搜索您的书库。"
+    },
+    "confirm": {
+      "useTitle": "{count, plural, other {使用#书籍的导入指南？}}",
+      "useBody": "{count, plural, other {现在使用的指南将保留 # 天并可以放回。如果副本仅包含一本书的一部分，则指南中关于其余部分的内容将被省略。}}",
+      "keepTitle": "{count, plural, other {保持 # 书籍的原样吗？}}",
+      "keepBody": "不使用导入的指南。要稍后使用，请再次导入其文件。",
+      "removeTitle": "{count, plural, other {删除#等待指南？}}",
+      "removeBody": "当他们的书到达时，他们不会被添加。要稍后使用，请再次导入其文件。"
+    },
+    "changed": {
+      "used": "{count, plural, =0 {没有什么可以改变的。} other {采用#进口导轨。}}",
+      "kept": "{count, plural, =0 {没有什么可以改变的。} other {# 书籍保持原样。}}",
+      "removed": "{count, plural, =0 {没有什么可以删除的。} other {# 已删除。}}"
+    },
+    "putBack": {
+      "done": "{title} 的早期指南回来了",
+      "refused": "{title} 的早期指南现在无法放回。"
+    },
+    "failed": {
+      "load": "无法加载导入的指南。",
+      "send": "无法发送文件。",
+      "decide": "无法保存选择。再试一次。",
+      "remove": "无法删除导入。再试一次。",
+      "move": "无法尝试那本书的指南。",
+      "stop": "无法停止导入。再试一次。"
+    },
+    "export": {
+      "action": "导出阅读指南",
+      "all": "全部导出",
+      "title": "导出阅读指南",
+      "titleAll": "导出所有阅读指南",
+      "description": "对于另一个 BookOrbit，或任何拥有这些书的人",
+      "descriptionAll": "用于备份，或用于另一个 BookOrbit",
+      "preparing": "寻找阅读指南",
+      "found": "{guides, plural, other {# 阅读指南}} 为 {books, plural, other {#精选书籍}}",
+      "foundAll": "{guides, plural, other {# 指南，每个 {extension} 文件，在 ZIP 中}}",
+      "unreadable": "{count, plural, other {# 指南现在无法导出，因为其书籍文件无法读取。 ZIP 列出了它们。}}",
+      "tooMany": "{limit, plural, other {一个 ZIP 最多可容纳 # 指南。选择较少的书籍。}}",
+      "none": "{count, plural, other {# 精选书籍均没有阅读指南。}}",
+      "noneAll": "没有可导出的阅读指南。",
+      "without": "没有书中的文字，没有来自此服务器的名称，无需任何费用",
+      "fixes": "包括为每个人所做的修复",
+      "fixesHint": "重命名、隐藏线和合并人物，无需考虑是谁制造的",
+      "fileSize": "ZIP文件，关于{size}",
+      "failed": "无法导出阅读指南。"
+    },
+    "dismiss": "解雇"
   }
 }

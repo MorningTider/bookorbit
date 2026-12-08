@@ -113,7 +113,8 @@ describe('detectAiConnection', () => {
     ['http://localhost:11434/v1/messages', 'ollama', 'anthropic-messages', 'http://localhost:11434'],
     ['http://localhost:8317/v1/responses', 'cliproxyapi', 'openai-responses', 'http://localhost:8317/v1'],
     ['https://api.together.xyz/v1', 'other', 'openai-chat', 'https://api.together.xyz/v1'],
-    ['https://api.deepseek.com', 'other', 'openai-chat', 'https://api.deepseek.com/v1'],
+    ['https://api.deepseek.com', 'deepseek', 'openai-chat', 'https://api.deepseek.com'],
+    ['https://api.deepseek.com/v1/chat/completions', 'deepseek', 'openai-chat', 'https://api.deepseek.com'],
   ])('%s is %s over %s at %s', (raw, preset, apiType, baseUrl) => {
     expect(detectAiConnection(raw)).toEqual({ preset, apiType, baseUrl, keyOptional: AI_PRESETS[preset as keyof typeof AI_PRESETS].keyOptional });
   });

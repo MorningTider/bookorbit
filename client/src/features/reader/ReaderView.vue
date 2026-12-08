@@ -6,7 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
 import { toast } from 'vue-sonner'
 import { useFoliate, type RelocateDetail } from './epub/composables/useFoliate'
-import type { SelectionDetail } from './epub/composables/useFoliateSelection'
+import { getSelectionAnchor, type SelectionDetail } from './epub/composables/useFoliateSelection'
 import { useReaderProgress, type NewerPosition } from './shared/composables/useReaderProgress'
 import { useReadingSession } from './shared/composables/useReadingSession'
 import { useReaderPageTitle } from './shared/composables/useReaderPageTitle'
@@ -271,24 +271,22 @@ const translationText = ref('')
 const translationPosition = ref({ x: 0, y: 0, showBelow: false })
 const isMobile = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)
 
+function getLookupPosition() {
+  const { x, top, bottom } = selection.getAnchor.value?.() ?? getSelectionAnchor()
+  const showBelow = top < 120
+  return { x: Math.max(100, Math.min(x, window.innerWidth - 150)), y: showBelow ? bottom + 10 : top - 50, showBelow }
+}
+
 function handleDefine() {
   dictionaryWord.value = selection.text.value
-  dictionaryPosition.value = {
-    x: selection.position.value.x,
-    y: selection.position.value.y,
-    showBelow: selection.showBelow.value,
-  }
+  dictionaryPosition.value = getLookupPosition()
   selection.dismiss()
   showDictionary.value = true
 }
 
 function handleTranslate() {
   translationText.value = selection.text.value
-  translationPosition.value = {
-    x: selection.position.value.x,
-    y: selection.position.value.y,
-    showBelow: selection.showBelow.value,
-  }
+  translationPosition.value = getLookupPosition()
   selection.dismiss()
   showTranslation.value = true
 }
@@ -979,10 +977,10 @@ function handleTextSelected(detail: SelectionDetail) {
   selection.show(detail, match?.id ?? null)
 }
 
-function handleAnnotationClick(cfi: string, popupPosition: { x: number; y: number; showBelow: boolean }) {
+function handleAnnotationClick(cfi: string, getAnchor: SelectionDetail['getAnchor']) {
   const ann = annotations.annotations.value.find((a) => a.cfi === cfi)
   if (!ann) return
-  selection.show({ text: ann.text, cfi, range: null, popupPosition }, ann.id)
+  selection.show({ text: ann.text, cfi, range: null, getAnchor }, ann.id)
 }
 
 setTextSelectedHandler(handleTextSelected)
@@ -1773,8 +1771,7 @@ onUnmounted(() => {
 
     <SelectionPopup
       :visible="selection.visible.value"
-      :position="selection.position.value"
-      :showBelow="selection.showBelow.value"
+      :getAnchor="selection.getAnchor.value"
       :selectedText="selection.text.value"
       :overlappingAnnotationId="selection.overlappingAnnotationId.value"
       :isTtsAvailable="isTtsAvailable"

@@ -87,7 +87,7 @@ watch(
   },
   { immediate: true },
 )
-const canDelete = computed(() => !props.book?.libraryReadOnly && hasPermission('library_delete_books'))
+const canDelete = computed(() => !props.book?.libraryReadOnly && hasLibraryPermission(Permission.LibraryDeleteBooks, props.book?.libraryId, 'editor'))
 /** Demo accounts are refused by every read-aloud route, so they never see the entry or probe for it. */
 const canGenerateReadAloud = computed(() => hasPermission(Permission.LibraryGenerateReadAloud) && !isDemoRestrictedAccount.value)
 const readAloudBookId = computed(() => props.book.id)

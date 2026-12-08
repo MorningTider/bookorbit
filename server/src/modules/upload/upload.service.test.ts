@@ -123,6 +123,8 @@ describe('UploadService', () => {
 
   const moduleRef = { get: vi.fn().mockReturnValue(null) };
   const pathPolicy = { assertWithinRoot: vi.fn() };
+  const regexMetadata = { readIncomingVolume: vi.fn() };
+  const bookChanges = { notify: vi.fn() };
 
   let service: UploadService;
   let selfWrites: SelfWriteRegistry;
@@ -154,6 +156,8 @@ describe('UploadService', () => {
       } as never,
       { replace: vi.fn() } as never,
       new FileLockService(),
+      regexMetadata as any,
+      bookChanges as any,
     );
 
     validator.sanitizeFilename.mockReturnValue('book.epub');
@@ -246,7 +250,7 @@ describe('UploadService', () => {
       'epub',
       456,
     );
-    expect(processor.processNewBookImportAsync).toHaveBeenCalledWith(99, 1, '/library/Frank Herbert/Dune.epub', 'epub');
+    expect(processor.processNewBookImportAsync).toHaveBeenCalledWith(99, 1, '/library/Frank Herbert/Dune.epub', 'epub', undefined);
   });
 
   it('inspects and marks a read-aloud EPUB when the upload pattern references the token', async () => {
@@ -348,7 +352,7 @@ describe('UploadService', () => {
       'epub',
       456,
     );
-    expect(processor.processNewBookImportAsync).toHaveBeenCalledWith(99, 1, '/library/bell hooks/Dune.epub', 'epub');
+    expect(processor.processNewBookImportAsync).toHaveBeenCalledWith(99, 1, '/library/bell hooks/Dune.epub', 'epub', undefined);
   });
 
   it('only extracts metadata when an upload adds a file to an existing book', async () => {
@@ -359,7 +363,7 @@ describe('UploadService', () => {
 
     await service.upload(1, 2, 'raw.epub', {} as any, user);
 
-    expect(processor.extractMetadataAsync).toHaveBeenCalledWith(99, '/library/book/book.epub', 'epub');
+    expect(processor.extractMetadataAsync).toHaveBeenCalledWith(99, '/library/book/book.epub', 'epub', undefined);
     expect(processor.processNewBookImportAsync).not.toHaveBeenCalled();
   });
 
@@ -810,6 +814,37 @@ describe('UploadService', () => {
     expect(storage.moveToPath).toHaveBeenCalledWith('/tmp/upload.bin', '/library/Batman/Issue 1.cbz');
   });
 
+  it.each([
+    ['{series}/<Volume {volume}/>{title}', { rules: [] }, '/library/Batman/Volume 02/Knightfall.cbz'],
+    ['{series}/{title}', null, '/library/Batman/Knightfall.cbz'],
+  ])('reads a comic volume from its name only for a pattern that files by it: %s', async (fileNamingPattern, rules, expected) => {
+    validator.validateFormat.mockReturnValue('cbz');
+    validator.sanitizeFilename.mockReturnValue('Batman v02 017.cbz');
+    db.select
+      .mockReturnValueOnce(selectChain([{ id: 1, allowedFormats: ['cbz'], fileNamingPattern, regexMetadata: { rules: [] } }]))
+      .mockReturnValueOnce(selectChain([{ id: 2, libraryId: 1, path: '/library' }]));
+    mockExtractCbzMetadata.mockResolvedValue({ title: 'Knightfall', seriesName: 'Batman', seriesIndex: '17', authors: [] } as never);
+    regexMetadata.readIncomingVolume.mockImplementation((config: unknown) =>
+      Promise.resolve(config ? { seriesUnit: 'issue', seriesVolumeIndex: '2' } : null),
+    );
+
+    await service.upload(1, 2, 'raw.cbz', {} as any, user);
+
+    expect(regexMetadata.readIncomingVolume).toHaveBeenCalledWith(rules, {
+      fileName: 'Batman v02 017.cbz',
+      seriesName: 'Batman',
+      seriesIndex: '17',
+    });
+    expect(storage.moveToPath).toHaveBeenCalledWith('/tmp/upload.bin', expected);
+    expect(processor.processNewBookImportAsync).toHaveBeenCalledWith(
+      99,
+      1,
+      expected,
+      'cbz',
+      rules ? { seriesUnit: 'issue', seriesVolumeIndex: '2', seriesIndex: '17' } : undefined,
+    );
+  });
+
   it('unsupported format returns base tokens only', async () => {
     validator.validateFormat.mockReturnValue('fb2');
     validator.sanitizeFilename.mockReturnValue('book.fb2');
@@ -1229,6 +1264,8 @@ describe('UploadService', () => {
         (service as any).importReview,
         { replace: vi.fn() } as never,
         locks,
+        regexMetadata as any,
+        bookChanges as any,
       );
       db.select
         .mockReturnValueOnce(selectJoinChain([makeBookRow()]))

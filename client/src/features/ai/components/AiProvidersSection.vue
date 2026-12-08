@@ -33,6 +33,7 @@ const QUICK_PRESETS: Array<{ id: AiPresetId; swatch: string }> = [
   { id: 'openai', swatch: 'bg-[var(--pill-source-green)]' },
   { id: 'gemini', swatch: 'bg-[var(--pill-source-blue)]' },
   { id: 'openrouter', swatch: 'bg-[var(--pill-source-indigo)]' },
+  { id: 'deepseek', swatch: 'bg-[var(--pill-source-blue)]' },
   { id: 'ollama', swatch: 'bg-muted-foreground' },
   { id: 'lmstudio', swatch: 'bg-[var(--pill-source-purple)]' },
 ]
