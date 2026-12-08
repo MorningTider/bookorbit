@@ -26,6 +26,6 @@ describe('custom distribution identity', () => {
   it('does not interpolate an invalid source revision into a URL', async () => {
     vi.stubEnv('VITE_CUSTOM_SOURCE_COMMIT', '../untrusted')
     const identity = await import('./custom-distribution')
-    expect(identity.customSourceUrl).toBe('https://github.com/MorningTider/bookorbit/tree/codex/bookorbit-custom')
+    expect(identity.customSourceUrl).toBe('https://github.com/MorningTider/bookorbit/tree/bookorbit-custom')
   })
 })

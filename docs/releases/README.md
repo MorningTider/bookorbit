@@ -25,7 +25,7 @@
 | upgrade/upstream-v3.7.0 | `e25ebb5f43535832db664b1e7fc39dc4869c163a` |
 | upgrade/upstream-v3.8.0 | `e33a8f14299a2e2c5c59b4b098d22cc9e385b31a` |
 
-main、dependabot、generated-charts、l10n_main含未进入最新定制分支的独有提交，保留，不强行合并或删除。当前长期定制开发分支为codex/bookorbit-custom。
+main、dependabot、generated-charts、l10n_main含未进入最新定制分支的独有提交，保留，不强行合并或删除。当前长期定制开发分支为 `bookorbit-custom`。
 
 ## 长期分支整理
 

@@ -106,7 +106,7 @@ Examples:
 ## Git
 
 - Custom fork development and delivery must follow [CUSTOM_DEVELOPMENT_RELEASE_POLICY.md](docs/CUSTOM_DEVELOPMENT_RELEASE_POLICY.md) and [CUSTOM_BRANCH_WORKFLOW.md](docs/CUSTOM_BRANCH_WORKFLOW.md). Read them before custom development, upstream upgrades, branch cleanup, or releases.
-- The permanent custom branch is `codex/bookorbit-custom`. Preserve all temporary-branch commits, including post-release documentation, before deleting a branch. Use expected remote SHAs to protect branch deletion.
+- The permanent custom branch is `bookorbit-custom`. Preserve all temporary-branch commits, including post-release documentation, before deleting a branch. Use expected remote SHAs to protect branch deletion.
 - Developers own official-feature and customization validation. The platform packages and distributes validated code; it does not replace business testing. Record skipped checks, unverified scope, and known issues without marking them passed.
 - Only a formal GitHub Release in the custom repository is a publication signal. Ordinary pushes, standalone tags, and official upstream releases must not automatically publish the custom package. Keep source, general-installation, automated-build, and public-SPK readiness separate.
 - Commit guidelines: [COMMIT_GUIDELINES.md](docs/COMMIT_GUIDELINES.md)

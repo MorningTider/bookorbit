@@ -10,7 +10,7 @@
 
 - 上游仓库：`https://github.com/bookorbit/bookorbit.git`
 - 用户fork：`https://github.com/MorningTider/bookorbit.git`
-- 长期定制开发分支：`codex/bookorbit-custom`，包含原 `codex/upgrade-v3.11.0` 的全部代码、部署记录和发布清单。
+- 长期定制开发分支：`bookorbit-custom`，包含原 `codex/upgrade-v3.11.0` 的全部代码、部署记录和发布清单。
 - 上游基线：`v3.11.0`，对应提交 `17ffd73efc41bfe7d471204799f5e4462a7c1b03`。
 - 生产应用源码：`f2283c06b22d6160c636b8f3a1814c998b2dae35`。长期分支可以包含后续文档或开发提交，不能把分支最新提交自动视为已发布版本。
 - `main`及其他含独有提交的分支保留，不强推覆盖，不视为当前定制开发入口。
@@ -19,8 +19,8 @@
 
 ```bash
 git fetch origin
-git switch codex/bookorbit-custom
-git pull --ff-only origin codex/bookorbit-custom
+git switch bookorbit-custom
+git pull --ff-only origin bookorbit-custom
 git status --short --branch
 ```
 
@@ -32,7 +32,7 @@ git status --short --branch
 2. 从长期定制分支创建临时分支，例如 `codex/upgrade-v3.12.0`，版本号仅为流程示例。
 3. 在临时分支合并官方Tag，逐项适配定制功能，保留生产迁移历史。
 4. 按 `UPGRADE_CHECKLIST.md` 完成代码、接口、权限、关键业务、构建和安装升级验证。
-5. 验证通过后，将临时分支合入 `codex/bookorbit-custom`，保留完整历史，不重写已发布提交。
+5. 验证通过后，将临时分支合入 `bookorbit-custom`，保留完整历史，不重写已发布提交。
 6. 在准确的发布提交创建独立定制Tag和正式GitHub Release。应用构建提交与打包提交不同的，分别记录。
 7. 确认所有临时分支提交均被长期分支或明确归档引用保留，再删除临时升级分支。
 
