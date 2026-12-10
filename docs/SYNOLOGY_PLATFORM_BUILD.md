@@ -11,6 +11,12 @@
 5. 平台凭获准读取草稿的凭据手动取件，按清单校验归档、包 ID、版本、架构、源码提交和 SHA-256，再解包并使用已审批的打包配方组装验收 SPK。若 Worker 无草稿访问权限，使用平台可读的受控本地路径或私有制品存储。公开 Release 扫描仍跳过草稿。验收路径使用隔离环境。
 6. DSM 安装向导、权限和生命周期脚本从固定提交的 `scripts/synology/native/spk/` 取得，分别位于 `WIZARD_UIFILES/install_uifile`、`conf/privilege` 与 `scripts/`。包 ID 为 `bookorbit-native`，独立依赖为 `postgresql18>=18.6-10020`。按验收结果单独决定正式发布及生产部署，公开就绪标记以实际证据为准。
 
+## GitHub Actions 隔离验收 SPK
+
+在 Actions 手动运行 **Synology SPK acceptance build**，选择 `bookorbit-custom`，填写已验收的完整提交 SHA、应用版本和套件修订号。工作流在 Linux x86_64 从源码编译前后端，组装锁定的原生运行库，验证普通用户生命周期，再生成 `bookorbit-native_x86_64_<版本>-<修订号>.spk`。同时校验包 ID、版本、PostgreSQL 依赖和 SHA-256。
+
+私有仓库上传 SPK 与验收记录。在公开仓库，可传入接收方的 age 公钥 `archive_recipient` 以下载加密 SPK，接收方保管私钥并在解密后用 `SHA256SUMS` 校验。公开仓库省略公钥时只上传验收记录。工作流产物用于隔离验收，正式 Release 和生产部署按下方流程处理。
+
 ## 正式发布后的平台自动接入
 
 统一配方为 `scripts/synology/native/platform-recipe.json`。仅处理指定仓库正式发布的GitHub Release，忽略draft、prerelease、历史归档和就绪标记为false的版本。普通push、Tag创建及上游发布不触发正式分发。
