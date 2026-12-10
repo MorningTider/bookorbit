@@ -2,7 +2,16 @@
 
 更新：2026-12-01。此入口正在验收，不代表当前3.11.0-10093的源码Release已可公开分发SPK。正式发布条件以[开发与发布规范](CUSTOM_DEVELOPMENT_RELEASE_POLICY.md)及Release资产中的就绪标记为准。
 
-## 平台接入
+## 标准验收交接
+
+1. 开发侧完成上游合并、定制功能回归与隔离数据库迁移验证，更新功能清单和验收记录，将验证过的代码合入并推送标准分支 `bookorbit-custom`。记录固定提交，平台无需合并代码。
+2. 开发侧在固定提交上使用锁定的 Linux x86_64 原生构建入口生成应用载荷。使用 `platform-build.py` 的默认模式，传入候选清单、缓存目录和新的输出目录。8 GiB 是从零构建 Worker 的建议容量，低配置能否完成以实测为准。
+3. 打包非 SPK 归档 `bookorbit-<应用版本>-linux-x86_64.tar.gz`。归档根下包含 `payload/`、`payload.inventory.json` 和 `platform-build.json`。载荷包含编译后的前后端、生产依赖、迁移脚本、锁定的原生运行库及构建来源记录。核对文件清单、目标架构和归档完整性，并生成 `SHA256SUMS`，覆盖归档和版本清单。
+4. 在定制仓库创建**未发布的 GitHub Release 草稿**，目标固定到验收提交。附件包括应用归档、`synology-v<应用版本>-r<修订号>.json` 和 `SHA256SUMS`。Release 保留预定 tag 名，验收阶段无需单独推送 tag。核对远端附件状态和摘要，并把草稿 URL、附件名、完整提交及 SHA-256 交给平台。
+5. 平台凭获准读取草稿的凭据手动取件，按清单校验归档、包 ID、版本、架构、源码提交和 SHA-256，再解包并使用已审批的打包配方组装验收 SPK。若 Worker 无草稿访问权限，使用平台可读的受控本地路径或私有制品存储。公开 Release 扫描仍跳过草稿。验收路径使用隔离环境。
+6. DSM 安装向导、权限和生命周期脚本从固定提交的 `scripts/synology/native/spk/` 取得，分别位于 `WIZARD_UIFILES/install_uifile`、`conf/privilege` 与 `scripts/`。包 ID 为 `bookorbit-native`，独立依赖为 `postgresql18>=18.6-10020`。按验收结果单独决定正式发布及生产部署，公开就绪标记以实际证据为准。
+
+## 正式发布后的平台自动接入
 
 统一配方为 `scripts/synology/native/platform-recipe.json`。仅处理指定仓库正式发布的GitHub Release，忽略draft、prerelease、历史归档和就绪标记为false的版本。普通push、Tag创建及上游发布不触发正式分发。
 
@@ -34,4 +43,4 @@ python3 scripts/synology/native/platform-build.py \
 - 全部组件的许可文本、要求提供的对应源码和构建材料绑定；历史审计记录不能自动视为发行批准。
 - 新修订以独立不可变源码Release交付，不覆盖3.11.0-10091，未就绪的公开发行门槛保持false。
 
-平台负责构建、包结构及分发校验；开发端仍负责功能、权限、业务回归、升级兼容和验收证据，不能由平台构建成功替代。
+开发侧负责验收应用载荷和业务回归。平台负责取件校验、SPK 组装及安装升级验收。正式发布后的独立构建仍按上面的自动接入条件执行。
