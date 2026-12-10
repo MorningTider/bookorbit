@@ -1,11 +1,12 @@
 <div align="center">
 
-<h1>
-  <img src="docs/images/bookorbit-icon.png" alt="" width="128" height="128"><br>
-  BookOrbit
-</h1>
+<h1>Synology 适配版</h1>
 
-A self-hosted library and reading platform for ebooks, PDFs, audiobooks, and comics.
+本仓库是基于 BookOrbit 的非官方修改版，提供 Linux x86_64 与 Synology DSM 适配。此修改版并非 BookOrbit 或 Synology 官方发行。
+
+[原始 BookOrbit 仓库](https://github.com/bookorbit/bookorbit) · [本仓库版本发布](https://github.com/MorningTider/bookorbit/releases) · [项目许可](LICENSE) · [来源署名与法律声明](NOTICE)
+
+以下为上游 BookOrbit 项目介绍，其中的官网、演示和官方客户端链接均指向上游。
 
 [![Latest release](https://img.shields.io/github/v/release/bookorbit/bookorbit?label=latest&style=flat-square)](https://github.com/bookorbit/bookorbit/releases)
 [![Stars](https://img.shields.io/github/stars/bookorbit/bookorbit?style=flat-square&color=FFC72C)](https://github.com/bookorbit/bookorbit/stargazers)
