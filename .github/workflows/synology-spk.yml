@@ -19,6 +19,10 @@ on:
         description: Optional age public recipient key for encrypted SPK download on a public repo
         required: false
         type: string
+      draft_release_id:
+        description: Optional numeric ID of an existing Release draft to receive the SPK
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -29,6 +33,8 @@ concurrency:
 
 jobs:
   build:
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -143,3 +149,42 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+      - name: Attach verified SPK to the selected Release draft
+        if: inputs.draft_release_id != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT_RELEASE_ID: ${{ inputs.draft_release_id }}
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
+          APPLICATION_VERSION: ${{ inputs.version }}
+          SPK_REVISION: ${{ inputs.revision }}
+        run: |
+          [[ "$DRAFT_RELEASE_ID" =~ ^[1-9][0-9]*$ ]]
+          cd "$RUNNER_TEMP/bookorbit-spk/package"
+          spk="bookorbit-native_x86_64_$APPLICATION_VERSION-$SPK_REVISION.spk"
+          tag="synology-v$APPLICATION_VERSION-r$SPK_REVISION"
+          release="repos/$GITHUB_REPOSITORY/releases/$DRAFT_RELEASE_ID"
+          shasum -a 256 -c SHA256SUMS
+          cp SHA256SUMS "$spk.sha256"
+
+          check_draft() {
+            gh api "$release" | jq -e --arg tag "$tag" --arg sha "$SOURCE_COMMIT" \
+              '.draft == true and .target_commitish == $sha and
+                (.tag_name == $tag or
+                  ((.tag_name | startswith("untagged-")) and any(.assets[]; .name == ($tag + ".json"))))' >/dev/null
+          }
+
+          check_draft
+          gh api "$release/assets" | jq -e --arg spk "$spk" \
+            'all(.[]; .name != $spk and .name != ($spk + ".sha256"))' >/dev/null
+          for asset in "$spk" "$spk.sha256"; do
+            check_draft
+            digest=$(shasum -a 256 "$asset" | cut -d ' ' -f 1)
+            gh api --method POST \
+              "https://uploads.github.com/$release/assets?name=$asset" \
+              --header 'Content-Type: application/octet-stream' --input "$asset" \
+              | jq -e --arg name "$asset" --arg digest "sha256:$digest" \
+                  '.name == $name and .state == "uploaded" and .digest == $digest' >/dev/null
+          done
+          check_draft

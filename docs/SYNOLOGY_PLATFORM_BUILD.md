@@ -15,7 +15,7 @@
 
 在 Actions 手动运行 **Synology SPK acceptance build**，选择 `bookorbit-custom`，填写已验收的完整提交 SHA、应用版本和套件修订号。工作流在 Linux x86_64 从源码编译前后端，组装锁定的原生运行库，验证普通用户生命周期，再生成 `bookorbit-native_x86_64_<版本>-<修订号>.spk`。同时校验包 ID、版本、PostgreSQL 依赖和 SHA-256。
 
-私有仓库上传 SPK 与验收记录。在公开仓库，可传入接收方的 age 公钥 `archive_recipient` 以下载加密 SPK，接收方保管私钥并在解密后用 `SHA256SUMS` 校验。公开仓库省略公钥时只上传验收记录。工作流产物用于隔离验收，正式 Release 和生产部署按下方流程处理。
+私有仓库上传 SPK 与验收记录。在公开仓库，可传入接收方的 age 公钥 `archive_recipient` 以下载加密 SPK，接收方保管私钥并在解密后用 `SHA256SUMS` 校验。公开仓库省略公钥时只上传验收记录。如需由 Actions 直接交付，填写已存在的 `draft_release_id`。工作流在校验包之后复核草稿的 Tag 和源码提交，将 SPK 及同名 `.sha256` 附到该草稿。相同文件名已存在时拒绝覆盖，既有应用归档及其校验文件保持可用。工作流产物用于隔离验收，正式 Release 和生产部署按下方流程处理。
 
 ## 正式发布后的平台自动接入
 
