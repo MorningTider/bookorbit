@@ -32,8 +32,8 @@ def migration_digest(root):
 def member(tar,path,name,mode=None):
     item=tar.gettarinfo(str(path),arcname=name)
     item.uid=item.gid=0;item.uname=item.gname='root';item.mtime=0
-    if mode is not None:item.mode=mode
     item.mode=0o755 if path.is_dir() or path.stat().st_mode&0o111 else 0o644
+    if mode is not None:item.mode=mode
     if item.isfile():
         with pathlib.Path(path).open('rb') as stream:tar.addfile(item,stream)
     else:tar.addfile(item)
@@ -156,7 +156,8 @@ def export_application(stage, report, output, here, metadata):
                 spk = here / 'spk'
                 for directory in ('scripts', 'conf', 'WIZARD_UIFILES'):
                     for path in sorted((spk / directory).rglob('*')):
-                        member(tar, path, 'dsm/' + path.relative_to(spk).as_posix())
+                        mode = 0o755 if directory == 'scripts' else None
+                        member(tar, path, 'dsm/' + path.relative_to(spk).as_posix(), mode)
                 for name in ('PACKAGE_ICON.PNG', 'PACKAGE_ICON_256.PNG'):
                     member(tar, spk / name, 'dsm/' + name)
     (output / 'SHA256SUMS').write_text(f'{digest(destination)}  {destination.name}\n')
