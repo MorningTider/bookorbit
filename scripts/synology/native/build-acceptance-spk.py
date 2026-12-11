@@ -95,9 +95,7 @@ def build(stage,report,output,revision=10000,production_report=None,private_stab
         proof_sha=stable_policy.validate(private_stable_report,metadata['sourceCommit'],metadata['payloadInventorySha256'],metadata['controllerSha256'],metadata['applicationMigrationSha256'],revision,application_version)
         stable_policy.apply_metadata(metadata,proof_sha)
     if application_archive:
-        if production_report or private_stable_report or schema_upgrade_report:
-            raise ValueError('Platform application archives are for isolated acceptance')
-        return export_application(stage, report, output, here, metadata)
+        return export_application(stage, report, output, here, metadata, schema_upgrade_report)
     with tempfile.TemporaryDirectory(prefix='bookorbit-spk-') as directory:
         work=pathlib.Path(directory);outer=work/'outer';outer.mkdir()
         with (outer/'package.tgz').open('wb') as stream:
@@ -129,7 +127,7 @@ def build(stage,report,output,revision=10000,production_report=None,private_stab
     print(json.dumps(result))
 
 
-def export_application(stage, report, output, here, metadata):
+def export_application(stage, report, output, here, metadata, schema_upgrade_report=None):
     version = metadata['packageVersion']
     output.mkdir(parents=True)
     destination = output / f'bookorbit-{version}-linux-x86_64.tar.gz'
@@ -152,6 +150,8 @@ def export_application(stage, report, output, here, metadata):
                     member(tar, here / name, 'payload/' + name)
                 member(tar, pathlib.Path(report), 'payload/provenance/native-lifecycle.json')
                 member(tar, stage.with_name(stage.name + '.inventory.json'), 'payload/provenance/payload.inventory.json')
+                if schema_upgrade_report:
+                    member(tar, pathlib.Path(schema_upgrade_report), 'payload/schema-upgrade-acceptance.json', 0o644)
                 json_member(tar, 'payload/acceptance-build.json', metadata)
                 spk = here / 'spk'
                 for directory in ('scripts', 'conf', 'WIZARD_UIFILES'):
