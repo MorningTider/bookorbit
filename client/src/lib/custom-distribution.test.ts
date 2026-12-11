@@ -18,7 +18,7 @@ describe('custom distribution identity', () => {
     vi.stubEnv('VITE_CUSTOM_SOURCE_COMMIT', 'a'.repeat(40))
     vi.stubEnv('VITE_CUSTOM_MODIFICATION_DATE', '2026-12-01')
     const identity = await import('./custom-distribution')
-    expect(identity.distributionName).toBe('BookLibrary-SPK')
+    expect(identity.distributionName).toBe('BookOrbit')
     expect(identity.customSourceUrl).toBe(`https://github.com/MorningTider/bookorbit/tree/${'a'.repeat(40)}`)
     expect(identity.modificationDate).toBe('2026-12-01')
   })

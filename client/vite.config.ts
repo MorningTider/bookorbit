@@ -9,7 +9,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { lucideIconsPlugin } from './build/vite-plugin-lucide-icons'
 
 const customDistribution = process.env.VITE_CUSTOM_DISTRIBUTION === 'synology'
-const applicationName = customDistribution ? 'BookLibrary-SPK' : 'BookOrbit'
+const applicationName = customDistribution ? 'BookOrbit' : 'BookOrbit'
 
 const apiAgent = new Agent({ keepAlive: true })
 /** Lets a second dev client point at a throwaway API instance, so restart testing leaves the main stack alone. */
@@ -29,7 +29,7 @@ export default defineConfig({
       name: 'custom-distribution-title',
       transformIndexHtml: (html) =>
         customDistribution
-          ? html.replaceAll('content="BookOrbit"', 'content="BookLibrary-SPK"').replace('<title>BookOrbit</title>', '<title>BookLibrary-SPK</title>')
+          ? html.replaceAll('content="BookOrbit"', 'content="BookOrbit"').replace('<title>BookOrbit</title>', '<title>BookOrbit</title>')
           : html,
     },
     vue(),

@@ -41,5 +41,5 @@ def apply_metadata(metadata,proof_sha):
 
 def apply_info(fields):
     fields.pop('beta',None)
-    fields.update(displayname='BookLibrary-SPK',description='BookLibrary-SPK library management service for Synology DSM.',
-                  description_chs='BookLibrary-SPK 图书管理服务（群晖原生版）。')
+    fields.update(displayname='BookOrbit',description='BookOrbit library management service for Synology DSM.',
+                  description_chs='BookOrbit 图书管理服务（群晖原生版）。')
