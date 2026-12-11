@@ -50,7 +50,7 @@ def production_acceptance(path):
     return digest(pathlib.Path(path))
 
 
-def build(stage,report,output,revision=10000,production_report=None,private_stable_report=None,schema_upgrade_report=None,application_version="3.5.0"):
+def build(stage,report,output,revision=10000,production_report=None,private_stable_report=None,schema_upgrade_report=None,application_version="3.5.0",application_archive=False):
     here=pathlib.Path(__file__).resolve().parent
     repo=here.parents[2]
     stage=pathlib.Path(stage).resolve(strict=True);output=pathlib.Path(output).absolute()
@@ -94,6 +94,10 @@ def build(stage,report,output,revision=10000,production_report=None,private_stab
         stable_policy=importlib.util.module_from_spec(stable_spec);stable_spec.loader.exec_module(stable_policy)
         proof_sha=stable_policy.validate(private_stable_report,metadata['sourceCommit'],metadata['payloadInventorySha256'],metadata['controllerSha256'],metadata['applicationMigrationSha256'],revision,application_version)
         stable_policy.apply_metadata(metadata,proof_sha)
+    if application_archive:
+        if production_report or private_stable_report or schema_upgrade_report:
+            raise ValueError('Platform application archives are for isolated acceptance')
+        return export_application(stage, report, output, here, metadata)
     with tempfile.TemporaryDirectory(prefix='bookorbit-spk-') as directory:
         work=pathlib.Path(directory);outer=work/'outer';outer.mkdir()
         with (outer/'package.tgz').open('wb') as stream:
@@ -125,5 +129,39 @@ def build(stage,report,output,revision=10000,production_report=None,private_stab
     print(json.dumps(result))
 
 
+def export_application(stage, report, output, here, metadata):
+    version = metadata['packageVersion']
+    output.mkdir(parents=True)
+    destination = output / f'bookorbit-{version}-linux-x86_64.tar.gz'
+    descriptor = {'schemaVersion': 1, 'packageId': 'bookorbit-native', 'version': version}
+
+    def json_member(tar, name, value):
+        data = (json.dumps(value, indent=2) + '\n').encode()
+        entry = tarfile.TarInfo(name)
+        entry.size = len(data)
+        entry.mode = 0o644
+        tar.addfile(entry, io.BytesIO(data))
+
+    with destination.open('xb') as stream:
+        with gzip.GzipFile(fileobj=stream, mode='wb', filename='', mtime=0) as compressed:
+            with tarfile.open(fileobj=compressed, mode='w|', format=tarfile.PAX_FORMAT) as tar:
+                json_member(tar, 'sspks-application.json', descriptor)
+                for path in sorted(stage.rglob('*')):
+                    member(tar, path, 'payload/' + path.relative_to(stage).as_posix())
+                for name in ('native-service.py', 'initialize-service.py', 'initialize-database.cjs', 'schema-upgrade-policy.py'):
+                    member(tar, here / name, 'payload/' + name)
+                member(tar, pathlib.Path(report), 'payload/provenance/native-lifecycle.json')
+                member(tar, stage.with_name(stage.name + '.inventory.json'), 'payload/provenance/payload.inventory.json')
+                json_member(tar, 'payload/acceptance-build.json', metadata)
+                spk = here / 'spk'
+                for directory in ('scripts', 'conf', 'WIZARD_UIFILES'):
+                    for path in sorted((spk / directory).rglob('*')):
+                        member(tar, path, 'dsm/' + path.relative_to(spk).as_posix())
+                for name in ('PACKAGE_ICON.PNG', 'PACKAGE_ICON_256.PNG'):
+                    member(tar, spk / name, 'dsm/' + name)
+    (output / 'SHA256SUMS').write_text(f'{digest(destination)}  {destination.name}\n')
+    return destination
+
+
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--stage',required=True);parser.add_argument('--lifecycle-report',required=True);parser.add_argument('--output',required=True);parser.add_argument('--revision',type=int,default=10000);parser.add_argument('--production-acceptance-report');parser.add_argument('--schema-upgrade-report');parser.add_argument('--application-version',default='3.5.0');a=parser.parse_args();build(a.stage,a.lifecycle_report,a.output,a.revision,a.production_acceptance_report,schema_upgrade_report=a.schema_upgrade_report,application_version=a.application_version)
+    parser=argparse.ArgumentParser();parser.add_argument('--stage',required=True);parser.add_argument('--lifecycle-report',required=True);parser.add_argument('--output',required=True);parser.add_argument('--revision',type=int,default=10000);parser.add_argument('--production-acceptance-report');parser.add_argument('--schema-upgrade-report');parser.add_argument('--application-version',default='3.5.0');parser.add_argument('--application-archive',action='store_true');a=parser.parse_args();build(a.stage,a.lifecycle_report,a.output,a.revision,a.production_acceptance_report,schema_upgrade_report=a.schema_upgrade_report,application_version=a.application_version,application_archive=a.application_archive)
