@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- BookOrbit's Orbit mark, matching AppSidebar.vue and pwa-icon-source.svg.
-       Fixed sRGB background matches the default web accent oklch(0.52 0.18 180). -->
-  <rect width="512" height="512" rx="96" fill="#00876d"/>
-  <g transform="translate(88, 88) scale(14)" fill="none" stroke="#fff"
-     stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M20.341 6.484A10 10 0 0 1 10.266 21.85"/>
-    <path d="M3.659 17.516A10 10 0 0 1 13.74 2.152"/>
-    <circle cx="12" cy="12" r="3"/>
-    <circle cx="19" cy="5" r="2"/>
-    <circle cx="5" cy="19" r="2"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect width="256" height="256" rx="52" fill="#21594b"/><path d="M48 66c28-9 55-6 80 10 25-16 52-19 80-10v128c-29-9-55-6-80 9-25-15-51-18-80-9Z" fill="#f6f2e6"/><path d="M128 76v127M66 91c14-2 28 1 42 7M66 113c14-2 28 1 42 7M148 98c14-6 28-9 42-7M148 120c14-6 28-9 42-7" fill="none" stroke="#21594b" stroke-width="8" stroke-linecap="round"/></svg>

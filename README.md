@@ -1,10 +1,12 @@
 <div align="center">
 
-<h1>Synology 适配版</h1>
+<h1>BookLibrary-SPK</h1>
+
+在群晖 DSM 上自托管电子书和有声书，管理书库与阅读进度。
 
 本仓库是基于 BookOrbit 的非官方修改版，提供 Linux x86_64 与 Synology DSM 适配。此修改版并非 BookOrbit 或 Synology 官方发行。
 
-[原始 BookOrbit 仓库](https://github.com/bookorbit/bookorbit) · [本仓库版本发布](https://github.com/MorningTider/bookorbit/releases) · [项目许可](LICENSE) · [来源署名与法律声明](NOTICE)
+[Powered by BookOrbit](https://github.com/bookorbit/bookorbit) · [本仓库版本发布](https://github.com/MorningTider/bookorbit/releases) · [项目许可](LICENSE) · [来源署名与法律声明](NOTICE)
 
 以下为上游 BookOrbit 项目介绍，其中的官网、演示和官方客户端链接均指向上游。
 

@@ -110,11 +110,10 @@ def build(stage,report,output,revision=10000,production_report=None,private_stab
         shutil.copytree(here/'spk/WIZARD_UIFILES',outer/'WIZARD_UIFILES');shutil.copytree(here/'spk/conf',outer/'conf');shutil.copytree(here/'spk/scripts',outer/'scripts')
         for path in (outer/'scripts').iterdir():path.chmod(0o755)
         version=application_version+'-'+str(revision)
-        fields={'package':'bookorbit-native','version':version,'arch':'x86_64','os_min_ver':'7.4.1-90080','displayname':'BookOrbit 原生验收','maintainer':'MorningTider','description':'Private native installation acceptance. Isolated database only. Production mode disabled.','description_chs':'BookOrbit 原生安装验收候选，仅允许隔离数据库，尚未启用生产模式。','thirdparty':'yes','startable':'yes','precheckstartstop':'yes','install_dep_packages':'postgresql18>=18.6-10020','beta':'yes','checksum':hashlib.md5((outer/'package.tgz').read_bytes()).hexdigest()}
+        fields={'package':'bookorbit-native','version':version,'arch':'x86_64','os_min_ver':'7.4.1-90080','displayname':'BookLibrary-SPK 原生验收','maintainer':'MorningTider','description':'Private native installation acceptance. Isolated database only. Production mode disabled.','description_chs':'BookLibrary-SPK 原生安装验收候选，仅允许隔离数据库，尚未启用生产模式。','thirdparty':'yes','startable':'yes','precheckstartstop':'yes','install_dep_packages':'postgresql18>=18.6-10020','beta':'yes','checksum':hashlib.md5((outer/'package.tgz').read_bytes()).hexdigest()}
         if production_report:
-            fields.update(displayname='BookOrbit',description='Private native production migration candidate. Requires explicit production configuration.',description_chs='BookOrbit 原生生产迁移候选，需显式生产配置。')
+            fields.update(displayname='BookLibrary-SPK',description='Private native production migration candidate. Requires explicit production configuration.',description_chs='BookLibrary-SPK 原生生产迁移候选，需显式生产配置。')
         if stable_policy:stable_policy.apply_info(fields)
-        fields.update(displayname='BookOrbit',description='BookOrbit native Synology edition.',description_chs='BookOrbit 群晖原生定制版。')
         (outer/'INFO').write_text(''.join(key+'='+json.dumps(value,ensure_ascii=False)+'\n' for key,value in fields.items()))
         for name in ['PACKAGE_ICON.PNG','PACKAGE_ICON_256.PNG']:shutil.copyfile(here/'spk'/name,outer/name)
         output.mkdir(parents=True)

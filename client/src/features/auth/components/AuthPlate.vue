@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { distributionName, isCustomDistribution } from '@/lib/custom-distribution'
 import { useI18n } from 'vue-i18n'
 import PublicLegalNotices from '@/components/legal/PublicLegalNotices.vue'
 import { useEndpaper } from '../composables/useEndpaper'
@@ -28,7 +29,8 @@ const { endpaper } = useEndpaper()
           <p
             class="mt-3.5 font-serif text-[2.125rem] leading-10 font-medium italic tracking-[-0.01em] text-foreground sm:text-[2.5rem] sm:leading-[2.875rem]"
           >
-            Book<span class="text-primary"> Orbit</span>
+            <template v-if="isCustomDistribution">{{ distributionName }}</template>
+            <template v-else>Book<span class="text-primary"> Orbit</span></template>
           </p>
           <p class="mt-3.5 mb-3 flex items-center justify-center gap-2" aria-hidden="true">
             <span class="h-px w-[3.375rem] bg-(--plate-rule)" />
