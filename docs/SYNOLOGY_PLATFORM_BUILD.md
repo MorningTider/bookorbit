@@ -17,6 +17,12 @@
 
 私有仓库上传 SPK 与验收记录。在公开仓库，可传入接收方的 age 公钥 `archive_recipient` 以下载加密 SPK，接收方保管私钥并在解密后用 `SHA256SUMS` 校验。公开仓库省略公钥时只上传验收记录。如需由 Actions 直接交付，填写已存在的 `draft_release_id`。工作流在校验包之后复核草稿的 Tag 和源码提交，将 SPK 及同名 `.sha256` 附到该草稿。相同文件名已存在时拒绝覆盖，既有应用归档及其校验文件保持可用。工作流产物用于隔离验收，正式 Release 和生产部署按下方流程处理。
 
+### 平台组包用应用归档
+
+选择 `output_kind=application`，并填写固定源码提交、应用版本和修订号。工作流执行同样的 Linux 源码构建和普通用户生命周期验证，生成 `bookorbit-<应用版本>-<修订号>-linux-x86_64-actions.tar.gz`。归档根目录包含 `payload/`、`payload.inventory.json`、`platform-build.json`、`manifest.json` 和 `native-lifecycle.json`。平台校验归档及固定提交后，使用 `payload/` 与对应报告组装隔离验收 SPK。
+
+填写 `draft_release_id` 可把此归档及同名 `.sha256` 上传至现有匹配草稿。正式发布门槛仍适用，平台需要获准读取草稿附件的凭据。选择 `output_kind=spk` 保留原验收包流程。
+
 ## 正式发布后的平台自动接入
 
 统一配方为 `scripts/synology/native/platform-recipe.json`。仅处理指定仓库正式发布的GitHub Release，忽略draft、prerelease、历史归档和就绪标记为false的版本。普通push、Tag创建及上游发布不触发正式分发。

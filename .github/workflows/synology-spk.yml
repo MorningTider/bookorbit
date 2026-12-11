@@ -15,12 +15,19 @@ on:
         description: SPK revision (10000 to 19999)
         required: true
         type: string
+      output_kind:
+        description: Build a complete SPK or a Linux application archive for the platform
+        type: choice
+        default: spk
+        options:
+          - spk
+          - application
       archive_recipient:
-        description: Optional age public recipient key for encrypted SPK download on a public repo
+        description: Optional age public recipient key for encrypted binary download on a public repo
         required: false
         type: string
       draft_release_id:
-        description: Optional numeric ID of an existing Release draft to receive the SPK
+        description: Optional numeric ID of an existing Release draft to receive the binary
         required: false
         type: string
 
@@ -93,16 +100,44 @@ jobs:
           python3 scripts/synology/native/platform-build.py \
             --manifest "$root/manifest.json" --cache "$root/cache" --output "$root/build"
 
-      - name: Verify ordinary-user lifecycle and assemble SPK
+      - name: Verify ordinary-user lifecycle
+        shell: bash
+        run: |
+          root="$RUNNER_TEMP/bookorbit-spk"
+          python3 scripts/synology/native/verify-native-lifecycle.py \
+            --work-parent "$RUNNER_TEMP" --output "$root/native-lifecycle.json" \
+            --node-root "$root/build/payload" --readiness-delay 2
+
+      - name: Export Linux application archive for the platform
+        if: inputs.output_kind == 'application'
         shell: bash
         env:
           APPLICATION_VERSION: ${{ inputs.version }}
           SPK_REVISION: ${{ inputs.revision }}
         run: |
           root="$RUNNER_TEMP/bookorbit-spk"
-          python3 scripts/synology/native/verify-native-lifecycle.py \
-            --work-parent "$RUNNER_TEMP" --output "$root/native-lifecycle.json" \
-            --node-root "$root/build/payload" --readiness-delay 2
+          mkdir "$root/package"
+          cp "$root/manifest.json" "$root/native-lifecycle.json" "$root/build/"
+          archive="bookorbit-$APPLICATION_VERSION-$SPK_REVISION-linux-x86_64-actions.tar.gz"
+          tar -C "$root/build" -czf "$root/package/$archive" \
+            payload payload.inventory.json platform-build.json manifest.json native-lifecycle.json
+          tar -tzf "$root/package/$archive" > "$root/application-entries.txt"
+          for entry in payload.inventory.json platform-build.json manifest.json native-lifecycle.json; do
+            grep -Fx "$entry" "$root/application-entries.txt"
+          done
+          cp "$root/manifest.json" "$root/native-lifecycle.json" "$root/build/platform-build.json" "$root/package/"
+          cd "$root/package"
+          shasum -a 256 "$archive" > SHA256SUMS
+          shasum -a 256 -c SHA256SUMS
+
+      - name: Assemble and verify SPK
+        if: inputs.output_kind == 'spk'
+        shell: bash
+        env:
+          APPLICATION_VERSION: ${{ inputs.version }}
+          SPK_REVISION: ${{ inputs.revision }}
+        run: |
+          root="$RUNNER_TEMP/bookorbit-spk"
           python3 scripts/synology/native/build-acceptance-spk.py \
             --stage "$root/build/payload" --lifecycle-report "$root/native-lifecycle.json" \
             --application-version "$APPLICATION_VERSION" --revision "$SPK_REVISION" \
@@ -127,30 +162,32 @@ jobs:
         run: |
           root="$RUNNER_TEMP/bookorbit-spk"
           mkdir "$root/artifacts"
-          cp "$root/package/"{INFO,manifest.json,native-lifecycle.json,acceptance-build.json,SHA256SUMS} "$root/artifacts/"
+          cd "$root/package"
+          for report in INFO manifest.json native-lifecycle.json acceptance-build.json platform-build.json SHA256SUMS; do
+            if [[ -f "$report" ]]; then cp "$report" "$root/artifacts/"; fi
+          done
+          binary=$(cut -d ' ' -f 3 SHA256SUMS)
           if [[ "$REPOSITORY_PRIVATE" == true ]]; then
-            cp "$root/package/"*.spk "$root/artifacts/"
+            cp "$binary" "$root/artifacts/"
           elif [[ -n "$AGE_RECIPIENT" ]]; then
             [[ "$AGE_RECIPIENT" =~ ^age1[0-9a-z]{58}$ ]]
             sudo apt-get update
             sudo apt-get install -y age
-            for spk in "$root/package/"*.spk; do
-              age --recipient "$AGE_RECIPIENT" --output "$root/artifacts/$(basename "$spk").age" "$spk"
-            done
+            age --recipient "$AGE_RECIPIENT" --output "$root/artifacts/$binary.age" "$binary"
           else
-            printf '%s\n' 'Public repository. Only verification reports will be uploaded. Supply an age recipient to retrieve an encrypted SPK.'
+            printf '%s\n' 'Public repository. Only verification reports will be uploaded. Supply an age recipient to retrieve an encrypted binary.'
           fi
 
       - name: Upload isolated acceptance artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bookorbit-native-${{ inputs.version }}-${{ inputs.revision }}-x86_64-acceptance
+          name: bookorbit-native-${{ inputs.version }}-${{ inputs.revision }}-x86_64-${{ inputs.output_kind }}-acceptance
           path: ${{ runner.temp }}/bookorbit-spk/artifacts/
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
 
-      - name: Attach verified SPK to the selected Release draft
+      - name: Attach verified binary to the selected Release draft
         if: inputs.draft_release_id != ''
         shell: bash
         env:
@@ -162,11 +199,11 @@ jobs:
         run: |
           [[ "$DRAFT_RELEASE_ID" =~ ^[1-9][0-9]*$ ]]
           cd "$RUNNER_TEMP/bookorbit-spk/package"
-          spk="bookorbit-native_x86_64_$APPLICATION_VERSION-$SPK_REVISION.spk"
+          binary=$(cut -d ' ' -f 3 SHA256SUMS)
           tag="synology-v$APPLICATION_VERSION-r$SPK_REVISION"
           release="repos/$GITHUB_REPOSITORY/releases/$DRAFT_RELEASE_ID"
           shasum -a 256 -c SHA256SUMS
-          cp SHA256SUMS "$spk.sha256"
+          cp SHA256SUMS "$binary.sha256"
 
           check_draft() {
             gh api "$release" | jq -e --arg tag "$tag" --arg sha "$SOURCE_COMMIT" \
@@ -176,9 +213,9 @@ jobs:
           }
 
           check_draft
-          gh api "$release/assets" | jq -e --arg spk "$spk" \
-            'all(.[]; .name != $spk and .name != ($spk + ".sha256"))' >/dev/null
-          for asset in "$spk" "$spk.sha256"; do
+          gh api "$release/assets" | jq -e --arg asset "$binary" \
+            'all(.[]; .name != $asset and .name != ($asset + ".sha256"))' >/dev/null
+          for asset in "$binary" "$binary.sha256"; do
             check_draft
             digest=$(shasum -a 256 "$asset" | cut -d ' ' -f 1)
             gh api --method POST \
