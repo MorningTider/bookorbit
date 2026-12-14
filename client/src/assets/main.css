@@ -613,6 +613,41 @@ html[data-glow='off'] .shell-glow {
            disabled:opacity-50 transition-colors;
   }
 
+  :where(select) {
+    color-scheme: light;
+  }
+
+  :where(.dark select) {
+    color-scheme: dark;
+  }
+
+  @supports (appearance: base-select) and selector(::picker(select)) {
+    :where(select:not([multiple], [size])),
+    :where(select:not([multiple], [size]))::picker(select) {
+      appearance: base-select;
+    }
+
+    :where(select:not([multiple], [size]))::picker(select) {
+      @apply mt-1 max-h-72 overflow-y-auto rounded-md border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md;
+    }
+
+    :where(select:not([multiple], [size]))::picker-icon {
+      @apply text-muted-foreground;
+    }
+
+    :where(select:not([multiple], [size])) :where(option) {
+      @apply gap-2 rounded-sm px-2 py-1.5;
+    }
+
+    :where(select:not([multiple], [size])) :where(option:enabled:hover, option:focus-visible, option:checked) {
+      @apply bg-accent text-accent-foreground;
+    }
+
+    :where(select:not([multiple], [size])) :where(option:disabled) {
+      @apply opacity-50;
+    }
+  }
+
   /* Masks a secret that is not a BookOrbit login credential (API keys, sync
      tokens, SMTP passwords). Pair with type="text" and SECRET_INPUT_ATTRS from
      @/lib/secret-input so Chrome's password manager ignores the field; see that
