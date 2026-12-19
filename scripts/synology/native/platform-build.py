@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild the frozen native payload from a release checkout and locked upstream inputs."""
+"""Rebuild the frozen native payload from a tagged checkout and locked upstream inputs."""
 import argparse
 import hashlib
 import importlib.util
@@ -75,9 +75,27 @@ def deb_member(archive, wanted):
     raise ValueError('Runtime library member not found')
 
 
+TAG = re.compile(r'synology-v([0-9]+\.[0-9]+\.[0-9]+)-r(1[0-9]{4})')
+
+
+def source_tag(tag):
+    match = TAG.fullmatch(tag)
+    if not match:
+        raise ValueError('Expected a custom Synology source tag')
+    try:
+        commit = subprocess.check_output(
+            ['git', 'rev-parse', '--verify', 'refs/tags/' + tag + '^{commit}'],
+            cwd=ROOT, stderr=subprocess.PIPE, text=True,
+        ).strip()
+    except subprocess.CalledProcessError:
+        raise ValueError('Fetch the selected Git tag before building') from None
+    return {'tag': tag, 'tagCommit': commit, 'historical': False,
+            'packageId': 'bookorbit-native', 'packageVersion': match[1] + '-' + match[2]}
+
+
 def plan(manifest, public=False):
-    data = json.loads(pathlib.Path(manifest).read_text())
-    match = re.fullmatch(r'synology-v([0-9]+\.[0-9]+\.[0-9]+)-r(1[0-9]{4})', data.get('tag', ''))
+    data = manifest if isinstance(manifest, dict) else json.loads(pathlib.Path(manifest).read_text())
+    match = TAG.fullmatch(data.get('tag', ''))
     if not match or data.get('packageId') != 'bookorbit-native' or data.get('packageVersion') != match[1]+'-'+match[2]:
         raise ValueError('Release tag and package identity must agree')
     if data.get('historical') is not False:raise ValueError('Historical releases must not be automatically rebuilt')
@@ -137,6 +155,22 @@ def build(manifest, cache, output, docker='docker', acceptance=None, public=Fals
 
 
 if __name__ == '__main__':
-    p=argparse.ArgumentParser();p.add_argument('--manifest',required=True);p.add_argument('--cache',required=True);p.add_argument('--output',required=True)
-    p.add_argument('--docker',default='docker');p.add_argument('--acceptance');p.add_argument('--public',action='store_true');p.add_argument('--plan',action='store_true')
-    a=p.parse_args();print(json.dumps(plan(a.manifest,a.public) if a.plan else build(a.manifest,a.cache,a.output,a.docker,a.acceptance,a.public),ensure_ascii=False))
+    parser = argparse.ArgumentParser()
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--tag', help='Local custom tag for application source builds')
+    source.add_argument('--manifest', help='Platform-reviewed release manifest')
+    parser.add_argument('--cache')
+    parser.add_argument('--output')
+    parser.add_argument('--docker', default='docker')
+    parser.add_argument('--acceptance')
+    parser.add_argument('--public', action='store_true')
+    parser.add_argument('--plan', action='store_true')
+    args = parser.parse_args()
+    if args.tag and (args.public or args.acceptance):
+        parser.error('Public distribution requires a reviewed manifest and matching evidence')
+    if not args.plan and not (args.cache and args.output):
+        parser.error('Building requires --cache and --output')
+    manifest = source_tag(args.tag) if args.tag else args.manifest
+    result = plan(manifest, args.public) if args.plan else build(
+        manifest, args.cache, args.output, args.docker, args.acceptance, args.public)
+    print(json.dumps(result, ensure_ascii=False))

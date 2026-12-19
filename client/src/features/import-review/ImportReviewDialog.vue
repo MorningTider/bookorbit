@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChoiceSelect from '@/components/ui/select/ChoiceSelect.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
@@ -103,6 +104,11 @@ async function confirm() {
     loadingVersion.value = false
   }
 }
+const bookIdChoices = computed(() => editableMatches.value.map((item) => ({ value: item.bookId, label: item.title + ' · ' + item.libraryName })))
+const fileIdChoices = computed(() => [
+  { value: null, label: t('importReview.selectFile') },
+  ...replaceableFiles.value.map((item) => ({ value: item.id, label: item.filename })),
+])
 </script>
 <template>
   <DialogRoot :open="review !== null" @update:open="openChange">
@@ -138,18 +144,11 @@ async function confirm() {
             >
             <label v-if="action && action !== 'new'" class="block text-sm"
               >{{ t('importReview.targetBook') }}
-              <select v-model="bookId" class="mt-1 w-full rounded-md border border-input bg-background p-2">
-                <option v-for="match in editableMatches" :key="match.bookId" :value="match.bookId">
-                  {{ match.title }} · {{ match.libraryName }}
-                </option>
-              </select>
+              <ChoiceSelect v-model="bookId" :options="bookIdChoices" :label="t('importReview.targetBook')" class="mt-1 w-full" />
             </label>
             <label v-if="action === 'replace'" class="block text-sm"
               >{{ t('importReview.targetFile') }}
-              <select v-model="fileId" class="mt-1 w-full rounded-md border border-input bg-background p-2">
-                <option :value="null">{{ t('importReview.selectFile') }}</option>
-                <option v-for="file in replaceableFiles" :key="file.id" :value="file.id">{{ file.filename }}</option>
-              </select>
+              <ChoiceSelect v-model="fileId" :options="fileIdChoices" :label="t('importReview.targetFile')" class="mt-1 w-full" />
               <Button v-if="nextCursor" variant="outline" size="sm" :disabled="loadingFiles" @click="loadMoreFiles">{{
                 t('importReview.loadMore')
               }}</Button>
@@ -164,10 +163,12 @@ async function confirm() {
         <p v-if="error || externalError" role="alert" class="mt-3 text-sm text-destructive">{{ error || externalError }}</p>
         <p v-if="review?.id" class="mt-3 text-xs text-muted-foreground">{{ t('importReview.stagingNotice') }}</p>
         <div class="mt-5 flex justify-end gap-2">
-          <Button variant="outline" :disabled="busy || loadingVersion" @click="close">{{ t('common.cancel') }}</Button
-          ><Button :disabled="!canConfirm" :variant="action === 'replace' ? 'destructive' : 'default'" @click="confirm">{{
-            t(loadingVersion ? 'importReview.checkingVersion' : 'importReview.confirm')
-          }}</Button>
+          <Button variant="outline" :disabled="busy || loadingVersion" @click="close">{{ t('common.cancel') }}</Button><Button
+            :disabled="!canConfirm"
+            :variant="action === 'replace' ? 'destructive' : 'default'"
+            @click="confirm"
+            >{{ t(loadingVersion ? 'importReview.checkingVersion' : 'importReview.confirm') }}</Button
+          >
         </div>
       </DialogContent>
     </DialogPortal>

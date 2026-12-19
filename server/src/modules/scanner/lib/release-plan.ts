@@ -260,8 +260,18 @@ function groupByDirectory(files: WorkingFile[]): Map<string, WorkingFile[]> {
 }
 
 function unitsForDirectory(dir: string, group: WorkingFile[], ignored: ReleasePlan['ignored'], rootName: string | null): ReleaseUnit[] {
-  const content = group.filter((file) => file.role === 'content');
-  const sidecars = group.filter((file) => file.role !== 'content');
+  const hasAudio = group.some((file) => file.role === 'content' && getBookMediaKind(file.format) === 'audiobook');
+  const content: WorkingFile[] = [];
+  const sidecars: WorkingFile[] = [];
+  for (const file of group) {
+    if (hasAudio && file.format === 'txt' && /^(notes|readme)\.txt$/i.test(file.name)) {
+      sidecars.push({ ...file, role: 'supplement' });
+    } else if (file.role === 'content') {
+      content.push(file);
+    } else {
+      sidecars.push(file);
+    }
+  }
 
   if (content.length === 0) {
     for (const sidecar of sidecars) ignored.push({ path: sidecar.input.path, reason: 'unsupported' });

@@ -30,8 +30,8 @@ export class ImportPolicyService {
   async global(): Promise<ImportDuplicatePolicy> {
     return parsePolicy(await this.settings.getValue(GLOBAL_KEY)) ?? { ...DEFAULT_IMPORT_DUPLICATE_POLICY };
   }
-  async forLibrary(libraryId: number, user: RequestUser): Promise<ImportPolicyResponse> {
-    await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
+  async forLibrary(libraryId: number, user: RequestUser, access: 'editor' | 'viewer' = 'editor'): Promise<ImportPolicyResponse> {
+    await this.libraries.verifyAccessLevel(user, libraryId, access);
     const [global, override] = await Promise.all([this.global(), this.settings.getValue(`${GLOBAL_KEY}:library:${libraryId}`).then(parsePolicy)]);
     return { global, override, effective: override ?? global };
   }

@@ -3,34 +3,10 @@
   "project": "MorningTider/bookorbit",
   "sourceMode": "git-checkout",
   "tagPattern": "^synology-v[0-9]+\\.[0-9]+\\.[0-9]+-r1[0-9]{4}$",
-  "trigger": "formal-github-release",
-  "ignoreDrafts": true,
-  "ignorePrereleases": true,
+  "trigger": "git-tag",
   "ignoreHistorical": true,
-  "manifestAsset": "{tag}.json",
   "entrypoint": "scripts/synology/native/platform-build.py",
-  "arguments": [
-    "--manifest",
-    "{manifest}",
-    "--cache",
-    "{cache}",
-    "--output",
-    "{output}",
-    "--acceptance",
-    "{acceptance}",
-    "--public"
-  ],
-  "requiredReadiness": [
-    "generalInstallationReady",
-    "publicSpkDistributionReady",
-    "automatedBuildRecipeReady"
-  ],
-  "acceptanceFiles": [
-    "native-lifecycle.json",
-    "private-stable-readiness.json",
-    "schema-upgrade.json",
-    "public-distribution.json"
-  ],
+  "arguments": ["--tag", "{tag}", "--cache", "{cache}", "--output", "{output}"],
   "platformRunsBusinessTests": false,
   "minimumBuildMemoryGiB": 8,
   "buildConcurrency": 1,
@@ -38,5 +14,29 @@
     "model": "DS920+",
     "architecture": "x86_64",
     "minimumDsm": "7.4.1-90080"
+  },
+  "publicDistribution": {
+    "arguments": [
+      "--manifest",
+      "{manifest}",
+      "--cache",
+      "{cache}",
+      "--output",
+      "{output}",
+      "--acceptance",
+      "{acceptance}",
+      "--public"
+    ],
+    "requiredReadiness": [
+      "generalInstallationReady",
+      "publicSpkDistributionReady",
+      "automatedBuildRecipeReady"
+    ],
+    "acceptanceFiles": [
+      "native-lifecycle.json",
+      "private-stable-readiness.json",
+      "schema-upgrade.json",
+      "public-distribution.json"
+    ]
   }
 }

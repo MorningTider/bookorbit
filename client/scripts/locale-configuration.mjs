@@ -43,7 +43,7 @@ function parseCrowdinLanguageIds(source) {
 
 function parseWorkflowCatalogPaths(source) {
   const match = source.match(/^\s+add-paths:\s*\|\s*\n((?:\s+client\/src\/locales\/[^\n]+\n?)+)/m)
-  if (!match) throw new Error('Unable to read Crowdin add-paths from crowdin-translations.yml')
+  if (!match) throw new Error('Unable to read Crowdin add-paths from crowdin-targets.yml')
   return [...match[1].matchAll(/^\s+(client\/src\/locales\/[^\s]+)\s*$/gm)].map((entry) => entry[1])
 }
 
@@ -71,7 +71,7 @@ export function validateCrowdinTargetConfiguration({ crowdinLanguageIds, workflo
 
 export async function assertCrowdinTargetConfiguration({
   crowdinConfigPath = path.join(repositoryRoot, 'crowdin.yml'),
-  workflowPath = path.join(repositoryRoot, '.github/workflows/crowdin-translations.yml'),
+  workflowPath = path.join(repositoryRoot, 'client/scripts/crowdin-targets.yml'),
   classifierPath = path.join(repositoryRoot, 'scripts/classify-crowdin-pr.sh'),
 } = {}) {
   const [crowdinConfig, workflow, classifier] = await Promise.all([

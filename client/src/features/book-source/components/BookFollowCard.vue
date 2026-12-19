@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChoiceSelect from '@/components/ui/select/ChoiceSelect.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { useBookFollow } from '../composables/useBookFollow'
@@ -26,6 +27,14 @@ const {
   recheck,
 } = props.state
 const completed = computed(() => response.value?.follow?.effectiveStatus === 'completed')
+const sourceBookIdChoices = computed(() => (response.value?.candidates ?? []).map((item) => ({ value: item.sourceBookId, label: item.sourceBookId })))
+const fileIdChoices = computed(() => (response.value?.files ?? []).map((file) => ({ value: String(file.id), label: file.name })))
+const statusOverrideChoices = computed(() => [
+  { value: 'source', label: t('bookFollow.sourceStatus') },
+  { value: 'ongoing', label: t('bookFollow.status.ongoing') },
+  { value: 'completed', label: t('bookFollow.status.completed') },
+  { value: 'unknown', label: t('bookFollow.status.unknown') },
+])
 </script>
 
 <template>
@@ -46,26 +55,27 @@ const completed = computed(() => response.value?.follow?.effectiveStatus === 'co
       <form class="mt-3 grid gap-3 sm:grid-cols-2" @submit.prevent="save">
         <label class="grid min-w-0 gap-1 text-sm"
           >{{ t('bookFollow.source') }}
-          <select v-model="sourceBookId" :disabled="busy || active" class="w-full min-w-0 rounded-md border border-input bg-background p-2">
-            <option v-for="candidate in response?.candidates" :key="candidate.sourceBookId" :value="candidate.sourceBookId">
-              {{ candidate.sourceBookId }}
-            </option>
-          </select>
+          <ChoiceSelect
+            v-model="sourceBookId"
+            :options="sourceBookIdChoices"
+            :label="t('bookFollow.source')"
+            :disabled="busy || active"
+            class="w-full"
+          />
         </label>
         <label class="grid min-w-0 gap-1 text-sm"
           >{{ t('bookFollow.file') }}
-          <select v-model="fileId" :disabled="busy || active" class="w-full min-w-0 rounded-md border border-input bg-background p-2">
-            <option v-for="file in response?.files" :key="file.id" :value="String(file.id)">{{ file.name }}</option>
-          </select>
+          <ChoiceSelect v-model="fileId" :options="fileIdChoices" :label="t('bookFollow.file')" :disabled="busy || active" class="w-full" />
         </label>
         <label class="grid min-w-0 gap-1 text-sm"
           >{{ t('bookFollow.override') }}
-          <select v-model="statusOverride" :disabled="busy || active" class="w-full min-w-0 rounded-md border border-input bg-background p-2">
-            <option value="source">{{ t('bookFollow.sourceStatus') }}</option>
-            <option value="ongoing">{{ t('bookFollow.status.ongoing') }}</option>
-            <option value="completed">{{ t('bookFollow.status.completed') }}</option>
-            <option value="unknown">{{ t('bookFollow.status.unknown') }}</option>
-          </select>
+          <ChoiceSelect
+            v-model="statusOverride"
+            :options="statusOverrideChoices"
+            :label="t('bookFollow.override')"
+            :disabled="busy || active"
+            class="w-full"
+          />
         </label>
         <label class="flex items-center gap-2 text-sm"
           ><input v-model="autoEnabled" type="checkbox" :disabled="autoDisabled" />{{ t('bookFollow.auto') }}</label

@@ -53,6 +53,28 @@ class RecipeTests(unittest.TestCase):
         self.assertIsNotNone(re.fullmatch(recipe['tagPattern'],'synology-v3.11.0-r10091'))
         self.assertIsNone(re.fullmatch(recipe['tagPattern'],'v3.11.0'))
         self.assertTrue(recipe['ignoreHistorical'])
-        self.assertEqual(recipe['trigger'],'formal-github-release')
+        self.assertEqual(recipe['trigger'], 'git-tag')
+        self.assertIn('--tag', recipe['arguments'])
+        self.assertNotIn('--public', recipe['arguments'])
+        self.assertIn('--public', recipe['publicDistribution']['arguments'])
+
+    def test_matching_custom_tag_is_enough_for_source_but_not_publication(self):
+        tag = 'synology-v3.13.0-r10097'
+        with patch.object(m.subprocess, 'check_output', return_value='b'*40) as git, patch.object(m.subprocess, 'run'):
+            data = m.source_tag(tag)
+            self.assertEqual(git.call_args.args[0][-1], 'refs/tags/' + tag + '^{commit}')
+            self.assertEqual(m.plan(data)['packageVersion'], '3.13.0-10097')
+            with self.assertRaisesRegex(ValueError, 'not ready'):
+                m.plan(data, public=True)
+            git.return_value = 'c'*40
+            with self.assertRaisesRegex(ValueError, 'does not match'):
+                m.plan(data)
+
+    def test_reject_official_or_malformed_input_before_git(self):
+        with patch.object(m.subprocess, 'check_output') as git:
+            for tag in ('v3.13.0', 'bookorbit-custom', 'synology-v3.13.0-r10097^'):
+                with self.assertRaisesRegex(ValueError, 'custom'):
+                    m.source_tag(tag)
+            git.assert_not_called()
 
 if __name__=='__main__':unittest.main()

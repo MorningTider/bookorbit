@@ -140,10 +140,12 @@ export class ImportReviewService implements OnApplicationBootstrap {
     user: RequestUser,
     incoming?: { path: string; size: number },
     destinationBookId?: number,
+    entry: 'editor' | 'dock' = 'editor',
   ): Promise<ImportDuplicateMatch[][]> {
-    const { effective } = await this.policy.forLibrary(libraryId, user);
+    const { effective } = await this.policy.forLibrary(libraryId, user, entry === 'dock' ? 'viewer' : 'editor');
     const scope = effective.acrossLibraries ? await this.libraries.findAccessibleLibraryIds(user) : [libraryId];
-    const editable = effective.acrossLibraries ? await this.libraries.findEditableLibraryIds(user) : [libraryId];
+    // Dock upload permission does not grant permission to replace existing books.
+    const editable = effective.acrossLibraries || entry === 'dock' ? await this.libraries.findEditableLibraryIds(user) : [libraryId];
     const fingerprint = incoming && effective.contentHash ? { hash: await computeFileHash(incoming.path), size: incoming.size } : undefined;
     const found = await this.repository.findCandidates(identities, scope, effective, user, fingerprint, destinationBookId);
     if (found.rows.length >= 200 || found.files.length > 10021 || found.authors.length > 2000 || found.origins.length > 2000)
@@ -341,8 +343,8 @@ export class ImportReviewService implements OnApplicationBootstrap {
       await rm(join(this.directory, id), { recursive: true, force: true });
     });
   }
-  async destinationOwner(libraryId: number, path: string, user: RequestUser) {
-    await this.policy.forLibrary(libraryId, user);
+  async destinationOwner(libraryId: number, path: string, user: RequestUser, entry: 'editor' | 'dock' = 'editor') {
+    await this.libraries.verifyAccessLevel(user, libraryId, entry === 'dock' ? 'viewer' : 'editor');
     return this.repository.destinationOwner(libraryId, path, user);
   }
   async filesPage(bookId: number, cursor: number | undefined, format: string | undefined, user: RequestUser) {

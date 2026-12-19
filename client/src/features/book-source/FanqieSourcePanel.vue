@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import ChoiceSelect from '@/components/ui/select/ChoiceSelect.vue'
 import { useI18n } from 'vue-i18n'
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Loader2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -110,6 +111,15 @@ function fileSize(bytes: number | null | undefined) {
   )
 }
 onMounted(load)
+const libraryIdChoices = computed(() => [
+  { value: null, label: t('chapterSources.selectLibrary') },
+  ...editableLibraries.value.map((item) => ({ value: item.id, label: item.name })),
+])
+const folderIdChoices = computed(() => [
+  { value: null, label: t('library.destination.selectFolder') },
+  ...destinationFolders.value.map((item) => ({ value: item.id, label: item.path })),
+])
+const customSourceChoices = computed(() => customSources.value.map((item) => ({ value: item.key, label: item.label })))
 </script>
 
 <template>
@@ -125,17 +135,23 @@ onMounted(load)
     <p v-if="!fanqieEnabled" role="status" class="text-sm text-muted-foreground">{{ t('chapterSources.enableProvider') }}</p>
     <label v-if="canAcquire" class="flex flex-wrap items-center gap-2 text-sm">
       {{ t('chapterSources.targetLibrary') }}
-      <select v-model="libraryId" :disabled="pendingId !== null" class="rounded-md border border-input bg-background px-3 py-2">
-        <option :value="null">{{ t('chapterSources.selectLibrary') }}</option>
-        <option v-for="library in editableLibraries" :key="library.id" :value="library.id">{{ library.name }}</option>
-      </select>
+      <ChoiceSelect
+        v-model="libraryId"
+        :options="libraryIdChoices"
+        :label="t('chapterSources.targetLibrary')"
+        :disabled="pendingId !== null"
+        class="max-w-full"
+      />
     </label>
     <label v-if="canAcquire && libraryId" class="flex flex-wrap items-center gap-2 text-sm">
       {{ t('library.destination.selectFolder') }}
-      <select v-model="folderId" :disabled="pendingId !== null" class="max-w-full rounded-md border border-input bg-background px-3 py-2">
-        <option :value="null">{{ t('library.destination.selectFolder') }}</option>
-        <option v-for="folder in destinationFolders" :key="folder.id" :value="folder.id">{{ folder.path }}</option>
-      </select>
+      <ChoiceSelect
+        v-model="folderId"
+        :options="folderIdChoices"
+        :label="t('library.destination.selectFolder')"
+        :disabled="pendingId !== null"
+        class="max-w-full"
+      />
     </label>
     <form class="flex flex-wrap gap-2" @submit.prevent="search">
       <input
@@ -150,14 +166,13 @@ onMounted(load)
       >
     </form>
     <form v-if="canAcquire && customSources.length" class="flex flex-wrap gap-2" @submit.prevent="acquireCustom">
-      <select
+      <ChoiceSelect
         v-model="customSource"
-        :aria-label="t('chapterSources.customSource')"
+        :options="customSourceChoices"
+        :label="t('chapterSources.customSource')"
         :disabled="pendingId !== null"
-        class="rounded-md border border-input bg-background px-3 py-2"
-      >
-        <option v-for="item in customSources" :key="item.key" :value="item.key">{{ item.label }}</option>
-      </select>
+        class="max-w-full"
+      />
       <input
         v-model="customBookId"
         :aria-label="t('chapterSources.bookId')"

@@ -64,8 +64,8 @@ export class BookDockImportReviewService {
     if (metadata.isbn10) identity.isbn10 = metadata.isbn10;
     if (metadata.isbn13) identity.isbn13 = metadata.isbn13;
     const sizeBytes = (await lstat(primary)).size;
-    const destinationBookId = destinationPath ? await this.reviews.destinationOwner(libraryId, destinationPath, user) : undefined;
-    const [matches] = await this.reviews.matches(libraryId, [identity], user, { path: primary, size: sizeBytes }, destinationBookId);
+    const destinationBookId = destinationPath ? await this.reviews.destinationOwner(libraryId, destinationPath, user, 'dock') : undefined;
+    const [matches] = await this.reviews.matches(libraryId, [identity], user, { path: primary, size: sizeBytes }, destinationBookId, 'dock');
     if (!matches?.length) return null;
     return { id: '', libraryId, filename, format, sizeBytes, matches, expiresAt: '', incomingFileCount: count };
   }

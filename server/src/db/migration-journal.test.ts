@@ -35,9 +35,11 @@ describe('Drizzle migration journal', () => {
     for (let i = 0; i < journal.entries.length; i += 1) {
       const entry = journal.entries[i];
       const previous = journal.entries[i - 1];
-      const prefix = migrationPrefix(i);
+      // The custom 3.11 ledger ends at 0142. 3.12 resumes upstream numbering at 0171.
+      const expectedIndex = i < 143 ? i : i + 28;
+      const prefix = migrationPrefix(expectedIndex);
 
-      expect(entry.idx).toBe(i);
+      expect(entry.idx).toBe(expectedIndex);
       expect(entry.tag.startsWith(`${prefix}_`)).toBe(true);
       expect(Number.isSafeInteger(entry.when)).toBe(true);
       expect(entry.when).toBeGreaterThan(0);

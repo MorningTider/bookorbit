@@ -181,6 +181,46 @@ describe('Book Dock ingest + finalize (e2e)', () => {
     expect(summaryResponse.json()).toMatchObject({ total: 1, ready: 1 });
   });
 
+  it('saves a matched external provider link and keeps it on the filed book', async () => {
+    const destination = await createLibraryWithFolder(context);
+    const row = await createBookDockRow(context, {
+      fileName: 'external-match.fb2',
+      targetLibraryId: destination.libraryId,
+      targetFolderId: destination.libraryFolderId,
+    });
+    const headers = authHeader(context.adminToken);
+    const selectedMetadata = {
+      title: 'Matched title',
+      externalProviderIds: { catalogtest: '2567698' },
+      externalProviderLinks: { catalogtest: 'https://catalog.example.org/subject/2567698/' },
+      tags: [],
+    };
+    const saved = await context.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/book-dock/files/${row.id}`,
+      headers,
+      payload: { selectedMetadata },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().selectedMetadata).toMatchObject(selectedMetadata);
+
+    const filed = await context.app.inject({
+      method: 'POST',
+      url: '/api/v1/book-dock/finalize',
+      headers,
+      payload: { fileIds: [row.id] },
+    });
+    expect(filed.statusCode).toBe(201);
+    const result = filed.json() as BookDockFinalizeResult;
+    expect(result.succeeded).toBe(1);
+    const detail = await context.app.inject({ method: 'GET', url: `/api/v1/books/${result.results[0]!.bookId}`, headers });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.json()).toMatchObject({
+      providerIds: selectedMetadata.externalProviderIds,
+      providerLinks: selectedMetadata.externalProviderLinks,
+    });
+  });
+
   it('ingests pdf uploads and persists extracted cover files', async () => {
     const fixturePath = await createPdfFixture(context.fixture.rootPath, 'fixtures/book-dock-cover.pdf', 'Book Dock PDF Title');
     const pdfBytes = await readFile(fixturePath);
@@ -1576,7 +1616,7 @@ describe('Book Dock ingest + finalize (e2e)', () => {
     expect(await fileExists(readyRow.absolutePath)).toBe(true);
   });
 
-  it('finalize allows the same ISBN when resolved destinations differ', async () => {
+  it('lets a reviewer keep both books with the same ISBN at separate destinations', async () => {
     const destination = await createLibraryWithFolder(context);
 
     const seedRow = await createBookDockRow(context, {
@@ -1603,13 +1643,22 @@ describe('Book Dock ingest + finalize (e2e)', () => {
       targetFolderId: destination.libraryFolderId,
     });
 
-    const response = await context.app.inject({
+    const review = await context.app.inject({
       method: 'POST',
       url: '/api/v1/book-dock/finalize',
       headers: authHeader(context.adminToken),
       payload: { fileIds: [candidateRow.id] },
     });
 
+    expect(review.statusCode).toBe(201);
+    expect(review.json().results[0]).toMatchObject({ success: false, isDuplicate: true, existingBookId });
+    expect(await getBookDockRow(context, candidateRow.id)).toBeDefined();
+    const response = await context.app.inject({
+      method: 'POST',
+      url: '/api/v1/book-dock/finalize',
+      headers: authHeader(context.adminToken),
+      payload: { fileIds: [candidateRow.id], overrides: [{ fileId: candidateRow.id, importResolution: { action: 'new' } }] },
+    });
     expect(response.statusCode).toBe(201);
     const body = response.json() as BookDockFinalizeResult;
     expect(body).toMatchObject({ total: 1, succeeded: 1, failed: 0 });
@@ -2221,14 +2270,14 @@ describe('Book Dock ingest + finalize (e2e)', () => {
   it('rejects unsupported upload formats', async () => {
     const response = await uploadBookDockFile(context, {
       token: context.adminToken,
-      fileName: 'unsupported.txt',
+      fileName: 'unsupported.xyz',
       content: 'not a supported book format',
       contentType: 'text/plain',
     });
 
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({
-      message: expect.stringContaining('Unsupported file type .txt'),
+      message: expect.stringContaining('Unsupported file type .xyz'),
     });
   });
 

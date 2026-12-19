@@ -1,37 +1,56 @@
-# 群晖平台构建交付
+# BookOrbit 群晖 SPK 构建与源码交接
 
-更新于 2026-12-11。
+自 3.13 起，开发侧交付验证通过的源码 Tag。群晖 SPK 部署发布一体化平台从定开仓库取源码，构建 Linux 应用并生成、校验和分发 SPK。开发侧无需手工构建应用归档、上传 SPK、创建 GitHub Release 草稿或发布 Release。
 
 ## 标准验收交接
 
-1. 开发侧完成业务回归，合入并推送标准分支 `bookorbit-custom`，记录固定源码提交。GitHub 用于维护源码。
-2. 开发侧在 Linux x86_64 或支持 linux/amd64 的 Docker BuildKit 构建机上运行 `platform-build.py`，生成 `payload/`、`payload.inventory.json` 和 `platform-build.json`。冷构建建议至少 8 GiB 内存。
-3. 运行 `verify-native-lifecycle.py` 验证普通账户的服务生命周期。交付 gzip 应用归档、版本清单、生命周期报告和 SHA-256，核对归档、报告与源码提交一致。
-4. 将应用归档上传至受控部署平台。交接记录包含固定提交、应用版本、套件修订号、目标架构、包 ID、文件大小、SHA-256 和已审批组包配方版本。
-5. 平台流水线从上传归档取得应用载荷，校验摘要、版本、源码与载荷清单，按已审批配方和归档中的 DSM 文件组装 SPK，并验证包 ID `bookorbit-native` 和独立依赖 `postgresql18>=18.6-10020`。平台配方生成 INFO，绑定事先审查的向导、权限及生命周期脚本。
-6. 平台将隔离组包产物和校验结果交回开发侧。开发侧负责准备完整正式 SPK，并按[正式 SPK 交付与原位升级](SYNOLOGY_DEPLOYMENT.md#正式-spk-交付与原位升级)验收最终成品。平台接收同摘要的正式 SPK 及验收记录，复核后发布。
+1. 从 `bookorbit-custom` 开临时升级分支，合并官方正式版本标签，核对[定开清单](CUSTOM_FEATURE_STATUS.md)和上游改动。保留历史迁移，分别验证旧版升级、重复迁移及新库初始化。
+2. 按[升级清单](UPGRADE_CHECKLIST.md)完成前后端、共享类型、Worker、权限、中文和业务回归。开发侧可以编译应用验证源码。记录测试环境、结果、未覆盖项和限制。阻塞问题未解决时不打交付标签。
+3. 将通过验收的代码合入 `bookorbit-custom`，核对合入提交与测试内容一致，推送到 `origin`。核对远程已有标签和平台已用修订号，选取未使用的递增修订号。使用 `synology-v<应用版本>-r<修订号>`，与上游 `v3.x.y` 分开。
+4. 在验证通过的确切提交上打标签并推送。确认远程标签解引用后的提交 SHA 与验收提交一致。发布后修正代码须再次验证并创建新标签，禁止移动或覆盖已交付标签。
+5. 平台按配置监测标签或由操作员指定标签启动。核对运行记录中的仓库、标签、实际提交、配方修订和目标架构。源码交接、构建成功、DSM 升级验收及公开上架分别记录，不能仅凭标签推送判定上架或部署成功。
 
-上传后的自动触发和此项目的完整组包结果以平台实测为准。
-
-```sh
-python3 scripts/synology/native/platform-build.py \
-  --manifest /build/version.json \
-  --cache /build/cache \
-  --output /build/output
-```
-
-在普通账户生命周期报告通过后，使用同一套载荷验证导出平台应用归档：
+在确认工作区和提交后执行以下命令。先将 `VERSION`、`REVISION`、`VERIFIED_SHA` 设为本次应用版本、交付修订号和已验证的完整提交 SHA。
 
 ```sh
-python3 scripts/synology/native/build-acceptance-spk.py \
-  --application-archive --stage /build/output/payload \
-  --lifecycle-report /build/native-lifecycle.json \
-  --application-version 3.12.0 --revision 10098 --output /build/handoff
+set -eu
+git switch bookorbit-custom
+test -z "$(git status --porcelain --untracked-files=no)"
+test "$(git rev-parse HEAD)" = "${VERIFIED_SHA:?}"
+tag="synology-v${VERSION:?}-r${REVISION:?}"
+git tag -a "$tag" "$VERIFIED_SHA" -m "BookOrbit $VERSION r$REVISION"
+python3 scripts/synology/native/platform-build.py --tag "$tag" --plan
+git push --atomic origin HEAD:refs/heads/bookorbit-custom "refs/tags/$tag"
+test "$(git ls-remote origin "refs/tags/$tag^{}" | cut -f1)" = "$VERIFIED_SHA"
 ```
 
-归档根目录包含 `sspks-application.json`、`payload/` 和 `dsm/`，交接目录附 `SHA256SUMS`。选择平台的「本地应用归档」来源，绑定已审批的组包配方及应用版本后上传并启动验收。
+## 平台流水线
 
-缓存目录可复用。输出目录须为新目录。构建使用锁定依赖和校验值。DSM 安装向导、权限与生命周期脚本位于同一源码提交的 `scripts/synology/native/spk/`。
+| 配置项     | 约定                                                                                                                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 资源来源   | Git 源码仓库 `https://github.com/MorningTider/bookorbit.git`，不跟踪官方仓库或普通分支提交                                                                                             |
+| 自动识别   | 选择「最新 Tag」，前缀 `synology-v`，按稳定版号和修订号选取，启用相应监测或调度后才会自动运行                                                                                          |
+| 指定版本   | 选择「指定 Tag」并填写完整标签，适用于复验固定源码。该模式不会跟进下一标签                                                                                                             |
+| 构建与测试 | 平台锁定提交，使用已审批配方、仓库的 Node 和 pnpm 版本及冻结锁文件，构建 Linux x86_64 应用。源码构建入口为 `scripts/synology/native/platform-build.py`，配方负责准备缓存与独立输出目录 |
+| 生成 SPK   | 从同次构建取得应用文件和 DSM 脚本，使用包 ID `bookorbit-native`、架构 `x86_64`、独立依赖 `postgresql18>=18.6-10020`。版本取自定开 Tag，启用平台递增时以实际分配的修订号为准            |
+| 校验与发布 | 平台检查 INFO、脚本权限、摘要、升级兼容性和安装结果，按项目审批及分发策略上架。保存源码 SHA、构建记录、SPK SHA-256 和恢复依据                                                          |
+
+### 平台取源和核验
+
+平台使用 Git 检出，保留 `.git` 和所选 `refs/tags/…`。只有源码压缩包或只拉取分支的浅克隆无法核对标签。仓库提供[参考配方](../scripts/synology/native/platform-recipe.json)，平台项目仍需绑定实际执行器、构建配方和组包步骤。平台记录中的源码 SHA 须与标签解引用后的 SHA 相同。
+
+```sh
+git fetch origin "refs/tags/$tag:refs/tags/$tag"
+git switch --detach "refs/tags/$tag"
+test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$tag^{commit}")"
+python3 scripts/synology/native/platform-build.py --tag "$tag" --plan
+```
+
+`--plan` 只检查标签、提交、工作区与版本对应关系。平台在独立工作区用 `--cache` 和 `--output` 替换 `--plan` 构建应用。该入口的 `payload` 交给平台组装 SPK，不能把应用构建成功计为安装通过。平台应拒绝历史归档回流、重复修订和不符合标签格式的输入。若使用仓库中保留的公开分发入口，需另行提供审批清单及与提交、产物匹配的验收证据。单独传入 `--tag` 无法启用 `--public`。
+
+若平台没有取到预期版本，先检查标签前缀、监测模式、调度、凭据和配方绑定。构建失败可针对同一提交复查日志，源码修复重新走验收和新标签流程。历史「本地应用归档」和「成品 SPK」是其他平台输入方式，均不属于当前 BookOrbit 标准交接。
+
+平台的安装及原位升级检查见[部署文档](SYNOLOGY_DEPLOYMENT.md#正式-spk-交付与原位升级)。以下约定保留给平台维护者。
 
 ## 全新安装约定
 
@@ -39,7 +58,9 @@ python3 scripts/synology/native/build-acceptance-spk.py \
 
 安装器校验目录权限、端口、受限角色和空数据库后执行迁移，配置及随机JWT密钥以0600写入套件私有状态目录。已有service.json时仅校验并保留，不用向导覆盖。迁移失败可用原参数恢复，预检失败或中断不会跳过空库检查。套件不创建或chmod用户书库。
 
-## 当前未关闭的发布条件
+## 历史验收与公开分发条件
+
+以下是之前版本的状态。3.13 的平台构建、DSM 安装和上架结果须单独记录。
 
 - DSM全新安装向导的实际交互验收；普通账户全新初始化和正式升级已通过。
 - 完整公开SPK的自动组包验收；锁定运行库及应用载荷独立重建已通过。

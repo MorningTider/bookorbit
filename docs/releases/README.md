@@ -1,6 +1,13 @@
 # 群晖定制源码版本发布记录
 
-这些Release用于标记已验收的定制代码版本，独立于官方v3.x Tag。正式Release不自动表示通用SPK已可公开分发，平台需读取附带清单中的就绪标记。
+## 定开源码 Tag
+
+- [3.13.0 r10097](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10097) 对应[源码验收](../UPGRADE_V3_13_0_ACCEPTANCE.md)，平台按 Tag 取源，应用构建、SPK 安装及发布状态以平台记录为准。
+- [3.12.0 r10096](https://github.com/MorningTider/bookorbit/tree/synology-v3.12.0-r10096) 见[上次验收](../UPGRADE_V3_12_0_ACCEPTANCE.md)。
+
+## 历史 Release
+
+3.13 起通过[定开源码 Tag](../SYNOLOGY_PLATFORM_BUILD.md)交接，由平台按 Tag 构建并校验 SPK。以下历史 Release 用于标记已验收的定制代码版本，独立于官方v3.x Tag。正式Release不自动表示通用SPK已可公开分发，平台需读取附带清单中的就绪标记。
 
 | 版本         | GitHub Release                                                                                            | 状态                                    |
 | ------------ | --------------------------------------------------------------------------------------------------------- | --------------------------------------- |

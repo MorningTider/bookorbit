@@ -10,6 +10,7 @@
     "loading": "加载中……",
     "search": "搜索",
     "back": "返回",
+    "openInNewTab": "在新标签页打开",
     "next": "下一个",
     "previous": "上一个",
     "retry": "重试",
@@ -25,7 +26,10 @@
       "nextPage": "下一页",
       "goToPage": "前往第 {page} 页"
     },
-    "openInNewTab": "在新标签页打开"
+    "appStores": {
+      "appStore": "在 App Store 下载",
+      "googlePlay": "在 Google Play 获取"
+    }
   },
   "settings": {
     "privacySharing": {
@@ -151,9 +155,23 @@
         "topGlow": {
           "label": "顶部发光",
           "hint": "重音到达页面的距离。向左滑动以关闭它。",
+          "hintSpill": "调整强调色光晕的亮度。超过100%时，光线也会照亮下方卡片。滑到最左侧可关闭。",
           "value": "{value}%",
-          "off": "关闭",
-          "hintSpill": "调整强调色光晕的亮度。超过100%时，光线也会照亮下方卡片。滑到最左侧可关闭。"
+          "off": "关闭"
+        },
+        "glowTexture": {
+          "label": "光晕纹理",
+          "hint": "顶部光晕下的图案。图案随光晕逐渐淡出，延伸范围越大，显示的图案越多。",
+          "options": {
+            "warp": "曲速",
+            "starfield": "星野",
+            "constellations": "星座",
+            "star-trails": "星轨",
+            "milky-way": "银河",
+            "galaxy": "星系",
+            "squares": "方格",
+            "none": "无"
+          }
         },
         "accents": {
           "grey": "灰",
@@ -253,21 +271,7 @@
           "ambient": "氛围",
           "refractive": "折射"
         },
-        "syncSaveFailed": "保存主题首选项失败",
-        "glowTexture": {
-          "label": "光晕纹理",
-          "hint": "顶部光晕下的图案。图案随光晕逐渐淡出，延伸范围越大，显示的图案越多。",
-          "options": {
-            "warp": "曲速",
-            "starfield": "星野",
-            "constellations": "星座",
-            "star-trails": "星轨",
-            "milky-way": "银河",
-            "galaxy": "星系",
-            "squares": "方格",
-            "none": "无"
-          }
-        }
+        "syncSaveFailed": "保存主题首选项失败"
       },
       "storage": {
         "title": "外观首选项的保存位置",
@@ -404,18 +408,16 @@
           "lockStatus": {
             "label": "锁定状态",
             "hint": "右上角的元数据锁图标，锁定状态下为橙色，解锁后为绿色"
+          },
+          "storyGuide": {
+            "label": "阅读指南",
+            "hint": "若应用中已有阅读指南，书籍左下角会显示星系图标"
           }
         },
         "formatBadgeStyle": {
+          "title": "格式徽标样式",
+          "hint": "设置多格式书籍的格式徽标展示方式。仅有一种格式时显示普通徽标。",
           "options": {
-            "underline": {
-              "label": "下划线",
-              "hint": "在主格式下方显示色条，每段颜色代表一种其他格式。"
-            },
-            "dots": {
-              "label": "点数",
-              "hint": "每种格式显示一个色点，悬停封面可查看完整列表。"
-            },
             "primary": {
               "label": "主文件格式",
               "hint": "显示阅读卡片默认打开的文件格式。"
@@ -423,6 +425,10 @@
             "bubble": {
               "label": "数量气泡",
               "hint": "在主格式徽标角落显示其他格式的数量。"
+            },
+            "underline": {
+              "label": "下划线",
+              "hint": "在主格式下方显示色条，每段颜色代表一种其他格式。"
             },
             "pips": {
               "label": "色点标记",
@@ -432,13 +438,15 @@
               "label": "环形徽章",
               "hint": "每段圆环代表一种格式，圆环内显示格式数量。"
             },
+            "dots": {
+              "label": "点数",
+              "hint": "每种格式显示一个色点，悬停封面可查看完整列表。"
+            },
             "kinds": {
               "label": "阅读与收听",
               "hint": "显示主文件格式及书籍支持的阅读、收听能力图标。"
             }
-          },
-          "title": "格式徽标样式",
-          "hint": "设置多格式书籍的格式徽标展示方式。仅有一种格式时显示普通徽标。"
+          }
         }
       },
       "layout": {
@@ -527,6 +535,10 @@
       },
       "behavior": {
         "title": "书库行为",
+        "highlightPeek": {
+          "label": "以预览模式打开高亮",
+          "hint": "跳转到高亮时保留当前阅读进度和阅读状态"
+        },
         "filterPreview": {
           "label": "默认显示过滤器预览",
           "hint": "打开智能书架时展开当前的筛选与排序摘要"
@@ -540,9 +552,13 @@
           "hint": "在此账户中显示请求页面、提示和设置。隐藏后，已有的请求仍会继续运行。",
           "saveFailed": "无法更新书籍请求的可见性"
         },
-        "highlightPeek": {
-          "label": "以预览模式打开高亮",
-          "hint": "跳转到高亮时保留当前阅读进度和阅读状态"
+        "ratings": {
+          "title": "评分",
+          "cawpile": {
+            "label": "使用 CAWPILE 评分",
+            "hint": "为图书的七个维度分别打分，满分 10 分，由 BookOrbit 换算为星级",
+            "saveFailed": "无法更新 CAWPILE 设置"
+          }
         }
       },
       "icons": {
@@ -590,15 +606,6 @@
           "bulkDelete": "删除图标失败"
         }
       },
-      "tabs": {
-        "theme": "主题",
-        "book-covers": "书籍封面",
-        "icons": "图标",
-        "layout": "布局",
-        "behavior": "行为",
-        "language": "语言设置",
-        "library-visibility": "书库可见性"
-      },
       "libraryVisibility": {
         "intro": "可在以下位置隐藏书库。侧边栏、搜索及书库自身页面仍会显示；在系列或统计的书库筛选中主动选中时，也会显示。",
         "librariesLabel": "书库",
@@ -641,6 +648,15 @@
             "covers": "统计、阅读历史、年度回顾以及控制面板中的阅读目标、连续阅读等组件。阅读活动仍会记录，重新显示书库后即可恢复相关数据。"
           }
         }
+      },
+      "tabs": {
+        "theme": "主题",
+        "book-covers": "书籍封面",
+        "icons": "图标",
+        "layout": "布局",
+        "behavior": "行为",
+        "library-visibility": "书库可见性",
+        "language": "语言设置"
       }
     },
     "account": {
@@ -693,6 +709,23 @@
         "achievementsEnabled": "成就已启用",
         "achievementsDisabled": "成就已禁用",
         "achievementsSaveFailed": "更新成就首选项失败"
+      },
+      "achievementReset": {
+        "title": "重置成就",
+        "hint": "重新计算阅读成就，只统计指定日期起的阅读记录。",
+        "action": "重置",
+        "dialogTitle": "是否重置成就？",
+        "dialogDescription": "已获得的成就将清除，之后只统计起始日及之后的阅读。藏书量等与书库本身相关的成就会立即恢复。",
+        "startLegend": "开始统计",
+        "startTomorrow": "明天",
+        "startTomorrowHint": "今天及以前的记录均不计入，包括刚导入的记录。",
+        "startDate": "从某个日期开始",
+        "startDateHint": "统计所选日期当天及之后的阅读记录。",
+        "dateLabel": "统计起始日期",
+        "confirm": "重置成就",
+        "done": "已重置成就，将从 {date} 开始统计。",
+        "doneNoDate": "成就重置。",
+        "failed": "重置成就失败"
       },
       "preferences": {
         "saveFailed": "保存首选项失败",
@@ -770,23 +803,6 @@
         "profile": "个人信息",
         "preferences": "首选项",
         "security": "安全和访问"
-      },
-      "achievementReset": {
-        "title": "重置成就",
-        "action": "重置",
-        "dialogTitle": "是否重置成就？",
-        "hint": "重新计算阅读成就，只统计指定日期起的阅读记录。",
-        "dialogDescription": "已获得的成就将清除，之后只统计起始日及之后的阅读。藏书量等与书库本身相关的成就会立即恢复。",
-        "startLegend": "开始统计",
-        "startTomorrow": "明天",
-        "startTomorrowHint": "今天及以前的记录均不计入，包括刚导入的记录。",
-        "startDate": "从某个日期开始",
-        "startDateHint": "统计所选日期当天及之后的阅读记录。",
-        "dateLabel": "统计起始日期",
-        "confirm": "重置成就",
-        "done": "已重置成就，将从 {date} 开始统计。",
-        "doneNoDate": "成就重置。",
-        "failed": "重置成就失败"
       }
     },
     "magicLinks": {
@@ -1596,9 +1612,9 @@
         "magic-links": "魔法链接",
         "oidc": "OIDC / SSO",
         "tts": "文本转语音",
+        "ai": "AI",
         "server-fonts": "服务端字体",
-        "api-keys": "API 密钥",
-        "ai": "AI"
+        "api-keys": "API 密钥"
       },
       "tts": {
         "title": "提供商",
@@ -1670,6 +1686,9 @@
           "summaryUnsaved": "{count, plural, other {已配置 # 个语音}} - 有未保存的更改",
           "importFromProvider": "从提供商导入",
           "loadPreset": "加载 {preset} 预设",
+          "addVoice": "添加语音",
+          "duplicateVoiceId": "此语音ID已存在。",
+          "discardChanges": "放弃未保存的语音更改？",
           "importUnsupported": "该提供商不支持语音发现。",
           "importUnsupportedWithPreset": "该提供商不支持语音发现。请改用“加载 {preset} 预设”按钮。",
           "discoveryUnsupported": "此提供商没有显示音色列表端点。",
@@ -1690,143 +1709,8 @@
           "deleteVoice": "删除 {name}",
           "previewVoice": "预览 {name}",
           "stopPreview": "停止预览{name}",
-          "saveVoices": "{count, plural, other {保存 # 个声音}}",
-          "addVoice": "添加语音",
-          "duplicateVoiceId": "此语音ID已存在。",
-          "discardChanges": "放弃未保存的语音更改？"
+          "saveVoices": "{count, plural, other {保存 # 个声音}}"
         }
-      },
-      "serverFonts": {
-        "title": "服务端字体",
-        "subtitle": "上传字体后，所有用户均可在电子书阅读器内选用，无需自行上传字体。",
-        "listLabel": "服务端字体",
-        "noFontsYet": "暂无服务端字体",
-        "noFontsHint": "在此处添加的字体将对全部用户的阅读器生效。",
-        "addFonts": "添加字体",
-        "filterLabel": "筛选字体家族",
-        "filterPlaceholder": "筛选字体家族",
-        "filterClear": "清除过滤器",
-        "noMatches": "没有匹配“{query}”的字体家族",
-        "previewLabel": "预览文本",
-        "previewPlaceholder": "输入文本，预览各字体效果",
-        "previewSize": "预览大小",
-        "previewSizeOption": "{size} px",
-        "familiesUnit": "{count, plural, one {个字体家族} other {个字体家族}}",
-        "filesOfMax": "{count} 共 {max} 文件",
-        "onDisk": "{size} 在磁盘上",
-        "columns": {
-          "family": "家庭",
-          "specimen": "旁观",
-          "styles": "样式",
-          "readers": "阅读器"
-        },
-        "fileSummary": "{count,plural,one{# 文件} other{# 文件}} · {size}",
-        "newBadge": "新的",
-        "styles": {
-          "single": "{style} 仅限",
-          "many": "{count} 种样式",
-          "manyNoItalics": "{count} 种样式，不含斜体"
-        },
-        "facts": {
-          "books": "{count, plural, one {在# 书上} other {在# 书上}}",
-          "booksDetail": "{books, plural, one {在# 本书上设置} other {在# 本书上设置}} 由 {readers, plural, one {# 读者} other {# 读者}}",
-          "defaults": "{count, plural, one {# 阅读器默认} other {# 阅读器默认}}",
-          "hidden": "{count, plural, one {被# 读者隐藏} other {被# 读者隐藏}}"
-        },
-        "moreActions": "更多 {name}",
-        "menu": {
-          "rename": "重命名品类",
-          "addFiles": "添加文件",
-          "remove": "删除品类…"
-        },
-        "footerHint": "这些字体对所有用户可见。用户可在阅读器设置的字体列表中隐藏不需要的字体。",
-        "empty": {
-          "dropHint": "也可将字体文件拖放到此页面",
-          "tip": "同一字体家族可以包含常规、斜体、粗体和粗斜体文件；可变字体可用一个文件提供多种字重。"
-        },
-        "drop": {
-          "title": "{count, plural, one {放下来为每个阅读者添加 # 文件} other {放下来为每个阅读者添加# 文件}}"
-        },
-        "upload": {
-          "ariaLabel": "上传进度",
-          "title": "{count, plural, one {添加# 文件} other {添加# 文件}}",
-          "progress": "{done} 共 {total} 完成",
-          "addedCount": "{count} 已添加",
-          "duplicateCount": "{count} 已经在这里",
-          "refusedCount": "{count} 未添加",
-          "dismiss": "关闭",
-          "newFamily": "新字体家族",
-          "states": {
-            "queued": "等待中",
-            "uploading": "上传中",
-            "added": "已添加",
-            "duplicate": "已经在服务器上",
-            "refused": "未添加",
-            "failed": "失败"
-          },
-          "reasons": {
-            "tooLarge": "大于 {maxMb} MB.",
-            "unsupportedType": "不是字体文件。使用TTF、OTF、WOFF 或 WOFF2。",
-            "invalidFile": "文件已损坏或不是字体。",
-            "faceTaken": "{familyName} 已经有此重量和样式的文件。",
-            "limitReached": "服务器已经挂载 {limit} 字体文件。",
-            "failed": "上传失败。请重试。"
-          }
-        },
-        "sheet": {
-          "description": "预览、重命名和管理 {name}",
-          "variable": "变量",
-          "preview": "预览",
-          "pageColour": "页面颜色",
-          "papers": {
-            "app": "应用表面",
-            "white": "白页",
-            "sepia": "褐色纸张",
-            "night": "夜间页面"
-          },
-          "previewHeading": "实时花园。",
-          "previewParagraph1": "Alice对她感到惊奇。“为什么我相信我们整整都在这棵树下！一切都是好！”",
-          "previewParagraph2": "“现在，在这里，你们看到你们能够做的一切都在同一个地方。 如果你想要到其他地方去，你的运行速度必须至少比这快两倍！”",
-          "styles": "样式",
-          "stylesHint": "读者样式行提供什么",
-          "singleStyleNote": "一个样式，所以读者没有样式行。书籍中的粗体和斜体文本被浏览器伪装。 {style}.",
-          "inReader": "在阅读器",
-          "inReaderHint": "每个阅读器在阅读器的 \"rader \"设置 \"字体\" 列表, 和 {name} 已选择。",
-          "pickerLabel": "预览读者字体列表",
-          "files": "文件",
-          "filesUsed": "{count} 共 {max} 用于此服务器",
-          "fileDetail": "{summary} 已添加 {date}",
-          "upright": "极限",
-          "italic": "斜体",
-          "fileActions": "更多 {name}",
-          "changeStyle": "更改重量和样式",
-          "removeFile": "删除文件",
-          "removeFileQuestion": "要删除此文件给每个读者吗？",
-          "weight": "权重",
-          "style": "样式",
-          "name": "姓氏：",
-          "nameHint": "读者用这个名称挑选字体。",
-          "nameHiddenWarning": "{count, plural, one {# 读者隐藏 {name}} other {# 读者隐藏 {name}}}一个新名称再次显示给他们。",
-          "nameBooksWarning": "一个新名称发送 {count, plural, one {使用它的# 书} other {使用它的# 书}} 返回该书自己的字体。",
-          "readers": "阅读器",
-          "stats": {
-            "books": "{count, plural, one {书籍使用它} other {书籍使用它}}",
-            "defaults": "{count, plural, one {读者默认值} other {读者默认值}}",
-            "hidden": "{count, plural, one {读者隐藏它} other {读者隐藏它}}"
-          },
-          "readersPrivacy": "只计数。哪一本书和哪个读者都是私下的。",
-          "removeLabel": "移除家庭",
-          "removeQuestion": "删除 {name} 每个读者？",
-          "removeConsequenceBooks": "{books,plural,one{设置为 # 书} other{设置为 # 书籍：}} 由 {readers,plural,one{# 阅读器} other{# 阅读器}}；这些书籍回到书本身的字体。",
-          "removeConsequenceFiles": "{count,plural,one{其文件已从服务器上删除。} other{所有的 # 文件已从服务器上删除。}}",
-          "loadFailedNote": "此浏览器无法加载字体文件，所以预览显示后退面。 读者浏览器很可能也会拒绝；请尝试不同的字体。"
-        },
-        "toasts": {
-          "removed": "{name} 已删除",
-          "removePartial": "{failed,plural,one{# 文件} other{# 文件}} 共 {name} 无法删除",
-          "renameTaken": "{name} 已经有一个重量和样式相同的文件"
-        },
-        "loadFailed": "此浏览器无法加载它"
       },
       "ai": {
         "mobileAppsSubtitle": "连接 AI 提供商，为官方 BookOrbit iOS 和 Android 应用中的人物关系图及其他 AI 功能提供支持。使用这些应用时才需要配置。书籍文本会发送给所选提供商，读者资料不会发送。",
@@ -1907,6 +1791,9 @@
           "statusWorking": "连接正常，测试于 {time}",
           "statusFailing": "从 {time} 起连接失败",
           "statusUntested": "未测试",
+          "statusQuota": "配额已用完",
+          "quotaUntil": "{model}：配额已用完直至{time}。",
+          "quotaChecking": "{model}：配额已用完。每 15 分钟再次检查一次。",
           "unusable": "此服务器版本不支持该提供商的 API 类型。",
           "providerSaid": "提供商返回：{message}",
           "test": "测试",
@@ -1914,18 +1801,15 @@
           "deleteNamed": "删除 {name}",
           "testPassed": "{name} 测试通过",
           "testFailed": "{name} 测试失败",
+          "testQuota": "{name} 已响应，但额度已经用完。请求会等到额度重置后继续。",
+          "testQuotaUntil": "{name} 已响应，但额度已用完。请求会等到 {time} 后继续。",
           "deleteTitle": "删除 {name}？",
           "deleteConfirm": "通过此提供商产生的历史用量会保留在用量页面，此操作无法撤销。",
           "deleted": "已删除 {name}",
           "deleteFailed": "无法删除提供商。",
           "inUseTitle": "{name} 正在使用中",
-          "inUseSlots": "{count, plural, one {{slots}模型用途正在使用此提供商，请先更换提供商再删除。} other {{slots}模型用途正在使用此提供商，请先更换提供商再删除。}}",
           "goToModels": "前往模型设置",
-          "statusQuota": "配额已用完",
-          "quotaUntil": "{model}：配额已用完直至{time}。",
-          "quotaChecking": "{model}：配额已用完。每 15 分钟再次检查一次。",
-          "testQuota": "{name} 已响应，但额度已经用完。请求会等到额度重置后继续。",
-          "testQuotaUntil": "{name} 已响应，但额度已用完。请求会等到 {time} 后继续。"
+          "inUseSlots": "{count, plural, one {{slots}模型用途正在使用此提供商，请先更换提供商再删除。} other {{slots}模型用途正在使用此提供商，请先更换提供商再删除。}}"
         },
         "models": {
           "title": "模型",
@@ -2384,6 +2268,138 @@
           "quota": "提供商的配额已用完。请求等待直至其重置。",
           "quotaUntil": "提供商的额度已用完，请求会等到 {time} 后继续。"
         }
+      },
+      "serverFonts": {
+        "title": "服务端字体",
+        "subtitle": "上传字体后，所有用户均可在电子书阅读器内选用，无需自行上传字体。",
+        "listLabel": "服务端字体",
+        "noFontsYet": "暂无服务端字体",
+        "noFontsHint": "在此处添加的字体将对全部用户的阅读器生效。",
+        "addFonts": "添加字体",
+        "filterLabel": "筛选字体家族",
+        "filterPlaceholder": "筛选字体家族",
+        "filterClear": "清除过滤器",
+        "noMatches": "没有匹配“{query}”的字体家族",
+        "previewLabel": "预览文本",
+        "previewPlaceholder": "输入文本，预览各字体效果",
+        "previewSize": "预览大小",
+        "previewSizeOption": "{size} px",
+        "familiesUnit": "{count, plural, one {个字体家族} other {个字体家族}}",
+        "filesOfMax": "{count} 共 {max} 文件",
+        "onDisk": "{size} 在磁盘上",
+        "columns": {
+          "family": "家庭",
+          "specimen": "旁观",
+          "styles": "样式",
+          "readers": "阅读器"
+        },
+        "fileSummary": "{count,plural,one{# 文件} other{# 文件}} · {size}",
+        "newBadge": "新的",
+        "styles": {
+          "single": "{style} 仅限",
+          "many": "{count} 种样式",
+          "manyNoItalics": "{count} 种样式，不含斜体"
+        },
+        "facts": {
+          "books": "{count, plural, one {在# 书上} other {在# 书上}}",
+          "booksDetail": "{books, plural, one {在# 本书上设置} other {在# 本书上设置}} 由 {readers, plural, one {# 读者} other {# 读者}}",
+          "defaults": "{count, plural, one {# 阅读器默认} other {# 阅读器默认}}",
+          "hidden": "{count, plural, one {被# 读者隐藏} other {被# 读者隐藏}}"
+        },
+        "moreActions": "更多 {name}",
+        "menu": {
+          "rename": "重命名品类",
+          "addFiles": "添加文件",
+          "remove": "删除品类…"
+        },
+        "footerHint": "这些字体对所有用户可见。用户可在阅读器设置的字体列表中隐藏不需要的字体。",
+        "empty": {
+          "dropHint": "也可将字体文件拖放到此页面",
+          "tip": "同一字体家族可以包含常规、斜体、粗体和粗斜体文件；可变字体可用一个文件提供多种字重。"
+        },
+        "drop": {
+          "title": "{count, plural, one {放下来为每个阅读者添加 # 文件} other {放下来为每个阅读者添加# 文件}}"
+        },
+        "upload": {
+          "ariaLabel": "上传进度",
+          "title": "{count, plural, one {添加# 文件} other {添加# 文件}}",
+          "progress": "{done} 共 {total} 完成",
+          "addedCount": "{count} 已添加",
+          "duplicateCount": "{count} 已经在这里",
+          "refusedCount": "{count} 未添加",
+          "dismiss": "关闭",
+          "newFamily": "新字体家族",
+          "states": {
+            "queued": "等待中",
+            "uploading": "上传中",
+            "added": "已添加",
+            "duplicate": "已经在服务器上",
+            "refused": "未添加",
+            "failed": "失败"
+          },
+          "reasons": {
+            "tooLarge": "大于 {maxMb} MB.",
+            "unsupportedType": "不是字体文件。使用TTF、OTF、WOFF 或 WOFF2。",
+            "invalidFile": "文件已损坏或不是字体。",
+            "faceTaken": "{familyName} 已经有此重量和样式的文件。",
+            "limitReached": "服务器已经挂载 {limit} 字体文件。",
+            "failed": "上传失败。请重试。"
+          }
+        },
+        "sheet": {
+          "description": "预览、重命名和管理 {name}",
+          "variable": "变量",
+          "preview": "预览",
+          "pageColour": "页面颜色",
+          "papers": {
+            "app": "应用表面",
+            "white": "白页",
+            "sepia": "褐色纸张",
+            "night": "夜间页面"
+          },
+          "previewHeading": "实时花园。",
+          "previewParagraph1": "Alice对她感到惊奇。“为什么我相信我们整整都在这棵树下！一切都是好！”",
+          "previewParagraph2": "“现在，在这里，你们看到你们能够做的一切都在同一个地方。 如果你想要到其他地方去，你的运行速度必须至少比这快两倍！”",
+          "styles": "样式",
+          "stylesHint": "读者样式行提供什么",
+          "singleStyleNote": "一个样式，所以读者没有样式行。书籍中的粗体和斜体文本被浏览器伪装。 {style}.",
+          "inReader": "在阅读器",
+          "inReaderHint": "每个阅读器在阅读器的 \"rader \"设置 \"字体\" 列表, 和 {name} 已选择。",
+          "pickerLabel": "预览读者字体列表",
+          "files": "文件",
+          "filesUsed": "{count} 共 {max} 用于此服务器",
+          "fileDetail": "{summary} 已添加 {date}",
+          "upright": "极限",
+          "italic": "斜体",
+          "fileActions": "更多 {name}",
+          "changeStyle": "更改重量和样式",
+          "removeFile": "删除文件",
+          "removeFileQuestion": "要删除此文件给每个读者吗？",
+          "weight": "权重",
+          "style": "样式",
+          "name": "姓氏：",
+          "nameHint": "读者用这个名称挑选字体。",
+          "nameHiddenWarning": "{count, plural, one {# 读者隐藏 {name}} other {# 读者隐藏 {name}}}一个新名称再次显示给他们。",
+          "nameBooksWarning": "一个新名称发送 {count, plural, one {使用它的# 书} other {使用它的# 书}} 返回该书自己的字体。",
+          "readers": "阅读器",
+          "stats": {
+            "books": "{count, plural, one {书籍使用它} other {书籍使用它}}",
+            "defaults": "{count, plural, one {读者默认值} other {读者默认值}}",
+            "hidden": "{count, plural, one {读者隐藏它} other {读者隐藏它}}"
+          },
+          "readersPrivacy": "只计数。哪一本书和哪个读者都是私下的。",
+          "removeLabel": "移除家庭",
+          "removeQuestion": "删除 {name} 每个读者？",
+          "removeConsequenceBooks": "{books,plural,one{设置为 # 书} other{设置为 # 书籍：}} 由 {readers,plural,one{# 阅读器} other{# 阅读器}}；这些书籍回到书本身的字体。",
+          "removeConsequenceFiles": "{count,plural,one{其文件已从服务器上删除。} other{所有的 # 文件已从服务器上删除。}}",
+          "loadFailedNote": "此浏览器无法加载字体文件，所以预览显示后退面。 读者浏览器很可能也会拒绝；请尝试不同的字体。"
+        },
+        "toasts": {
+          "removed": "{name} 已删除",
+          "removePartial": "{failed,plural,one{# 文件} other{# 文件}} 共 {name} 无法删除",
+          "renameTaken": "{name} 已经有一个重量和样式相同的文件"
+        },
+        "loadFailed": "此浏览器无法加载它"
       }
     },
     "common": {
@@ -2548,7 +2564,7 @@
           "ownSettings": "{count, plural, one {# 自己的设置} other {# 自己的设置}}",
           "globalIntro": "除非有自己的图书馆，否则每个图书馆都遵循这一规则。",
           "globalCoverage": "{libraryCount,plural,one{应用到 # 媒体库} other{应用到 # 库}}, {bookCount,plural,one{# 书} other{# 书籍：}}.",
-          "ownLibraries": "{names} {count,plural,one{它有自己的规则。} other{有自己的规则。}}",
+          "ownLibraries": "{names} {count, plural, other {已配置独立规则。}}",
           "libraryFollows": "{library} 遵循全球规则。在这里更改任何东西以使它能够自立。",
           "libraryOwn": "{library} 有自己的规则 {count,plural,one{# 设置} other{# 设置}}。其他一切都遵循全球规则。",
           "lastRun": "上次运行 {when}, 队列中 {count,plural,one{# 书} other{# 书籍：}}.",
@@ -4020,7 +4036,6 @@
         "fullSizeCovers": "全尺寸盖子",
         "fullSizeCoversHint": "在您的 Kobo 屏幕分辨率上发送每张封面，所以睡眠屏幕和全屏幕封面保持锐化。 关闭此功能以便更快地发送较小的封面。只有当书封面变化时，Kobo上的封面才会改变。",
         "convertKepub": "转换为 KEPUB",
-        "convertTxtToEpub": "转换为 EPUB",
         "convertKepubHint": "以 KEPUB 发送合格的 EPUB。当进度同步或 BookOrbit到 Kobo 划线启用时，此操作将保持不变。 在下一个 Kobo 同步时，受影响的书籍将再次以 KEPUB 下载的形式提供；如果Kobo 继续打开，则删除任何旧的 EPUB 副本。",
         "forceHyphenation": "强制连线",
         "forceHyphenationHint": "确保文本说明一致。这将重新生成缓存的 KEPUBs。",
@@ -4144,7 +4159,8 @@
         "tabs": {
           "syncSettings": "同步设置",
           "activityLog": "活动日志"
-        }
+        },
+        "convertTxtToEpub": "转换为 EPUB"
       },
       "koreader": {
         "title": "KOReader 同步",
@@ -5339,7 +5355,7 @@
       "authorUnread": "{author}: {finished,plural,one{# 完成} other{# 完成}}, {count,plural,one{# 更多在你的书架上} other{# 更多在你的书架上}}.",
       "languageUnread": "{count, plural, one {#book in {language} 正在等候您的架子上。} other {# 书在 {language} 正在等待您的架子上。}}",
       "monthsRead": "{count,plural,one{您已读 # 月 {year} 迄今。} other{您已读 # 月 {year} 迄今。}}",
-      "monthsLeft": "{count,plural,one{{months} 左侧。} other{{months} 左侧。}}",
+      "monthsLeft": "{count, plural, other {还剩 {months}。}}",
       "noLongBook": "您的架子上没有任何书 {pages} 页面或更多。",
       "nothingBeforeYear": "你的书架上没有发布过任何内容 {year}.",
       "tooFewDecades": "{count,plural,one{仅您的架子间隔 # 这种做法迄今已经十年了。} other{仅您的架子间隔 # 几十年至今。}}",
@@ -6779,7 +6795,7 @@
       "confirmPassword": "确认密码",
       "confirmNewPassword": "确认新密码",
       "currentPassword": "当前密码",
-      "passwordHint": "小于8个字符，带有大写、小写和数字",
+      "passwordHint": "至少 8 个字符，带有大写、小写和数字",
       "showPassword": "显示密码",
       "hidePassword": "隐藏密码",
       "capsLockOn": "大写锁定已开启"
@@ -7108,7 +7124,8 @@
         "submit": "查询",
         "unrecognised": "支持百度百科词条、起点或番茄作者主页、豆瓣图书作者简介来源，以及 Goodreads、Audible 作者链接。",
         "notFound": "未找到使用该标识的作者。",
-        "failed": "查询失败，请稍后重试。"
+        "failed": "查询失败，请稍后重试。",
+        "providerUnavailable": "元数据提供商无法获取作者资料，请稍后重试。"
       },
       "results": {
         "label": "匹配结果",
@@ -7182,7 +7199,8 @@
         "readAgain": "重新阅读",
         "listenAgain": "重新收听"
       },
-      "selectBook": "选择 {title}"
+      "selectBook": "选择 {title}",
+      "storyGuide": "可在应用中查看阅读指南"
     },
     "file": {
       "primary": "主要的",
@@ -7200,7 +7218,6 @@
       "azw3": "AZW3 电子书",
       "azw": "AZW 电子书",
       "fb2": "FictionBook",
-      "txt": "TXT 纯文本",
       "m4b": "M4B 有声书",
       "mp3": "MP3 音频",
       "m4a": "M4A 音频",
@@ -7209,6 +7226,7 @@
       "flac": "FLAC 音频",
       "readAlong": "跟读 EPUB",
       "primary": "主格式",
+      "txt": "TXT 纯文本",
       "plainEpub": "不含朗读的 EPUB"
     },
     "actions": {
@@ -7248,7 +7266,8 @@
       "failed": "无法重新生成封面",
       "bulkInProgress": "正在重新提取封面",
       "bulkFailed": "无法重新提取封面",
-      "bulkCompleted": "已重新提取 {processed, plural, other {# 个封面}} 中的 {updated} 个"
+      "bulkCompleted": "已重新提取 {processed, plural, other {# 个封面}} 中的 {updated} 个",
+      "noUsableCover": "未能从文件中提取可用封面，已保留原封面。"
     },
     "readStatus": {
       "unread": "未读",
@@ -7308,7 +7327,15 @@
         "language": "语言",
         "metadataScore": "元数据分数",
         "collectionOrder": "添加顺序",
-        "originalPublishedYear": "首次出版年份"
+        "originalPublishedYear": "首次出版年份",
+        "cawpileScore": "CAWPILE 总分",
+        "cawpileC": "CAWPILE 人物塑造 / 可信度",
+        "cawpileA": "CAWPILE 氛围 / 真实性",
+        "cawpileW": "CAWPILE 文笔",
+        "cawpileP": "CAWPILE 情节 / 个人影响",
+        "cawpileI": "CAWPILE 吸引力",
+        "cawpileL": "CAWPILE 逻辑",
+        "cawpileE": "CAWPILE 阅读乐趣"
       },
       "customFieldsGroup": "自定义字段",
       "customFieldFallback": "自定义字段",
@@ -7341,7 +7368,8 @@
         "details": "图书详情",
         "files": "文件",
         "other": "其他",
-        "custom": "自定义字段"
+        "custom": "自定义字段",
+        "cawpile": "CAWPILE"
       },
       "direction": {
         "text": {
@@ -7411,7 +7439,8 @@
         "storyGuide": "故事导读",
         "originalPublishedYear": "首次出版年份",
         "narrator": "演播者",
-        "storyArc": "故事篇章"
+        "storyArc": "故事篇章",
+        "cawpileKind": "CAWPILE 类型"
       },
       "operators": {
         "contains": "包含",
@@ -7553,7 +7582,8 @@
         "reading": "阅读",
         "library": "书库与文件",
         "metadata": "元数据",
-        "custom": "自定义字段"
+        "custom": "自定义字段",
+        "cawpile": "CAWPILE"
       },
       "builder": {
         "matchPrefix": "匹配",
@@ -7582,6 +7612,10 @@
         "changeField": "更改字段",
         "changeOperator": "更改运算符",
         "changeJoin": "更改条件组合方式"
+      },
+      "cawpileRange": {
+        "slot": "{min} 到 {max} 之间的整数",
+        "score": "范围为 {min} 到 {max}，最多保留一位小数"
       }
     },
     "deleteDialog": {
@@ -7766,7 +7800,8 @@
         "moreInSeries": "更多在系列中",
         "byAuthor": "按作者",
         "similarBooks": "相似书",
-        "editions": "不同版本"
+        "editions": "不同版本",
+        "moreIssues": "更多期刊"
       },
       "recommended": {
         "moreLikeThis": "更多喜欢这个"
@@ -7901,7 +7936,8 @@
           "read": "阅读评论",
           "add": "添加个人书评",
           "updated": "更新{date}",
-          "saveFailed": "无法保存个人评论。"
+          "saveFailed": "无法保存个人评论。",
+          "edit": "编辑"
         },
         "editCover": "编辑封面",
         "viewCover": "查看更大封面",
@@ -7942,7 +7978,10 @@
             "unavailable": "同步异常"
           },
           "chipAria": "朗读进度同步：{status}",
-          "noneYet": "制作同步朗读版 EPUB 后，即可在有声书与正文之间同步位置。"
+          "noneYet": "制作同步朗读版 EPUB 后，即可在有声书与正文之间同步位置。",
+          "checking": "正在检查同步…",
+          "loadFailedShort": "同步检查失败",
+          "loadFailed": "无法检查朗读进度同步。"
         },
         "openIn": "使用 {provider} 打开",
         "showLess": "显示更少",
@@ -8037,7 +8076,42 @@
         "moreActions": "更多操作",
         "formatsCard": "格式",
         "firstPublished": "首次出版年份",
-        "heroProgress": "已读{percent}"
+        "heroProgress": "已读{percent}",
+        "reading": {
+          "lastRead": "上次阅读于 {when}",
+          "finished": "阅读完成",
+          "finishedOn": "于 {date} 读完",
+          "skimmed": "略读",
+          "skimmedOn": "于 {date} 略读完",
+          "dateRange": "{start} 至 {end}",
+          "readBetween": "{start} 至 {end} · 用时 {count, plural, other {#}} 天读完",
+          "startedOn": "于 {date} 开始",
+          "startNotSet": "未设置开始日期",
+          "hoursLeft": "{hours} 小时",
+          "minutesLeft": "{minutes} 分钟",
+          "bigFinished": "已读完",
+          "bigSkimmed": "已略读",
+          "bigAgain": "正在重读",
+          "bigLeft": "约剩 {time}",
+          "bigRead": "已读",
+          "notStartedHint": "在这里或应用中开始阅读后即可查看统计。",
+          "timeRead": "阅读时长",
+          "sessions": "{count, plural, other {阅读次数}}",
+          "mostlyOn": "主要阅读设备 · {percent}",
+          "daysCount": "{count, plural, one {# 天} other {# 天}}",
+          "source": {
+            "bookorbit": "BookOrbit",
+            "ios": "iOS 客户端",
+            "watchos": "Apple Watch",
+            "android": "Android 客户端",
+            "koreader": "KOReader",
+            "kobo": "Kobo"
+          },
+          "editDates": "编辑阅读日期",
+          "datesTitle": "阅读日期",
+          "startedLabel": "开始阅读",
+          "finishedLabel": "阅读完成"
+        }
       },
       "editMetadata": {
         "fieldCount": "{count, plural, =0 {没有字段} other {# 字段}}",
@@ -8721,7 +8795,9 @@
             "lowDisk": "处理服务约需 {needed} 临时空间，当前可用空间为 {free}。",
             "processingNote": "任务在后台运行。较长的有声书可能耗时数小时，每种语言首次使用时需要下载模型。",
             "start": "开始",
-            "starting": "启动中…"
+            "starting": "启动中…",
+            "languageNeedsWorkerUpdate": "请更新朗读服务以生成{language}同步跟读。",
+            "mmsNote": "缺少 QuartzNet15x5 模型的语言使用 MMS 处理。速度较慢，尤其是使用 CPU 时。首次任务最多需下载 1.2 GB。"
           },
           "job": {
             "activityHeading": "活动",
@@ -9166,12 +9242,12 @@
           "oldest": "最早在前",
           "colour": "按颜色",
           "source": "按来源"
-        }
+        },
+        "showAll": "显示全部划线",
+        "linkedHighlightUnavailable": "此划线已不可用。"
       },
       "readingLog": {
         "resetReadingState": "重置阅读状态",
-        "resetReadingStateDescription": "这会清除本书在 BookOrbit、Kobo 和 KOReader 中同步的进度、阅读会话和阅读日期，但会保留划线、笔记和书籍文件。",
-        "resetReadingStateFailed": "重置阅读状态失败",
         "vitals": {
           "aria": "阅读摘要",
           "notSet": "未设置",
@@ -9412,7 +9488,9 @@
           "deleteAria": "删除会话",
           "loadMore": "加载更多",
           "showing": "共 {total} 条阅读记录，当前展示 {shown} 条"
-        }
+        },
+        "resetReadingStateDescription": "这会清除本书在 BookOrbit、Kobo 和 KOReader 中同步的进度、阅读会话和阅读日期，但会保留划线、笔记和书籍文件。",
+        "resetReadingStateFailed": "重置阅读状态失败"
       },
       "richDescription": {
         "linkProtocolError": "使用http、https或邮件。",
@@ -9462,7 +9540,8 @@
         "volumeIndexLabel": "所属卷",
         "volumeIndexPlaceholder": "卷",
         "volumeIndexHint": "此章或此期所属的卷。每卷重新编号的期号会按卷顺序排列。",
-        "invalidVolumeIndex": "请输入数字卷号，例如2。"
+        "invalidVolumeIndex": "请输入数字卷号，例如2。",
+        "kindMagazine": "杂志"
       },
       "chapters": {
         "untitled": "无标题书",
@@ -9911,7 +9990,10 @@
           "restore": "把它放回去",
           "export": "导出",
           "import": "导入",
-          "decideImport": "决定进口"
+          "decideImport": "决定进口",
+          "howItWorks": "应用使用说明",
+          "publish": "发布到指南中心…",
+          "copyLink": "复制指南中心链接"
         },
         "confirm": {
           "estimate": "{count, plural, one {约 # 分钟。} other {约 # 分钟。}}",
@@ -10007,10 +10089,8 @@
           "connect": "连接 GitHub",
           "continueToGitHub": "继续前往 GitHub",
           "preparingConnection": "准备连接",
-          "connectHint": "在您的 GitHub 帐户下公开发布。",
           "connecting": "等待 GitHub 批准",
           "publisher": "发布为 {login}",
-          "publicLinkAs": "公共链接·{login}",
           "copy": "复制链接",
           "copied": "链接已复制",
           "link": "公共指南链接",
@@ -10023,7 +10103,9 @@
           "expired": "连接已过期。连接 GitHub 并重试。",
           "tooLarge": "本指南比指南中心接受的内容要大。",
           "refused": "指南中心无法发布该指南。",
-          "captcha": "人工检查没有通过。再次尝试发布。"
+          "captcha": "人工检查没有通过。再次尝试发布。",
+          "publishesPublicAs": "将以 {login} 的身份发布公开链接",
+          "exists": "指南中心已有相同或非常相似的指南，本次未发布新内容。"
         },
         "import": {
           "action": "导入",
@@ -10134,6 +10216,135 @@
           "later": "稍后再决定",
           "keep": "保留当前的一个",
           "use": "使用进口的"
+        },
+        "card": {
+          "notBuilt": "尚未生成",
+          "checking": "正在检查图书…",
+          "aiOff": "服务器未启用 AI",
+          "tooLarge": "文件过大",
+          "tooLong": "超出服务器允许的长度",
+          "tooShort": "内容过短，无法生成指南",
+          "language": "暂不支持该语言",
+          "unreadable": "无法读取此文件",
+          "cantBuild": "无法为本书生成指南",
+          "anotherFile": "其他文件已有指南",
+          "anotherCopy": "其他副本已有指南",
+          "offerMissing": "缺少 {count, plural, other {#}} 个部分",
+          "offerGap": "缺少部分内容",
+          "offerClose": "正文略有差异",
+          "queued": "等待中",
+          "queuedAhead": "排队中 · 前面还有 {count, plural, other {#}} 本",
+          "updateQueued": "已就绪 · 更新已排队",
+          "rebuildQueued": "已就绪 · 重新生成已排队",
+          "building": "生成中 · {percent}",
+          "buildingStarted": "正在生成…",
+          "updating": "已就绪 · 正在更新",
+          "rebuilding": "已就绪 · 正在重新生成",
+          "writingChapter": "正在撰写介绍 · 第 {chapter} 章，共 {total} 章",
+          "summarizingChapter": "正在撰写摘要 · 第 {chapter} 章，共 {total} 章",
+          "minutesLeft": "还需 {count, plural, other {#}} 分钟",
+          "pausedAt": "已暂停在 {percent}",
+          "paused": "已暂停",
+          "pausedUntil": "已暂停至 {time}",
+          "updatePausedAt": "更新已暂停在 {percent}",
+          "updatePaused": "更新已暂停",
+          "rebuildPausedAt": "重新生成已暂停在 {percent}",
+          "rebuildPaused": "重新生成已暂停",
+          "resumesOnItsOwn": "将自动继续",
+          "tryNow": "立即尝试",
+          "buildFailed": "生成失败",
+          "updateFailed": "更新失败",
+          "rebuildFailed": "重新生成失败",
+          "checkingImport": "正在检查导入内容…",
+          "readyCheckingImport": "已就绪 · 正在检查导入内容",
+          "importWaiting": "已导入的指南等待处理",
+          "hiddenUntilChosen": "选择前暂时隐藏",
+          "notInUseYet": "尚未使用",
+          "readyImported": "已就绪 · 于 {date} 导入",
+          "earlierKeptTo": "旧版本保留至 {date}",
+          "earlierStillKept": "仍保留旧版本",
+          "importKeptTo": "导入内容保留至 {date}",
+          "importStillKept": "仍保留导入内容",
+          "readyUpdate": "已就绪 · 有可用更新",
+          "estimate": "约 {count, plural, other {#}} 分钟",
+          "estimateWithCost": "约 {count, plural, other {#}} 分钟 · {cost}",
+          "estimateCost": "约 {cost}",
+          "updateEstimate": "{count, plural, other {#}} 分钟",
+          "updateEstimateWithCost": "{count, plural, other {#}} 分钟 · {cost}",
+          "readerBuilding": "正在为应用生成",
+          "importGuide": "导入指南",
+          "setUpAi": "配置 AI",
+          "openOnGuideHub": "在指南中心打开",
+          "aiSettings": "服务器 AI 设置",
+          "reasons": {
+            "pausedBudget": "AI 预算已用完",
+            "pausedOverEstimate": "费用超出预估",
+            "pausedProviderAuth": "AI 密钥未通过验证",
+            "pausedProviderDown": "AI 服务不可用",
+            "pausedQuota": "AI 配额已用完",
+            "quotaGaveUp": "AI 配额仍未恢复",
+            "pausedModelMissing": "AI 模型不可用",
+            "pausedSlotEmpty": "尚未选择 AI 模型",
+            "pausedOff": "已停用指南",
+            "pausedUser": "等待继续",
+            "lowCoverage": "AI 拒绝了过多请求",
+            "requester": "发起人已无权限",
+            "sourceChanged": "生成期间文件发生变化",
+            "unreadable": "无法读取文件",
+            "tooLong": "超出 {limit} 词",
+            "language": "图书语言为{language}",
+            "couldNotBuild": "出现错误"
+          }
+        },
+        "ready": "可在应用中查看",
+        "readyPartial": "已就绪 · 覆盖全书的 {percent}",
+        "builtShort": "生成于{date}",
+        "onGuideHub": "已发布到指南中心",
+        "info": "如何在应用中使用阅读指南",
+        "memberBuilding": "正在生成阅读指南",
+        "memberBuildingHint": "完成后即可在 BookOrbit 应用中查看。",
+        "counts": {
+          "label": "指南内容",
+          "people": "{count, plural, other {人物}}",
+          "places": "{count, plural, other {地点}}",
+          "terms": "{count, plural, other {术语}}",
+          "ties": "{count, plural, other {人物关系}}",
+          "summaries": "{count, plural, other {章节摘要}}"
+        },
+        "howItWorks": {
+          "title": "应用内阅读指南",
+          "link": "使用说明",
+          "description": "{title} · {covers} · 于 {date} 生成",
+          "coversWhole": "覆盖全书",
+          "coversPart": "覆盖全书的 {percent}",
+          "lead": "只展示你已读部分出现过的人物信息。",
+          "intro": "BookOrbit 应用会根据这份指南展示人物身份、关系及已发生的情节。网页仅显示统计数字，避免剧透。",
+          "constellations": {
+            "title": "星座",
+            "body": "人物、地点和术语的介绍随阅读进度更新。"
+          },
+          "sky": {
+            "title": "星空",
+            "body": "用星图展示共同出现的人物及其关系。"
+          },
+          "recap": {
+            "title": "上次读到的地方",
+            "body": "每章都有简短摘要，方便中断后继续阅读。"
+          },
+          "spoilers": {
+            "title": "无剧透",
+            "body": "随着阅读推进逐步解锁名字、介绍及关系，不会提前展示。"
+          },
+          "platforms": "适用于 iPhone 和 Apple Watch。",
+          "mobilePlatforms": "适用于 iPhone、iPad 和 Android。",
+          "appStore": "在 App Store 下载"
+        },
+        "publishDialog": {
+          "title": "发布到指南中心",
+          "hint": "以你的 GitHub 身份公开发布。",
+          "public": "发布的指南公开可见。在 BookOrbit 中的修订仅保存在此服务器上。",
+          "where": "已发布至 guides.bookorbit.app",
+          "credit": "任何人均可在那里下载，署名为 {login}。"
         }
       }
     },
@@ -11638,7 +11849,8 @@
       "joinsBookHint": "到达时它将被添加到已经在您的书库中的书",
       "releaseSection": "资源",
       "language": "语言",
-      "noteFrom": "{name}的备注"
+      "noteFrom": "{name}的备注",
+      "keepDestination": "保留已保存的目标位置"
     },
     "actions": {
       "approve": "批准",
@@ -12856,7 +13068,7 @@
       "githubStar": {
         "title": "喜欢BookOrbit吗？",
         "body": "如果BookOrbit正在帮助您的库，请考虑启动GitHub上的项目。它帮助更多的人发现应用程序并支持正在进行的开发。",
-        "cta": "GitHub 上的星座BookOrbit"
+        "cta": "在 GitHub 上给 BookOrbit 加星"
       },
       "surfaceOpacity": "表面不透明度",
       "surfaceOpacityValue": "{value}%",
@@ -12949,7 +13161,8 @@
         "failed": "{count, plural, one {# 个失败} other {# 个失败}}",
         "background": "同时运行：{types}"
       },
-      "iconBadgeOverflow": "{count}+"
+      "iconBadgeOverflow": "{count}+",
+      "magazines": "杂志"
     },
     "selectionActionBar": {
       "setReadingStatus": "设置阅读状态",
@@ -13046,7 +13259,8 @@
         "scanned": "已扫描 {time}",
         "scanningProgress": "正在扫描 {processed} / {total}",
         "syncsToKobo": "同步到 Kobo",
-        "editions": "{count, plural, other {#}} 个版本"
+        "editions": "{count, plural, other {#}} 个版本",
+        "magazines": "{count, plural, other {#}} 种杂志"
       },
       "switcher": {
         "open": "切换自 {name}",
@@ -13224,6 +13438,10 @@
       "spectrum-x": "谱图 X",
       "spectrum-plus": "谱图",
       "eclipse": "黄色"
+    },
+    "databaseCollation": {
+      "warning": "PostgreSQL 报告排序规则版本不匹配，搜索和排序结果可能有误。",
+      "guide": "查看数据库修复步骤"
     }
   },
   "customIcons": {
@@ -13259,8 +13477,7 @@
       "failedToLoad": "加载失败",
       "retry": "重试",
       "untitled": "无标题",
-      "cover": "封面",
-      "bookCover": "书籍封面"
+      "position": "第 {current} 步，共 {total} 步"
     },
     "libraryLoad": {
       "errorTitle": "书库加载失败",
@@ -13276,28 +13493,25 @@
         "recentlyAdded": "您的书库中还没有书籍。",
         "smartScope": "没有匹配此智能Scope的书籍。",
         "default": "未找到书籍。"
-      }
+      },
+      "seeAll": "查看全部",
+      "showLess": "显示更少的",
+      "newIssues": "新增 {count, plural, other {#}} 期"
     },
     "settings": {
-      "title": "自定义面板",
-      "preferencesTitle": "面板偏好设置",
-      "tabs": {
-        "widgets": "小部件",
-        "shelves": "架子"
-      },
       "widgetNames": {
         "readingStreak": "阅读连续记录",
         "currentlyReading": "正在阅读",
         "readingGoal": "正在阅读目标",
-        "readingDna": "阅读 DNA",
         "monthlyChallenge": "每月挑战",
         "highlightOfTheDay": "每日划线",
-        "neglectedGems": "被埋没的佳作",
-        "readingRhythm": "阅读节奏",
-        "diversityScore": "多样性得分",
-        "libraryOverview": "书库概览",
-        "yearProjection": "年预测",
-        "longWait": "长等待"
+        "timeToRead": "阅读时间",
+        "pickForMe": "帮我选书",
+        "yourWeek": "本周阅读",
+        "yourSeries": "我的系列",
+        "yourAuthors": "常读作者",
+        "whereWereWe": "前情提要",
+        "onItsWay": "正在送达"
       },
       "shelfNames": {
         "recentlyAdded": "最近添加",
@@ -13325,21 +13539,35 @@
         "title": "仪表盘使用的库",
         "description": "选择哪些库为该仪表盘提供书籍和阅读数据。",
         "allLibraries": "所有可访问的库",
-        "summaryNone": "未选择任何库",
-        "summaryCount": "{count, plural, other {# 个库}}",
         "required": "请至少选择一个库。"
       },
       "shelfRows": {
         "label": "书籍行数",
-        "option": "{count, plural, one {共1行书} other {共#行书}}",
-        "hint": "设定每个书架显示的书行数。窄屏幕显示最多两行。"
+        "option": "{count, plural, one {共1行书} other {共#行书}}"
       },
-      "reorderHintWidget": "拖动以重新排序。切换以显示或隐藏部件。",
-      "reorderHintShelf": "拖动以重新排序。切换以显示或隐藏架。",
-      "smartScope": "智能书架",
-      "noSmartScopes": "尚无智能书架。请从侧边栏创建。",
-      "addShelf": "添加书架",
-      "resetToDefaults": "重置为默认值"
+      "widgetDescriptions": {
+        "currentlyReading": "正在阅读的书和预计读完日期。",
+        "readingGoal": "通过封面墙查看年度阅读目标。",
+        "timeToRead": "一小时或 15 分钟能读多少。",
+        "pickForMe": "推荐一本未读图书并说明理由。",
+        "yourWeek": "对比本周与上周每天的阅读情况。",
+        "readingStreak": "连续阅读天数及近五个月的阅读情况。",
+        "yourSeries": "系列阅读进度及缺少的分册。",
+        "highlightOfTheDay": "每天回顾一段你划过的文字。",
+        "monthlyChallenge": "一个小目标和适合完成目标的书。",
+        "yourAuthors": "书库中常读作者的作品。",
+        "whereWereWe": "只回顾读到当前位置的情节，需要 AI。",
+        "onItsWay": "正在获取的图书请求。"
+      },
+      "shelfDescriptions": {
+        "recentlyAdded": "书库最新入库的图书。",
+        "continueReading": "正在阅读的图书。",
+        "continueListening": "正在收听的有声书。",
+        "wantToRead": "已标记为想读的书。",
+        "upNextInSeries": "正在阅读的各系列的下一本。",
+        "random": "从书库中随机选择。",
+        "smartScope": "某个智能范围内的图书。"
+      }
     },
     "welcome": {
       "emptyTitle": "您的库为空",
@@ -13352,99 +13580,198 @@
       "currentlyReading": {
         "title": "正在阅读",
         "empty": "没有正在进行中的书籍。开始阅读一本以查看。",
-        "continueReading": "继续阅读"
-      },
-      "diversityScore": {
-        "title": "多样性得分",
-        "notEnoughData": "阅读至少3本书以查看您的多样性分数",
-        "booksAnalyzed": "{count, plural, =0 {没有分析过的书籍} other {# 分析过的书}}",
-        "subScores": {
-          "genre": "体裁",
-          "author": "作者",
-          "era": "年代",
-          "language": "语言"
-        }
+        "continue": "继续",
+        "listen": "收听",
+        "timeLeft": "预计剩余 {time}",
+        "percentRead": "已读 {percent}",
+        "doneBy": "预计 {day} 读完",
+        "doneByPace": "按本周速度预计 {day} 读完",
+        "aboutDays": "约 {count, plural, other {#}} 天",
+        "aboutDaysPace": "按本周速度约需 {count, plural, other {#}} 天",
+        "others": "其他在读图书",
+        "switchTo": "显示《{title}》"
       },
       "highlightOfTheDay": {
         "title": "每日划线",
-        "empty": "阅读时划线标记段落，即可在这里查看"
-      },
-      "libraryOverview": {
-        "title": "书库概览",
-        "empty": "您的库是空的。添加一些书以开始操作。",
-        "addedThisYear": "本年度新增 {count} 本",
-        "stats": {
-          "books": "书籍总数",
-          "authors": "作者",
-          "series": "系列",
-          "storage": "存储"
-        }
-      },
-      "longWait": {
-        "title": "长等待",
-        "empty": "没有正在等待的书籍。你已经开始了一切！",
-        "daysWaiting": "等待天数",
-        "pages": "{count, plural, =0 {没有页面} other {# 页面}}",
-        "startReading": "开始阅读"
-      },
-      "monthlyChallenge": {
-        "title": "每月挑战",
-        "complete": "已完成！"
-      },
-      "neglectedGems": {
-        "title": "被埋没的佳作",
-        "empty": "您所有的评分最高的书籍都已读完！",
-        "rating": "{rating}/5 分",
-        "daysWaiting": "已等待 {count} 天",
-        "queued": "队列中",
-        "addToQueue": "添加到队列",
-        "shuffle": "随机"
-      },
-      "readingDna": {
-        "title": "阅读 DNA",
-        "notEnoughData": "阅读至少5本书解锁你的阅读DNA",
-        "basedOn": "{count, plural, =0 {基于没有书籍} other {基于# 本}}",
-        "traits": {
-          "length": "时长",
-          "variety": "多样性",
-          "rhythm": "节奏",
-          "time": "时段",
-          "speed": "速度"
-        }
+        "empty": "阅读时划线标记段落，即可在这里查看",
+        "readFull": "查看完整划线",
+        "another": "换一条划线"
       },
       "readingGoal": {
-        "title": "{year} 年度阅读目标",
-        "setGoalPrompt": "设置一个读取目标来跟踪您的进度",
         "setGoal": "设置目标",
         "booksPerYear": "每年的书",
-        "ofGoal": "目标值：{goal}",
-        "percentComplete": "已完成 {percentage}%",
-        "editGoal": "编辑目标"
+        "editGoal": "编辑目标",
+        "yearTitle": "{year} 年目标",
+        "booksFinished": "{count, plural, other {本已读完}}",
+        "goalMet": "已达成 {goal} 本的目标",
+        "toGo": "再读 {count, plural, other {#}} 本即可达到 {goal} 本",
+        "byNewYear": "元旦前读完 {count} 本",
+        "history": "书完成于 {year}"
       },
-      "readingRhythm": {
-        "title": "阅读节奏",
-        "empty": "开始阅读，生成你的阅读节奏数据",
-        "activeDays": "{count, plural, =0 {没有活动日} other {# 活动日}}",
-        "consistency": "活跃天数 {activeDays}，坚持率 {percent}%",
-        "avgPerDay": "日均阅读 {time}"
+      "getStarted": {
+        "title": "开始",
+        "progress": "{done} {total}",
+        "close": "关闭入门指南",
+        "done": "完成",
+        "steps": {
+          "openBook": "打开第一本书",
+          "setGoal": "设置阅读目标",
+          "connectDevice": "连接电子阅读器",
+          "getMobileApp": "获取移动应用"
+        }
+      },
+      "monthlyChallenge": {
+        "monthTitle": "{month}挑战",
+        "shortTitle": "挑战",
+        "done": "完成",
+        "progress": "已完成 {done}，目标 {target}",
+        "goals": {
+          "shortRead": "少于 200 页",
+          "genreExplorer": "尝试新的体裁",
+          "finishOldest": "最早开始的在读图书",
+          "streakBuilder": "连续五天",
+          "newAuthor": "尝试新作者",
+          "pageMilestone": "500 页"
+        },
+        "startBook": "{title}，{time}"
+      },
+      "onItsWay": {
+        "title": "正在送达",
+        "count": "{count, plural, one {# 个请求} other {# 个请求}}",
+        "status": {
+          "ready": "可以阅读",
+          "downloading": "正在下载",
+          "looking": "正在寻找副本",
+          "filing": "正在加入书库",
+          "waiting": "等待批准",
+          "review": "等待审核"
+        },
+        "read": "读取内容"
+      },
+      "pickForMe": {
+        "title": "帮我选书",
+        "start": "开始",
+        "again": "再来一次",
+        "reasons": {
+          "longestWait": "已上架 {count, plural, other {#}} 天，等待时间最长",
+          "rated": "评分 {rating}/5，仍未开始",
+          "short": "一个晚上就能读完",
+          "nextInSeries": "《{series}》的下一本",
+          "wantToRead": "在你的想读清单中"
+        },
+        "pagesAndTime": "{count, plural, other {#}} 页，约需 {time}",
+        "pages": "{count, plural, one {# 页} other {# 页}}",
+        "time": "约 {time}",
+        "empty": "这里的书你都打开过了。"
       },
       "readingStreak": {
-        "title": "阅读连续记录",
-        "empty": "咱今儿就读起来，把那个连续天数给它练起来",
-        "streakLabel": "{count, plural, =0 {坚持天数} other {坚持天数}}",
-        "best": "{count, plural, =0 {最佳: # 天} other {最佳: # 天}}",
-        "lastSevenDays": "过去 7 天"
+        "shortTitle": "连续阅读",
+        "daysInARow": "{count, plural, other {天连续阅读}}",
+        "bestDays": "最长连续 {count, plural, other {#}} 天",
+        "readToday": "今天阅读即可连续 {count} 天",
+        "startToday": "今天阅读即可开始连续记录",
+        "doneToday": "今天已计入",
+        "calendar": "过去 {count, plural, other {#}} 周每天的阅读情况",
+        "dayRead": "{date}，{time}",
+        "dayNone": "{date} 未阅读"
       },
-      "yearProjection": {
-        "title": "年预测",
-        "books": "书籍",
-        "trendUp": "热门上移",
-        "trendDown": "向下趋势",
-        "trendSteady": "稳定速度",
-        "pages": "页面",
-        "hours": "小时",
-        "readCount": "已读完 {count} 本",
-        "daysLeft": "剩余 {count} 天"
+      "timeToRead": {
+        "title": "阅读时间",
+        "sitting": "可用时间",
+        "finish": "读完本书",
+        "toTheEnd": "还需 {time} 读完",
+        "leftAfter": "读完后还剩 {time}",
+        "empty": "打开一本书，即可查看每次能读多少。"
+      },
+      "whereWereWe": {
+        "title": "前情提要",
+        "lastRead": "上次阅读于 {when}",
+        "chapter": "第 {number} 章",
+        "place": "已读 {percent}，还需 {time}",
+        "writing": "正在回顾前几章…",
+        "off": "前情提要需要 AI，管理员可启用此功能。",
+        "unavailable": "此处暂无前情提要。",
+        "empty": "打开一本书即可在此回顾前情。"
+      },
+      "yourAuthors": {
+        "title": "常读作者",
+        "unread": "共 {total} 本，{unread} 本未读",
+        "allOpened": "{count, plural, other {#}} 本均已打开",
+        "unreadTag": "未读",
+        "authors": "作者",
+        "empty": "常读作者会显示在这里。"
+      },
+      "yourSeries": {
+        "title": "我的系列",
+        "reading": {
+          "book": "正读第 {index} 本",
+          "volume": "正读第 {index} 卷",
+          "chapter": "正读第 {index} 章",
+          "issue": "正读第 {index} 期"
+        },
+        "next": {
+          "book": "下一本为第 {index} 本",
+          "volume": "接下来是第 {index} 卷",
+          "chapter": "接下来是第 {index} 章",
+          "issue": "接下来是第 {index} 期"
+        },
+        "missing": "{count, plural, other {缺 # 本}}",
+        "finished": "{count, plural, other {#}} 本均已读完",
+        "slotMissing": "书库中缺少第 {index} 册",
+        "empty": "阅读系列中的一本书后即可在此跟进。",
+        "readOf": "已读 {read} 册 / 总计 {total} 册",
+        "continue": "继续",
+        "start": "开始",
+        "open": "开放系列"
+      },
+      "yourWeek": {
+        "title": "本周阅读",
+        "more": "{total}，比上次多 {difference}",
+        "moreShort": "{total}，增加 {difference}",
+        "less": "{total}，比上次少 {difference}",
+        "lessShort": "{total}，减少 {difference}",
+        "same": "{total}，与上次持平",
+        "sameShort": "{total}，与上次持平",
+        "today": "今天",
+        "day": "{day}，{time}，{titles}",
+        "dayTime": "{day}，{time}",
+        "dayNone": "{day} 未阅读"
+      }
+    },
+    "arrange": {
+      "title": "编辑控制面板",
+      "hint": "拖动卡片和书架调整位置，也可从下方添加。",
+      "add": "添加到控制面板",
+      "addNamed": "添加 {name}",
+      "full": "控制面板已满，请先移除一个书架。",
+      "complete": "所有项目均已添加到控制面板。",
+      "options": "备选方案",
+      "optionsDescription": "这些设置将应用于整个控制面板。",
+      "reset": "恢复默认",
+      "wasReset": "已恢复默认布局。选择“完成”以保留此布局。",
+      "done": "完成",
+      "move": "移动{name}",
+      "moveHint": "拖动即可移动，也可以使用方向键。",
+      "moveUp": "上移 {name}",
+      "moveDown": "下移 {name}",
+      "moved": "{name}，位于第 {position} 项，共 {total} 项",
+      "remove": "移除 {name}",
+      "removed": "{name} 已删除",
+      "emptyPage": "控制面板为空，可以从下方添加内容。",
+      "nothingShown": "控制面板尚无内容，进入自定义即可添加卡片和书架。",
+      "waiting": {
+        "openBook": "打开一本书后显示。",
+        "readingDay": "首次阅读一天后显示。",
+        "highlight": "首次划线后显示。",
+        "series": "拥有同一系列的两本书后显示。",
+        "request": "所请求的书正在获取时显示。",
+        "other": "有可显示的内容时出现。"
+      },
+      "leave": {
+        "title": "放弃更改并离开？",
+        "description": "控制面板的更改尚未保存。",
+        "confirm": "退出",
+        "stay": "继续编辑"
       }
     }
   },
@@ -14337,6 +14664,9 @@
           "seriesFolders": {
             "title": "系列文件夹",
             "uses": "使用每文件一本书"
+          },
+          "magazines": {
+            "title": "杂志"
           }
         },
         "addedAt": {
@@ -14406,7 +14736,9 @@
           "fileResult": "三本书，每个文件一本",
           "fileHintSeries": "每个文件独立为一本书，适合按系列分文件夹存放的漫画，或每个书名只保存一种格式的平铺目录。",
           "seriesHint": "每个文件独立为一本书，并将所在文件夹作为系列，与 Komga 和 Kavita 的布局一致，适合漫画。",
-          "seriesResult": "两个系列，每文件一本书"
+          "seriesResult": "两个系列，每文件一本书",
+          "magazinesHint": "每个文件代表一期，所在文件夹代表杂志，按文件名中的日期排列。适用于杂志和报纸。",
+          "magazinesResult": "两种杂志，每个文件一期"
         },
         "import": {
           "title": "导入",
@@ -14437,6 +14769,13 @@
           "hintOff": "漫画按系列分文件夹存放时可开启此项，使用文件夹名作为其中各文件的系列名。",
           "replacesCustom": "开启后将替换元数据设置中的路径规则，保存前再次关闭可恢复原规则。",
           "existingBooks": "在元数据设置中向已有书籍应用规则后，它们也会获得这些系列信息。"
+        },
+        "magazines": {
+          "toggle": "文件按杂志期次管理",
+          "hintOn": "每个文件作为一期，按文件名中的日期和期号排列。文件夹名为杂志名。日期不明确的期次暂不标注日期，可在杂志页手动设置。",
+          "hintOff": "为杂志和报纸启用此选项，按日期排列各期。",
+          "existingBooks": "在元数据中应用规则后，此书库已有的图书将转为期刊。",
+          "previewMagazine": "杂志"
         }
       },
       "metadata": {
@@ -14532,7 +14871,8 @@
             "publishedYear": "发布年份",
             "publishedDate": "发布日期",
             "seriesUnit": "系列类型",
-            "seriesVolumeIndex": "卷号"
+            "seriesVolumeIndex": "卷号",
+            "issue": "期"
           },
           "reapply": {
             "progressSummary": "已处理 {total} 中的 {processed} 个：{updated} 个更新，{unchanged} 个不变，{skipped} 个跳过，{failed} 个失败。",
@@ -14564,7 +14904,10 @@
           "preset": {
             "title": "文件夹作为系列",
             "hint": "适用于每个系列一个文件夹、每卷或每期一个文件的布局，可兼容 Komga 和 Kavita，并替换下方规则。",
-            "apply": "使用这些规则"
+            "apply": "使用这些规则",
+            "heading": "预设规则",
+            "magazinesTitle": "文件按杂志期次管理",
+            "magazinesHint": "从完整路径中提取杂志名、日期和期号的规则，将替换下方规则。"
           }
         }
       },
@@ -15133,7 +15476,7 @@
       "searchFreshHint": "再次询问每个提供商，而不是使用已保存的答案"
     },
     "fallback": {
-      "usedSaved": "{count,plural,one{{providers} 因此使用了节省下来的结果。} other{{providers} 因此使用了节省下来的结果。}}"
+      "usedSaved": "{count, plural, other {{providers} 暂不可用，已使用保存的结果。}}"
     },
     "ignoreCache": {
       "label": "忽略缓存结果",
@@ -15608,7 +15951,12 @@
       "digestTitleUnknown": "书库暂存区",
       "digestFiled": "{filed, plural, one {已归档 # 本书。} other {已归档 # 本书。}}",
       "digestHeld": "{held, plural, one {# 本书待审核。} other {# 本书待审核。}}",
-      "digestFiledAndHeld": "{filed, plural, one {已归档 # 本书} other {已归档 # 本书}}，{held, plural, one {# 本书待审核。} other {# 本书待审核。}}"
+      "digestFiledAndHeld": "{filed, plural, one {已归档 # 本书} other {已归档 # 本书}}，{held, plural, one {# 本书待审核。} other {# 本书待审核。}}",
+      "finalizedTitle": "暂存区入库完成",
+      "finalizedWithErrorsTitle": "暂存区入库完成，部分出错",
+      "finalizedMessage": "成功 {succeeded, plural, other {#}} 项，失败 {failed, plural, other {#}} 项",
+      "autoFinalizedTitle": "图书已自动入库",
+      "autoFinalizedMessage": "已将《{name}》添加到书库"
     },
     "bulkRuns": {
       "completedTitle": "已完成：{action}",
@@ -15628,7 +15976,125 @@
       "nothingNew": "没什么新意。",
       "readyTitle": "阅读指南已准备好：{title}",
       "arrivedMessage": "进口指南从{date}就开始等这本书了。",
-      "untitledBook": "无标题书"
+      "untitledBook": "无标题书",
+      "failedTitle": "《{title}》的阅读指南生成失败"
+    },
+    "newCount": "新增 {count, plural, other {#}} 条",
+    "unread": "未读",
+    "unreadDescription": "{count, plural, other {#}} 条未读通知",
+    "preferencesLink": "选择通知内容",
+    "moreActions": "更多操作",
+    "clearRead": "清除已读",
+    "clearAll": "全部清除",
+    "clearedRead": "已清除已读通知",
+    "clearedAll": "已清除所有通知",
+    "clearFailed": "无法清除通知",
+    "needsYou": "待处理",
+    "showAll": "显示全部 {count} 种",
+    "showFewer": "收起",
+    "markRead": "标为已读",
+    "days": {
+      "today": "今天",
+      "yesterday": "昨天",
+      "earlier": "较早"
+    },
+    "actions": {
+      "view": "查看",
+      "review": "审查",
+      "chooseRelease": "选择发布",
+      "viewRequests": "查看请求",
+      "openLibrary": "打开书库",
+      "openBook": "打开书籍",
+      "emailSettings": "邮件设置"
+    },
+    "emptyTitle": "通知都看完了",
+    "emptyHint": "扫描、图书请求和失败的任务会显示在这里。",
+    "failedTitle": "通知加载失败",
+    "failedHint": "请检查与服务器的连接。",
+    "scanning": {
+      "completedTitle": "书库扫描完成",
+      "completedMessage": "新增 {added, plural, other {#}} 本，更新 {updated, plural, other {#}} 本，缺失 {missing, plural, other {#}} 本",
+      "watcherTitle": "已更新书库“{library}”",
+      "watcherTitleUnknown": "书库已更新",
+      "added": "{count, plural, other {添加 #}}",
+      "removed": "已移除 {count, plural, other {#}} 项",
+      "failedTitle": "书库扫描失败",
+      "unavailableTitle": "{count, plural, other {图书不可用}}",
+      "unavailableMessage": "磁盘上找不到 {count, plural, other {#}} 本书。",
+      "restoredTitle": "{count, plural, other {图书已恢复}}",
+      "restoredMessage": "磁盘上已恢复 {count, plural, other {#}} 本书。"
+    },
+    "metadata": {
+      "completedTitle": "元数据获取完成",
+      "withErrorsTitle": "元数据获取完成，部分出错",
+      "processed": "已处理 {done} 本，共 {total, plural, other {#}} 本",
+      "processedWithFailures": "已处理 {done} 本，共 {total, plural, other {#}} 本，失败 {failed} 本"
+    },
+    "authorEnrichment": {
+      "completedTitle": "作者信息补充完成",
+      "withErrorsTitle": "作者信息补充完成，部分出错",
+      "processed": "已处理 {done} 位作者，共 {total, plural, other {#}} 位",
+      "processedWithFailures": "已处理 {done} 位作者，共 {total, plural, other {#}} 位，失败 {failed} 位"
+    },
+    "email": {
+      "sentTitle": "邮件发送成功",
+      "sentMessage": "已发送至 {recipient}",
+      "failedTitle": "邮件发送失败",
+      "failedMessage": "向 {recipient} 发送失败"
+    },
+    "migration": {
+      "completedTitle": "迁移完成",
+      "completedMessage": "匹配到 {matched, plural, other {#}} 本书，{unresolved, plural, other {#}} 本未解决",
+      "failedTitle": "迁移失败"
+    },
+    "files": {
+      "updatedTitle": "文件元数据已更新",
+      "updatedMessage": "已更新 {count, plural, other {#}} 个字段",
+      "writeFailedTitle": "文件写回失败",
+      "renamedTitle": "文件已重命名",
+      "renamedMessage": "已重命名为 {name}",
+      "renameFailedTitle": "文件重命名失败"
+    },
+    "bulkRename": {
+      "completedTitle": "批量重命名完成",
+      "withErrorsTitle": "批量重命名完成，部分出错",
+      "message": "已重命名 {succeeded, plural, other {#}} 项，失败 {failed, plural, other {#}} 项",
+      "failedTitle": "批量重命名失败",
+      "moveCompletedTitle": "图书移动完成",
+      "moveWithErrorsTitle": "图书移动完成，部分出错",
+      "moveMessage": "已移动 {moved, plural, other {#}} 本到“{library}”，失败 {failed, plural, other {#}} 本"
+    },
+    "achievements": {
+      "unlockedTitle": "解锁成就！"
+    },
+    "bookRequests": {
+      "submittedTitle": "新的图书请求",
+      "submittedMessage": "{name} 请求了《{title}》",
+      "submittedBothMessage": "{name} 请求了《{title}》的电子书和有声书",
+      "approvedTitle": "图书请求已批准",
+      "approvedMessage": "已批准《{title}》的请求",
+      "approvedFetchingMessage": "已批准《{title}》的请求，{name} 正在获取",
+      "rejectedTitle": "图书请求已拒绝",
+      "rejectedMessage": "已拒绝《{title}》的请求",
+      "detailMessage": "《{title}》{detail}",
+      "availableTitle": "你请求的图书已可阅读",
+      "availableMessage": "《{title}》已就绪",
+      "needsReleaseTitle": "图书请求需要选择版本",
+      "needsReleaseMessage": "已批准《{title}》的请求，仍需手动选择版本",
+      "needsReviewTitle": "图书请求需要审核",
+      "failedTitle": "图书请求下载失败",
+      "discardedTitle": "已放弃导入请求的图书",
+      "discardedMessage": "已在审核时放弃《{title}》的导入文件"
+    },
+    "review": {
+      "held_on_request": "此版本已送审，审核后再入库",
+      "below_threshold": "导入的文件与请求不够匹配",
+      "author_mismatch": "书名相近，但作者不同",
+      "no_title": "导入的文件没有可供比对的书名",
+      "edition_mismatch": "文件版本可能早于请求的版本",
+      "multiple_books": "此版本包含 {count, plural, other {#}} 本独立图书，需要选择其中一本",
+      "release_too_large": "此版本的目录层级或大小超出 BookOrbit 读取范围，可能只能导入部分内容",
+      "no_destination_folder": "目标书库没有可供入库的文件夹"
     }
   },
   "reader": {
@@ -15724,7 +16190,9 @@
         "incorrect": "密码未能解锁此 PDF。",
         "unlock": "解锁"
       },
-      "openExternalLink": "打开链接：{url}"
+      "openExternalLink": "打开链接：{url}",
+      "bookmarksLoadError": "无法加载该 PDF 的书签。",
+      "loadingBookmarks": "正在加载 PDF 书签"
     },
     "loadingBook": "正在加载书…",
     "failedToLoadBook": "加载书失败",
@@ -16024,7 +16492,9 @@
         "numbered": "#{index} {title}",
         "untitled": "无标题",
         "autoAdvanceHint": "再翻一页即可继续阅读",
-        "positioned": "{position} {title}"
+        "positioned": "{position} {title}",
+        "dismiss": "隐藏下一期",
+        "eyebrowIssue": "下一期"
       },
       "notes": {
         "title": "笔记",
@@ -16664,6 +17134,741 @@
       "entryBooks": "{name}，{count, plural, one {#本书} other {#本书}}",
       "entrySize": "{name}，{size}",
       "tapAgain": "再次点击以打开"
+    },
+    "library": {
+      "band": {
+        "label": "你的书库",
+        "books": "电子书",
+        "addedThisYear": "今年 {count} 本",
+        "booksEmpty": "先添加书库",
+        "storage": "存储",
+        "storageAverage": "平均每本 {size}",
+        "storageEmpty": "尚未存储内容",
+        "authors": "作者",
+        "authorsSub": "{series, plural, other {#}} 个系列，{publishers, plural, other {#}} 家出版社",
+        "authorsEmpty": "暂无系列或出版社",
+        "score": "元数据评分",
+        "outOf": "/ {max}",
+        "scoreEmpty": "暂无可评分图书",
+        "scoreNone": "暂无已评分图书",
+        "scoreNoneLow": "典型得分，无图书低于 {score} 分",
+        "scoreSub": "典型得分，{low}",
+        "lowBooks": "有 {count, plural, other {#}} 本书低于 {score} 分"
+      },
+      "books": "{count, plural, one {# 本书} other {# 本书}}",
+      "moreLibraries": "另有 {count, plural, other {#}} 个书库未显示",
+      "health": {
+        "title": "元数据健康度",
+        "score": "评分",
+        "scoreCaption": "典型得分，满分 {max}",
+        "grades": {
+          "excellent": "极佳",
+          "great": "很好",
+          "good": "好",
+          "fair": "公平的",
+          "poor": "差的"
+        },
+        "gradeLabel": "{grade}，{low} 至 {high} 分，共 {count, plural, other {#}} 本",
+        "fresh": {
+          "never": "从未获取",
+          "recent": "最近 {months, plural, other {#}} 个月内获取",
+          "stale": "获取时间已超过 {months, plural, other {#}} 个月"
+        },
+        "filesMissing": "磁盘文件缺失",
+        "radarTitle": "各字段的完整度",
+        "radarHint": "包含各字段的图书占比",
+        "allLibraries": "所有库",
+        "missingTitle": "缺失项",
+        "view": {
+          "label": "缺失字段视图",
+          "all": "所有的",
+          "library": "按书库"
+        },
+        "fields": {
+          "cover": "封面",
+          "authors": "作者",
+          "description": "简介",
+          "genres": "类型",
+          "publisher": "出版社",
+          "year": "年份",
+          "language": "语言",
+          "isbn": "ISBN",
+          "pages": "页数"
+        },
+        "gap": {
+          "cover": "封面",
+          "authors": "作者",
+          "description": "简介",
+          "genres": "体裁",
+          "publisher": "出版社",
+          "year": "年份",
+          "language": "语言",
+          "isbn": "ISBN",
+          "pages": "页数"
+        },
+        "onEveryBook": "全部图书都有",
+        "nothingMissing": "所选书库中每本书的各项信息均完整。",
+        "gridLabel": "按书库查看缺少各字段的图书",
+        "libraryColumn": "书库",
+        "cellLabel": "{library}，{field}，共 {total, plural, other {#}} 本，缺失 {count} 本",
+        "gridHint": "按书库查看缺少各字段的图书。颜色越深，缺失比例越高。",
+        "empty": {
+          "title": "暂无内容可检查",
+          "text": "书库添加图书后即可查看评分和缺失项。"
+        },
+        "insight": {
+          "empty": "查看图书信息完整度和待补充项。",
+          "gap": "典型得分 {score}。缺失最多的是{field}，{books} 缺少此项。",
+          "gapOnly": "缺失最多的是{field}，{books} 缺少此项。",
+          "complete": "典型得分 {score}。所有图书的信息均完整。",
+          "completeOnly": "所有图书的信息均完整。"
+        }
+      },
+      "formats": {
+        "title": "格式",
+        "edgeTip": "{library} 中的 {format}",
+        "edgeEntry": "{library} 中的 {format}，共 {count, plural, other {#}} 本",
+        "libraryEntry": "{library}，共 {count, plural, other {#}} 本，打开书库",
+        "linksLabel": "格式与书库",
+        "hint": "左侧为书库，右侧为格式。连带表示书库中相应格式的图书。",
+        "empty": {
+          "title": "暂无文件",
+          "text": "书库添加图书后即可查看格式分布。"
+        },
+        "insight": {
+          "empty": "按文件格式查看图书数量和占用空间。",
+          "single": "所有图书均为 {format} 格式。",
+          "lead": "{format} 占图书的 {share}，{biggest} 占用 {storage} 的存储空间。"
+        }
+      },
+      "untitled": "无标题",
+      "unknownAuthor": "未知作者",
+      "showAll": "显示全部 {count} 种",
+      "showTop": "显示前 {count} 项",
+      "showFewer": "收起",
+      "storage": {
+        "title": "存储空间分布",
+        "view": {
+          "label": "查看",
+          "map": "分布图",
+          "list": "最大的 {count} 本"
+        },
+        "otherBooks": "其他 {format} 图书",
+        "otherFormats": "其他格式",
+        "otherFiles": "其他文件",
+        "tip": "{size} · 占总空间的 {share}",
+        "hint": "内圈为格式，外圈为各格式最大的图书。点击图书即可打开。",
+        "legendLabel": "按格式查看存储空间",
+        "linksLabel": "环形图中最大的图书",
+        "empty": {
+          "title": "暂无文件",
+          "text": "占用空间最多的图书将显示在这里。"
+        },
+        "insight": {
+          "empty": "占用空间最多的图书。",
+          "lead": "{format} 文件占总空间的 {share}，最大的图书是《{title}》，大小为 {size}。",
+          "leadOnly": "{format} 文件占总空间的 {share}。"
+        }
+      },
+      "genres": {
+        "title": "类型",
+        "view": {
+          "label": "查看",
+          "together": "共同出现",
+          "sizes": "大小"
+        },
+        "hintTogether": "连带表示同一本书包含的两种体裁。悬停在体裁上可查看关联体裁。",
+        "hintSizes": "区块大小表示图书数量。点击体裁即可打开。",
+        "all": "全部 {count, plural, other {#}} 种体裁",
+        "pairTip": "{count, plural, other {#}} 本书同时包含这两种体裁",
+        "sizeTip": "{count, plural, other {#}} 本 · 占书库的 {share}",
+        "noGenre": "{count, plural, other {#}} 本书未标注体裁",
+        "linksLabel": "类型",
+        "empty": {
+          "title": "暂无体裁",
+          "text": "体裁来自图书元数据。"
+        },
+        "insight": {
+          "empty": "图书的体裁及常见组合。",
+          "lead": "{genre} 最多，共 {books}。",
+          "leadWithNone": "{genre} 最多，共 {books}，{none}。"
+        }
+      },
+      "series": {
+        "title": "丛书",
+        "status": {
+          "read": "读取内容",
+          "reading": "阅读",
+          "unread": "未开始",
+          "missing": "缺失"
+        },
+        "dotTip": "第 {index} 册，{status}",
+        "owned": "已拥有 {count, plural, other {#}} 本",
+        "missing": "{count, plural, other {缺 # 本}}",
+        "gapCount": "{count} 共 {total}",
+        "seeGaps": "查看缺册",
+        "empty": {
+          "title": "暂无系列",
+          "text": "系列来自图书元数据。"
+        },
+        "insight": {
+          "empty": "分册最多的系列和有缺册的系列。",
+          "gaps": "有缺册的系列共 {gaps} 个。{link}",
+          "noGaps": "共 {total, plural, other {#}} 个系列，均无缺册。"
+        }
+      },
+      "published": {
+        "title": "出版时间",
+        "unknown": "{count, plural, other {#}} 本书未注明年份",
+        "hint": "每条代表一年，颜色越深图书越多。点击即可打开对应年份。",
+        "linksLabel": "按出版年份查看图书",
+        "empty": {
+          "title": "暂无日期",
+          "text": "出版年份来自图书元数据。"
+        },
+        "insight": {
+          "empty": "图书的出版年份分布。",
+          "lead": "{year} 年以来出版的占 {share}，最早出版于 {oldest} 年。"
+        }
+      },
+      "audiobooks": "{count, plural, other {#}} 本有声书",
+      "length": {
+        "title": "图书长度",
+        "measure": {
+          "label": "衡量方式",
+          "pages": "页数",
+          "hours": "收听小时数"
+        },
+        "pagesRange": "{low} 至 {high} 页",
+        "pagesFrom": "至少 {low} 页",
+        "hoursRange": "{low} 至 {high} 小时",
+        "hoursFrom": "至少 {low} 小时",
+        "hoursAxis": "{value} 小时",
+        "orMore": "{value}+",
+        "typical": "典型值 {value}",
+        "pageCount": "{count, plural, one {# 页} other {# 页}}",
+        "pagesUnknown": "{count, plural, other {#}} 本书未标注页数",
+        "audiobooksKnown": "{count, plural, other {#}} 本有声书已知时长",
+        "hint": "色带表示位于中间的半数图书",
+        "linksPages": "按页数查看图书",
+        "linksHours": "按时长查看有声书",
+        "empty": {
+          "title": "暂无长度信息",
+          "text": "页数和时长来自图书元数据。"
+        },
+        "insight": {
+          "empty": "按页数或小时数衡量图书长度。",
+          "pages": "典型页数为 {pages}，半数图书介于 {low} 和 {high} 之间。",
+          "hours": "典型时长为 {time}，半数有声书介于 {low} 和 {high} 之间。"
+        }
+      },
+      "languages": {
+        "title": "语文",
+        "otherLanguages": "其他语言",
+        "noLanguageName": "无语言",
+        "noLanguage": "{count, plural, other {#}} 本书未标注语言",
+        "folded": "已将 {spellings, plural, other {#}} 种写法归为 {languages, plural, other {#}} 种语言",
+        "others": "其他 {count, plural, other {#}} 种语言",
+        "empty": {
+          "title": "暂无语言信息",
+          "text": "语言来自图书元数据。"
+        },
+        "insight": {
+          "empty": "图书的语言分布。",
+          "lead": "{language}占书库的 {share}。",
+          "leadWithOthers": "{language}占书库的 {share}，另有{others}。"
+        }
+      },
+      "narrators": {
+        "title": "朗读者与音频",
+        "audiobooksLabel": "{count, plural, other {本有声书}}",
+        "ofAudio": "音频",
+        "longest": "最长的是《{title}》",
+        "hoursOfAudio": "音频时长 {hours}",
+        "total": "共 {count, plural, other {#}} 位朗读者",
+        "noNarrator": "{count, plural, other {#}} 本有声书未标注朗读者",
+        "empty": {
+          "title": "暂无有声书",
+          "text": "书库添加有声书后即可查看此卡片。"
+        },
+        "insight": {
+          "empty": "查看书库的音频时长及朗读者。",
+          "lead": "{books}，共 {audio}，{narrator} 朗读的作品最多。",
+          "audioOnly": "{books}，共 {audio}。"
+        }
+      },
+      "read": {
+        "title": "阅读进度",
+        "groups": {
+          "finished": "阅读完成",
+          "reading": "阅读",
+          "paused": "已暂停或弃读",
+          "notStarted": "未开始"
+        },
+        "squareHint": "每个方格代表书库的 1%",
+        "byLibrary": "按书库统计，中间为已读完比例",
+        "ringCount": "{count} 共 {total}",
+        "ringLabel": "{library}，已读完 {count} 本，共 {total, plural, other {#}} 本",
+        "finishedOf": "{count} 本，共 {total, plural, other {#}} 本",
+        "notStarted": "{count, plural, other {#}} 本尚未开始",
+        "empty": {
+          "title": "暂无可读内容",
+          "text": "已读完、在读和尚未打开的书会显示在这里。"
+        },
+        "insight": {
+          "empty": "查看读过的图书占书库的比例。",
+          "lead": "已读完 {finished}（{share}），{rest}。",
+          "leadAllStarted": "已读完 {finished}（{share}）。"
+        }
+      },
+      "authors": {
+        "title": "作者",
+        "single": "共 {total, plural, other {#}} 位作者，其中 {count} 位仅有一本书",
+        "empty": {
+          "title": "暂无作者",
+          "text": "作者来自图书元数据。"
+        },
+        "insight": {
+          "empty": "书库中作品最多的作者。",
+          "lead": "{author} 最多，共 {books}，{single}。"
+        }
+      },
+      "publishers": {
+        "title": "出版社",
+        "total": "共 {count, plural, other {#}} 家出版社",
+        "noPublisher": "{count, plural, other {#}} 本书未标注出版社",
+        "empty": {
+          "title": "暂无出版社",
+          "text": "出版社来自图书元数据。"
+        },
+        "insight": {
+          "empty": "书库中出版图书最多的出版社。",
+          "lead": "{publisher} 最多，共 {books}。",
+          "leadWithNone": "{publisher} 最多，共 {books}，{none}。"
+        }
+      },
+      "growth": {
+        "title": "书库增长",
+        "range": {
+          "label": "范围",
+          "oneYear": "1 年",
+          "fiveYears": "5 年",
+          "all": "所有的"
+        },
+        "split": {
+          "label": "拆分",
+          "total": "总计",
+          "format": "按格式"
+        },
+        "added": "添加时间",
+        "other": "其他",
+        "nothingAdded": "未添加图书",
+        "inAll": "共 {count, plural, other {#}} 本书",
+        "hint": "点击柱形查看当时添加的图书",
+        "linksLabel": "每月新增图书",
+        "linksLabelYears": "每年新增图书",
+        "peakBooks": "{count} 本，共 {total, plural, other {#}} 本",
+        "empty": {
+          "title": "暂无图书",
+          "text": "添加书库后，新入库的书将显示在这里。"
+        },
+        "insight": {
+          "empty": "按月查看新增图书。",
+          "peak": "{month} 新增最多，共 {books}。"
+        }
+      }
+    },
+    "lens": {
+      "back": "返回书库统计",
+      "fromStatistics": "来自统计页",
+      "libraries": {
+        "all": "所有库",
+        "none": "没有库",
+        "count": "{count, plural, one {# 个书库} other {# 个书库}}"
+      },
+      "title": {
+        "missing": {
+          "cover": "缺少封面",
+          "authors": "缺少作者",
+          "description": "缺少简介",
+          "genres": "缺少体裁",
+          "publisher": "缺少出版社",
+          "year": "缺少出版年份",
+          "language": "缺少语言",
+          "isbn": "缺少 ISBN",
+          "pages": "缺少页数"
+        },
+        "score": "元数据评分 {low} 至 {high} 分",
+        "scoreGrade": "元数据等级为{grade}",
+        "scoreUnder": "元数据评分低于 {score}",
+        "fetchedNever": "从未获取元数据",
+        "fetchedRecent": "最近 {months, plural, other {#}} 个月内获取过元数据",
+        "fetchedStale": "上次获取元数据已超过 {months, plural, other {#}} 个月",
+        "filesMissing": "磁盘文件缺失",
+        "format": "{format} 格式图书",
+        "language": "{language}图书",
+        "languageNone": "未标注语言的图书",
+        "decade": "出版于 {start} 至 {end} 年",
+        "year": "出版于 {year} 年",
+        "yearUnknown": "未标注出版年份",
+        "pages": "{low} 至 {high, plural, other {#}} 页",
+        "pagesFrom": "至少 {low, plural, other {#}} 页",
+        "pagesAny": "已标注页数的图书",
+        "pagesUnknown": "没有页面计数",
+        "hours": "时长 {low} 至 {high, plural, other {#}} 小时的有声书",
+        "hoursFrom": "时长至少 {low, plural, other {#}} 小时的有声书",
+        "hoursAny": "有声书",
+        "publisher": "由 {publisher} 出版",
+        "publisherNone": "无出版社",
+        "narrator": "由 {narrator} 朗读",
+        "narratorUnknown": "同一朗读者的图书",
+        "narratorNone": "未标注朗读者的有声书",
+        "genreNone": "无体裁",
+        "read": {
+          "finished": "已读完的图书",
+          "reading": "正在阅读的图书",
+          "paused": "已暂停或弃读的图书",
+          "notStarted": "尚未开始的图书"
+        },
+        "addedMonth": "于 {month} 添加",
+        "addedYear": "于 {year} 年添加"
+      },
+      "filter": {
+        "range": "{low} 至 {high}",
+        "orMore": "至少 {low}",
+        "hoursRange": "{low} 至 {high, plural, other {#}} 小时",
+        "hoursFrom": "至少 {low, plural, other {#}} 小时",
+        "lastFetched": "上次获取",
+        "never": "从未",
+        "withinMonths": "最近 {months, plural, other {#}} 个月内",
+        "overMonthsAgo": "超过 {months, plural, other {#}} 个月前",
+        "missingOnDisk": "磁盘中缺失",
+        "listeningLength": "收听时长",
+        "oneNarrator": "一位朗读者"
+      },
+      "empty": {
+        "title": "目前没有图书",
+        "text": "所选书库中暂无符合条件的图书，书库统计数字可能稍后才会更新。"
+      },
+      "loadError": "无法加载这些图书。",
+      "notFound": {
+        "title": "此链接无法打开图书",
+        "text": "链接可能不完整或已失效。请打开书库统计，点击数字查看相应图书。",
+        "action": "打开书库统计"
+      }
+    },
+    "myReading": {
+      "loading": "正在加载",
+      "untitled": "无标题",
+      "removedBook": "已移除的图书",
+      "unknownAuthor": "未知作者",
+      "sessionCount": "{count, plural, other {# 次会话}}",
+      "medium": {
+        "reading": "阅读",
+        "listening": "收听"
+      },
+      "devices": {
+        "kobo": "Kobo",
+        "koreader": "KOReader",
+        "web": "网页",
+        "ios": "iPhone 和 iPad",
+        "iosShort": "iPhone",
+        "android": "Android",
+        "watchos": "Apple Watch",
+        "manual": "手动添加",
+        "manualShort": "手动",
+        "unknown": "未知设备"
+      },
+      "period": {
+        "rolling": "最近12个月",
+        "label": "统计时段为 {period}"
+      },
+      "band": {
+        "label": "年度阅读概览",
+        "time": "阅读用时",
+        "timeEmpty": "首次阅读后开始统计",
+        "timeDelta": "相比{against}，{delta}",
+        "previous12Months": "此前 12 个月",
+        "finished": "书籍已完成",
+        "noGoal": "尚未设置阅读目标",
+        "goalBooks": "目标为 {count, plural, other {#}} 本",
+        "toGo": "距离目标还差 {count, plural, other {#}} 本",
+        "goalPassed": "已于 {month} 超过 {goal} 本的目标",
+        "goalPassedTimes": "已于 {month} 超过 {goal} 本的目标，达成 {times} 倍",
+        "times": "{count, plural, other {#}} 倍",
+        "streak": "当前连续阅读",
+        "dayUnit": "{count, plural, other {天}}",
+        "dayCount": "{count, plural, one {# 天} other {# 天}}",
+        "bestStreak": "最长连续 {days}，截至 {date}",
+        "streakEmpty": "连续阅读两天即可开始记录",
+        "days": "阅读天数",
+        "daysShareSoFar": "占截至目前天数的 {share}",
+        "daysSharePast": "占该时段总天数的 {share}"
+      },
+      "calendar": {
+        "title": "阅读日历",
+        "colourBy": "着色依据",
+        "by": {
+          "time": "时段",
+          "medium": "中篇",
+          "device": "设备",
+          "format": "格式"
+        },
+        "more": "多",
+        "unknownFormat": "未知格式",
+        "noReading": "未阅读",
+        "tipTotal": "{sessions}，共 {time}",
+        "tipSplit": "阅读 {reading} · 收听 {listening}",
+        "tipReading": "阅读 {reading}",
+        "gridLabel": "选择时段中的某一天查看当天的阅读记录。",
+        "less": "少",
+        "longestStreak": "最长连续阅读 {value}",
+        "bestDay": "阅读最多的一天 {value}",
+        "bestDayValue": "{date}，{time}",
+        "biggestMonth": "阅读最多的月份 {value}",
+        "showOne": {
+          "medium": "仅显示一种媒介",
+          "device": "仅显示一台设备",
+          "format": "仅显示一种格式"
+        },
+        "legend": {
+          "medium": "颜色表示当天使用最久的媒介，深浅表示总时长",
+          "device": "颜色表示当天使用最久的设备，深浅表示总时长",
+          "format": "颜色表示当天阅读最久的格式，深浅表示总时长"
+        },
+        "insight": {
+          "empty": "每阅读一天就会点亮一个方格。",
+          "timeCurrent": "今年阅读了 {days}，点击日期查看当天的阅读记录。",
+          "timePast": "{year} 年阅读了 {days}，点击日期查看当天的阅读记录。",
+          "timeRolling": "过去 12 个月阅读了 {days}，点击日期查看当天的阅读记录。",
+          "isolated": "{label}，{days} 共 {hours}。",
+          "medium": "阅读了 {readDays}，收听了 {listenDays}。",
+          "deviceLed": "{first} 用时最长的有 {firstDays}，{second} 有 {secondDays}。点击设备只查看其使用日期。",
+          "deviceLedOne": "{first} 用时最长的有 {firstDays}。点击设备只查看其使用日期。",
+          "formatLed": "{first} 阅读最久的有 {firstDays}，{second} 有 {secondDays}。点击格式只查看其阅读日期。",
+          "formatLedOne": "{first} 阅读最久的有 {firstDays}。点击格式只查看其阅读日期。"
+        }
+      },
+      "finished": {
+        "title": "书籍已完成",
+        "range": {
+          "label": "范围",
+          "thisYear": "本年度",
+          "rolling": "12 个月",
+          "all": "全部时间"
+        },
+        "series": {
+          "finished": "阅读完成",
+          "goal": "目标"
+        },
+        "goalLabel": "目标 {goal}",
+        "tip": "已读完 {count, plural, other {#}} 本 · 目前共 {total} 本",
+        "goalPace": "目标进度 {count}",
+        "countFinished": "已读完 {count, plural, other {#}} 本",
+        "empty": {
+          "title": "暂无读完的图书",
+          "text": "读完第一本书后即可查看年度曲线。"
+        },
+        "insight": {
+          "empty": "读完一本书即可生成年度曲线。",
+          "overGoal": "{finished}，达到目标 {goal} 的 {times} 倍。",
+          "underGoal": "{finished}，目标 {goal}。",
+          "noGoal": "{finished}。",
+          "isBestYear": "{year} 年是你阅读最多的一年",
+          "bestYear": "{best}，比 {other} 多 {ahead}。",
+          "bestYearOnly": "{best}。",
+          "stillBest": "阅读最多的仍是 {year} 年（{count}）。"
+        }
+      },
+      "rhythm": {
+        "title": "阅读节奏",
+        "hourRange": "{start} 至 {end}",
+        "acrossWeek": "每周共 {time}",
+        "dayHour": "{day}，{hour}",
+        "empty": {
+          "title": "暂无阅读记录",
+          "text": "阅读后即可按小时查看每周的阅读情况。"
+        },
+        "insight": {
+          "empty": "阅读几天后即可查看最常阅读的时段。",
+          "peak": "最常在{window}阅读，{day}阅读最多。"
+        }
+      },
+      "nightstand": {
+        "title": "床头在读",
+        "empty": {
+          "title": "暂无在读图书",
+          "text": "开始阅读后，本书会显示在这里。"
+        },
+        "stalled": "搁置中",
+        "timeLeft": "约剩 {time}",
+        "ago": "{count, plural, =0 {今天} =1 {昨天} other {# 天前}}",
+        "paceNote": "剩余时间按每本书的实际阅读速度估算",
+        "showAll": "全部 {count, plural, other {#}} 本在读图书",
+        "showFewer": "收起",
+        "inProgress": "{count, plural, other {在读 # 本}}",
+        "stalledCount": "已搁置 {count, plural, other {#}} 本",
+        "insight": {
+          "empty": "正在阅读的图书会显示在这里。",
+          "summary": "{count}，最接近读完的是《{title}》。",
+          "withStalled": "{count}，{stalled}，最接近读完的是《{title}》。"
+        }
+      },
+      "genres": {
+        "title": "阅读时间分布",
+        "noGenre": "无体裁",
+        "moreAuthors": "另有 {count, plural, other {#}} 位作者",
+        "moreGenres": "另有 {count, plural, other {#}} 种体裁",
+        "tip": "{time} · 占总时长的 {share}",
+        "legendLabel": "类型",
+        "hint": "点击扇区放大查看作者和图书",
+        "empty": {
+          "title": "暂无阅读时长",
+          "text": "按体裁、作者、图书依次展示，面积表示阅读时长。"
+        },
+        "insight": {
+          "empty": "按体裁、作者和图书查看阅读用时。",
+          "lead": "{genre} 最多，共 {hours}。",
+          "leadWithNone": "{genre} 最多，共 {hours}，未标注体裁的书共用时 {none}。",
+          "noneNamed": "未标注体裁的书共用时 {hours}。"
+        }
+      },
+      "shelf": {
+        "title": "已读书架",
+        "bookCount": "{count, plural, one {# 本书} other {# 本书}}",
+        "finishedOn": "于 {date} 读完",
+        "finishedListened": "{finished} · 已听完",
+        "empty": {
+          "title": "书架为空",
+          "text": "读完图书后，封面会显示在这里。"
+        },
+        "showEarlier": "显示更早的 {count, plural, other {#}} 个月",
+        "showFewer": "显示更少月份",
+        "insight": {
+          "empty": "按月汇集已读完图书的封面。",
+          "current": "今年 {books}，其中 {month} 最多（{count}）。",
+          "past": "{year} 年 {books}，其中 {month} 最多（{count}）。",
+          "rolling": "过去 12 个月 {books}，其中 {month} 最多（{count}）。"
+        }
+      },
+      "timeToFinish": {
+        "title": "读完用时",
+        "ticks": {
+          "day": "1 天",
+          "week": "1 周",
+          "month": "1 个月",
+          "quarter": "3 个月",
+          "year": "1 年"
+        },
+        "days": "{count, plural, one {# 天} other {# 天}}",
+        "range": "{start} 至 {end}",
+        "median": "中位数 {count, plural, other {#}} 天",
+        "read": "读取内容",
+        "listened": "已听完",
+        "withStart": "共 {total} 本书，其中 {count, plural, other {#}} 本有开始日期",
+        "orLess": "不超过 {count, plural, other {#}} 天",
+        "empty": {
+          "title": "暂无读完的图书",
+          "text": "每本读完的书用一个点表示，位置取决于用时。"
+        },
+        "insight": {
+          "empty": "读完几本书后即可查看各本的阅读用时。",
+          "median": "有一半的书从开始到读完用时不超过 {days}。"
+        }
+      },
+      "stop": {
+        "title": "停读位置",
+        "medium": {
+          "label": "显示",
+          "all": "所有的"
+        },
+        "rows": {
+          "started": "开始阅读",
+          "p25": "25%",
+          "p50": "50%",
+          "p75": "75%",
+          "finished": "阅读完成"
+        },
+        "stopped": {
+          "before25": "{count, plural, other {#}} 本在 25% 前停读",
+          "from25": "{count, plural, other {#}} 本在 25% 至 50% 之间停读",
+          "from50": "{count, plural, other {#}} 本在 50% 至 75% 之间停读",
+          "after75": "{count, plural, other {#}} 本在 75% 后停读"
+        },
+        "stages": {
+          "before25": "25% 之前",
+          "from25": "25% 至 50%",
+          "from50": "50% 至 75%",
+          "after75": "75% 之后"
+        },
+        "tickTip": "{share} 读到了这里",
+        "previousRolling": "此前 12 个月",
+        "foot": {
+          "year": "{year} 年读过的书",
+          "yearTicks": "{year} 年读过的书，刻度表示 {previous}",
+          "rolling": "过去 12 个月读过的书",
+          "rollingTicks": "过去 12 个月读过的书，刻度表示此前 12 个月"
+        },
+        "andMore": "另有 {count, plural, other {#}} 本",
+        "empty": {
+          "title": "还没有开始阅读的图书",
+          "text": "开始读几本书后即可查看通常在哪里停读。"
+        },
+        "insight": {
+          "empty": "查看已开始阅读的图书读到了哪里。",
+          "biggest": "停读最多的阶段是{stage}，共 {total} 本，其中 {count} 本在此停读。"
+        }
+      },
+      "length": {
+        "title": "单次阅读时长",
+        "buckets": {
+          "short": "不到 15 分钟",
+          "medium": "15 至 30 分钟",
+          "long": "30 至 60 分钟",
+          "extended": "超过 1 小时"
+        },
+        "rowValue": "占总时长的 {share} · {sessions}",
+        "weekly": "每周典型单次阅读时长",
+        "weekOf": "{date} 所在周",
+        "typicalTip": "典型单次阅读时长 {time}",
+        "weekTip": "{sessions}，{time}",
+        "empty": {
+          "title": "暂无阅读记录",
+          "text": "查看你习惯短时间阅读还是长时间连续阅读。"
+        },
+        "insight": {
+          "empty": "每次通常阅读多长时间。",
+          "short": "典型单次阅读为 {typical}，总用时最多的是不足 15 分钟的阅读。",
+          "medium": "典型单次阅读为 {typical}，总用时最多的是 15 至 30 分钟的阅读。",
+          "long": "典型单次阅读为 {typical}，总用时最多的是 30 至 60 分钟的阅读。",
+          "extended": "典型单次阅读为 {typical}，总用时最多的是超过一小时的阅读。"
+        }
+      },
+      "how": {
+        "title": "阅读方式",
+        "tipReading": "阅读 {time}",
+        "tipListening": "收听 {time}",
+        "ribbonLabel": "各设备的用时占比",
+        "monthly": "各设备每月用时",
+        "split": "阅读与收听",
+        "empty": {
+          "title": "暂无阅读记录",
+          "text": "对比阅读、收听的时长和使用设备。"
+        },
+        "insight": {
+          "empty": "阅读与收听的对比及所用设备。",
+          "carries": "{device} 占总时长的 {share}，收听占 {listening}。",
+          "carriesPeak": "{device} 占总时长的 {share}，收听占 {listening}。{month} 收听最多。"
+        }
+      },
+      "drawer": {
+        "nothing": "当天未阅读",
+        "bookCount": "{count, plural, one {# 本书} other {# 本书}}",
+        "gain": "+{value}%",
+        "inSittings": "{sittings}，共 {sessions}",
+        "sittingCount": "{count, plural, other {#}} 次连续阅读",
+        "empty": "当天没有阅读记录。"
+      }
     }
   },
   "tools": {
@@ -17419,7 +18624,6 @@
     },
     "dashboard": {
       "customize": "自定义面板",
-      "allShelvesHidden": "所有架子都被隐藏。",
       "greeting": {
         "night": "晚上不错，",
         "morning": "早上好",
@@ -17544,25 +18748,6 @@
         "edit": "编辑 SmartScope"
       }
     }
-  },
-  "txtConversion": {
-    "action": "转换为 EPUB",
-    "title": "TXT 转换为 EPUB",
-    "encoding": "文字编码",
-    "auto": "自动识别",
-    "chapters": "目录识别",
-    "chapterAuto": "自动识别中文和英文目录",
-    "chapterChinese": "中文小说章节标题",
-    "chapterEnglish": "英文 Chapter 标题",
-    "single": "不识别章节，作为单章",
-    "note": "保留原 TXT，将 EPUB 添加为同一本书的另一种格式，共享书籍元数据。",
-    "start": "开始转换",
-    "busy": "正在转换…",
-    "cancel": "取消",
-    "failed": "转换失败，请重试。",
-    "repair": "重新关联已有 EPUB",
-    "repairNote": "仅用于从此 TXT 转换后被拆成另一书目的同目录同名 EPUB。保留原 TXT 元数据、两个文件和阅读记录；记录冲突时拒绝处理。",
-    "repairFailed": "无法安全关联：请确认是同名同书的转换文件，或检查阅读记录冲突和权限。"
   },
   "whatsNew": {
     "title": "新功能",
@@ -17702,7 +18887,9 @@
     "jobs": "任务中心",
     "aiActivity": "AI 任务",
     "aiStoryGuides": "阅读指南",
-    "importedGuides": "导入阅读指南"
+    "importedGuides": "导入阅读指南",
+    "magazines": "杂志",
+    "magazineItem": "杂志"
   },
   "tts": {
     "readerControls": {
@@ -17851,7 +19038,8 @@
       "smartScope": "智能范围",
       "collection": "收藏",
       "page": "页",
-      "setting": "设置"
+      "setting": "设置",
+      "magazine": "杂志"
     },
     "showAllBooks": "{count, plural, one {显示# 书} other {显示所有# 书}}",
     "showAllAuthors": "{count, plural, one {显示 # 作者} other {显示所有 # 作者}}",
@@ -17877,6 +19065,25 @@
     "dockFiles": "匹配的文件",
     "dockSearchFailed": "图书暂存区搜索失败，请重试。",
     "dockFileUnavailable": "无法打开此图书暂存区文件。"
+  },
+  "txtConversion": {
+    "action": "转换为 EPUB",
+    "title": "TXT 转换为 EPUB",
+    "encoding": "文字编码",
+    "auto": "自动识别",
+    "chapters": "目录识别",
+    "chapterAuto": "自动识别中文和英文目录",
+    "chapterChinese": "中文小说章节标题",
+    "chapterEnglish": "英文 Chapter 标题",
+    "single": "不识别章节，作为单章",
+    "note": "保留原 TXT，将 EPUB 添加为同一本书的另一种格式，共享书籍元数据。",
+    "start": "开始转换",
+    "busy": "正在转换…",
+    "cancel": "取消",
+    "failed": "转换失败，请重试。",
+    "repair": "重新关联已有 EPUB",
+    "repairNote": "仅用于从此 TXT 转换后被拆成另一书目的同目录同名 EPUB。保留原 TXT 元数据、两个文件和阅读记录；记录冲突时拒绝处理。",
+    "repairFailed": "无法安全关联：请确认是同名同书的转换文件，或检查阅读记录冲突和权限。"
   },
   "chapterSources": {
     "sessionExpired": "登录已失效，请重新登录。",
@@ -20779,5 +21986,322 @@
       "failed": "无法导出阅读指南。"
     },
     "dismiss": "解雇"
+  },
+  "cawpile": {
+    "title": "使用 CAWPILE 评分",
+    "chip": {
+      "empty": "使用 CAWPILE 评分",
+      "scored": "CAWPILE 评分 {score}/10",
+      "scoredByHand": "CAWPILE 评分 {score}/10，已手动修改星级"
+    },
+    "kind": {
+      "label": "图书类型",
+      "fiction": "虚构类",
+      "nonfiction": "非虚拟的"
+    },
+    "slots": {
+      "fiction": {
+        "c": {
+          "name": "角色",
+          "hint": "人物是否真实可信？"
+        },
+        "a": {
+          "name": "氛围",
+          "hint": "场景是否让你身临其境？"
+        },
+        "w": {
+          "name": "文笔",
+          "hint": "你喜欢这种文风吗？"
+        },
+        "p": {
+          "name": "情节",
+          "hint": "故事是否连贯且有推进感？"
+        },
+        "i": {
+          "name": "吸引力",
+          "hint": "你想一直读下去吗？"
+        },
+        "l": {
+          "name": "逻辑",
+          "hint": "世界设定和人物行为是否合理？"
+        },
+        "e": {
+          "name": "阅读乐趣",
+          "hint": "你有多喜欢这本书？"
+        }
+      },
+      "nonfiction": {
+        "c": {
+          "name": "可信度",
+          "hint": "研究是否充分，来源是否可靠？"
+        },
+        "a": {
+          "name": "真实性",
+          "hint": "是否有独到见解？"
+        },
+        "w": {
+          "name": "文笔",
+          "hint": "你喜欢这种文风吗？"
+        },
+        "p": {
+          "name": "个人影响",
+          "hint": "是否改变了你的想法或行为？"
+        },
+        "i": {
+          "name": "吸引力",
+          "hint": "你想一直读下去吗？"
+        },
+        "l": {
+          "name": "逻辑",
+          "hint": "表达是否清晰，论证是否充分？"
+        },
+        "e": {
+          "name": "阅读乐趣",
+          "hint": "你有多喜欢这本书？"
+        }
+      }
+    },
+    "editor": {
+      "defaultHint": "每项按 1 到 10 分评分。",
+      "starsSetByHand": "已手动设为 {stars} 星。",
+      "starsRemovedByHand": "已手动移除星级。",
+      "match": "按 CAWPILE 换算",
+      "stars": "{count, plural, one {# 星} other {# 星}}",
+      "scoreAll": "完成七项评分后即可保存",
+      "progress": "{done}/{total}",
+      "progressLabel": "已评 {done} 项，共 {total} 项",
+      "outOf": "/{max}",
+      "remove": "消除",
+      "saveFailed": "无法保存 CAWPILE 评分。",
+      "removeFailed": "无法移除 CAWPILE 评分。"
+    },
+    "export": {
+      "score": "CAWPILE {score}",
+      "slotScore": "{name} {score}"
+    },
+    "fields": {
+      "cawpileScore": "评分",
+      "cawpileKind": "类型",
+      "cawpileC": "人物塑造 / 可信度",
+      "cawpileA": "氛围 / 真实性",
+      "cawpileW": "文笔",
+      "cawpileP": "情节 / 个人影响",
+      "cawpileI": "吸引力",
+      "cawpileL": "逻辑",
+      "cawpileE": "阅读乐趣"
+    }
+  },
+  "magazines": {
+    "title": "杂志",
+    "issue": {
+      "number": "第 {number} 期",
+      "volumeNumber": "第 {volume} 卷第 {number} 期",
+      "special": "特刊",
+      "noDate": "无日期",
+      "date": "期刊日期",
+      "datePlaceholder": "1930 年 12 月",
+      "dateUnreadable": "请输入日期，例如 December 1930 或 Mar 12, 1927。"
+    },
+    "issueCount": "{count, plural, one {#期} other {#期}}",
+    "issuesInYears": "{issues, plural, other {#}} 期 · {years}",
+    "status": {
+      "read": "读取内容",
+      "unread": "未读",
+      "progress": "已读 {percent}"
+    },
+    "list": {
+      "searchPlaceholder": "搜索杂志",
+      "statusLabel": "按阅读状态筛选杂志",
+      "columnMagazine": "杂志",
+      "columnIssues": "期",
+      "columnLatest": "最新一期",
+      "sortIssueCount": "期数",
+      "sortLatestIssue": "最新期刊",
+      "legend": "期刊配色",
+      "latest": "共 {count, plural, other {#}} 期 · 最新为 {issue}",
+      "rowLabel": "{name}，已读 {read} 期，共 {total} 期",
+      "rowLabelLatest": "{name}，已读 {read} 期，共 {total} 期，最新为 {issue}",
+      "noMatch": "没有符合筛选条件的杂志。",
+      "empty": "暂无杂志。",
+      "emptyHint": "请先将书库设置为杂志书库。",
+      "loadFailed": "无法加载杂志。"
+    },
+    "card": {
+      "label": "杂志",
+      "row": "杂志行",
+      "open": "打开杂志"
+    },
+    "detail": {
+      "pageTitle": "杂志",
+      "pageTitleNamed": "杂志 · {name}",
+      "entityName": "杂志",
+      "loading": "正在加载杂志…",
+      "loadFailed": "无法加载这本杂志。",
+      "issues": "期",
+      "issuesOf": "{year} 年各期",
+      "issuesWithoutDate": "未注明日期的各期",
+      "issueDates": "期刊日期",
+      "undatedCount": "{count, plural, other {#}} 期未注明日期",
+      "latestIssue": "最新一期",
+      "reading": "阅读",
+      "openAll": "全部展开",
+      "closeAll": "全部收起",
+      "groupByYear": "按年份分组",
+      "sortIssueDate": "期刊日期",
+      "span": "{first} 至 {last}",
+      "specials": "{count, plural, other {#}} 期特刊",
+      "needAnswer": "{count, plural, other {#}} 期需要确认",
+      "giveNoDate": "{count, plural, other {#}} 期无法识别日期",
+      "noClearDate": "文件名中没有明确日期",
+      "allRead": "已全部读完",
+      "total": "跨 {years, plural, other {#}} 年，共 {issues, plural, other {#}} 期",
+      "issuesFailed": "无法加载这些期刊。",
+      "empty": "此书库中没有期刊",
+      "nothingToEdit": "这里没有可编辑的期刊。",
+      "readOf": "已读 {read} 册 / 总计 {total} 册",
+      "sortIssueNumber": "期号"
+    },
+    "dates": {
+      "title": "期刊日期",
+      "summary": "{name} · {count, plural, other {#}} 期 · {undated, plural, =0 {均有日期} other {# 期无日期}}",
+      "empty": "本杂志暂无可编辑的期刊。",
+      "saved": "已更新 {count, plural, other {#}} 期",
+      "savedAnswer": "已保存答案",
+      "skipped": "{count, plural, other {#}} 期已锁定，保持原样。",
+      "question": {
+        "label": "如何识别 {example}",
+        "endLike": "有 {count, plural, other {#}} 个文件名以 {example} 结尾",
+        "lookLike": "有 {count, plural, other {#}} 个文件名类似 {example}",
+        "storedLike": "类似 {example} 的文件名",
+        "meaning": "{number} 代表什么？",
+        "whichMonth": "哪个数字表示月份？",
+        "change": "更改",
+        "filled": "已填入 {count, plural, other {#}} 个日期。",
+        "future": "这本杂志后续新增的文件会按同一方式识别。",
+        "reread": "保存后会更新从这些文件名中识别出的日期。",
+        "either": "{first} 或 {second}",
+        "numberOfYear": "{year} 年的 {number}",
+        "answers": {
+          "month": "月份",
+          "issue": "期号",
+          "months": "第二个月份",
+          "day": "日期中的日",
+          "monthFirst": "第一个",
+          "dayFirst": "第二个"
+        },
+        "readAs": {
+          "month": "已识别为月份。",
+          "issue": "已识别为期号。",
+          "months": "已识别为合刊。",
+          "day": "已识别为日期中的日。",
+          "monthFirst": "已按月在前识别。",
+          "dayFirst": "已按日在前识别。"
+        },
+        "lookLikeMinimum": "至少有 {count, plural, other {#}} 个文件名类似 {example}",
+        "filledMinimum": "已填入至少 {count, plural, other {#}} 个日期。"
+      },
+      "offer": {
+        "some": "有 {count, plural, other {#}} 个文件名包含尚未采用的日期。",
+        "unknown": "部分文件名包含尚未采用的日期。",
+        "use": "使用这些日期",
+        "useDate": "使用 {date}",
+        "useOf": "为 {file} 使用 {date}",
+        "inName": "{date}，取自文件名"
+      },
+      "tabs": {
+        "label": "显示",
+        "undated": "无日期",
+        "all": "所有的",
+        "select": "选择"
+      },
+      "fill": {
+        "label": "按顺序填写所选日期",
+        "hint": "选择期刊，按顺序填写日期",
+        "selected": "{count, plural, other {已选 # 项}}",
+        "from": "来自",
+        "every": "每",
+        "to": "到",
+        "start": "起始日期",
+        "startLabel": "选中的第一期的日期",
+        "intervalLabel": "两期间隔",
+        "fill": "填入 {range}",
+        "fillDates": "填写日期",
+        "loading": "正在加载 {done}/{total}",
+        "tooFar": "最后一期的日期过于靠后。",
+        "interval": {
+          "day": "天",
+          "week": "周",
+          "twoWeeks": "两周",
+          "month": "月",
+          "twoMonths": "两个月",
+          "quarter": "季度",
+          "year": "年份"
+        }
+      },
+      "table": {
+        "file": "文件",
+        "date": "日期",
+        "number": "号码",
+        "label": "封面名称",
+        "special": "特刊",
+        "volume": "第 {volume} 卷 第",
+        "addDate": "添加日期",
+        "noDateYet": "暂无日期",
+        "select": "选择 {file}",
+        "selectAll": "全选 {count} 条",
+        "clear": "清除所选",
+        "dateOf": "{file} 的日期",
+        "numberOf": "{file} 的期号",
+        "labelOf": "{file} 的封面名称",
+        "isSpecial": "{file} 是特刊"
+      },
+      "locked": {
+        "date": "日期已锁定。请先在该期详情页解锁，然后再来修改。",
+        "number": "期号已锁定。请先在该期详情页解锁，然后再来修改。",
+        "short": "已锁定"
+      },
+      "errors": {
+        "date": "无法识别日期，请按 {month} 或 {day} 的格式填写。",
+        "between": "此处可能是 {first} 或 {second}，请用英文单词填写月份。",
+        "number": "无法识别期号，请按 57 或 7-8 的格式填写。",
+        "dateShort": "无法识别日期。",
+        "numberShort": "无法识别期号。"
+      },
+      "editor": {
+        "back": "返回列表",
+        "done": "完成"
+      },
+      "foot": {
+        "waiting": "有 {count, plural, other {#}} 期在填写日期前会归在“无日期”下。",
+        "complete": "所有期刊均有日期。",
+        "ready": "有 {count, plural, other {#}} 个日期待保存。",
+        "readyOthers": "有 {count, plural, other {#}} 项更改待保存。",
+        "readyBoth": "有 {dates, plural, other {#}} 个日期和 {others, plural, other {#}} 项其他更改待保存。",
+        "readyAnswer": "新答案待保存。",
+        "left": "仍有 {count, plural, other {#}} 期没有日期，将保留在“无日期”下。",
+        "unreadable": "有 {count, plural, other {#}} 项无法识别。",
+        "unreadableHint": "日期请按 {month} 或 {day} 的格式填写。",
+        "show": "显示该项",
+        "saveDates": "保存 {count, plural, other {#}} 个日期",
+        "saveChanges": "保存 {count, plural, other {#}} 项更改",
+        "saving": "正在保存 {done}/{total}",
+        "stop": "停止",
+        "readyMinimum": "至少有 {count, plural, other {#}} 个日期待保存。"
+      },
+      "failure": {
+        "open": "无法加载期刊。",
+        "load": "部分期刊无法加载。",
+        "save": "无法保存日期，已保留所有输入内容。",
+        "gone": "部分期刊已不属于此杂志。",
+        "reload": "重新加载列表",
+        "lost": "有 {count, plural, other {#}} 项更改因对应期刊已移除而被舍弃。"
+      },
+      "discard": {
+        "title": "放弃这些日期？",
+        "description": "这里填写的日期和答案尚未保存。",
+        "confirm": "放弃",
+        "keep": "继续编辑"
+      }
+    }
   }
 }

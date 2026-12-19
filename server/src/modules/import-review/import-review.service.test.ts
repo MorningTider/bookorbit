@@ -29,6 +29,15 @@ function fixture() {
   return { service, policy, repository, libraries };
 }
 describe('duplicate import matching', () => {
+  it('lets a dock uploader check for a duplicate without granting edit access', async () => {
+    const { service, libraries, policy } = fixture();
+    libraries.findEditableLibraryIds.mockResolvedValueOnce([]);
+    const [matches] = await service.matches(3, [{ title: '猎罪神探', authors: ['道门老九'] }], user, undefined, undefined, 'dock');
+    expect(policy.forLibrary).toHaveBeenCalledWith(3, user, 'viewer');
+    expect(matches[0]).toMatchObject({ bookId: 12, canEdit: false });
+    await service.matches(3, [], user);
+    expect(policy.forLibrary).toHaveBeenLastCalledWith(3, user, 'editor');
+  });
   it('marks title and author matches as possible rather than proof of identity', async () => {
     const { service, repository, libraries } = fixture();
     const result = await service.checkCandidates(3, [{ key: 'book', identity: { title: ' 猎罪神探 ', authors: ['道门老九'], format: 'txt' } }], user);

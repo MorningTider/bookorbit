@@ -20,6 +20,14 @@ function titles(paths: string[]): string[] {
 }
 
 describe('interpretRelease: the scenario matrix', () => {
+  it('keeps audio notes with the tracks without demoting standalone TXT books', () => {
+    const plan = interpretRelease(files('Dune.m4b', 'notes.txt', 'README.TXT'));
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]?.files.filter((file) => file.role === 'supplement')).toHaveLength(2);
+    expect(interpretRelease(files('notes.txt')).units[0]?.mediaKind).toBe('ebook');
+    expect(interpretRelease(files('Dune.m4b', 'Dune.txt')).units).toHaveLength(2);
+  });
+
   it('reads a loose book file at the root as one unit', () => {
     const plan = interpretRelease(files('Book.epub'));
 

@@ -614,11 +614,46 @@ html[data-glow='off'] .shell-glow {
   }
 
   :where(select) {
+    @apply border-input bg-background text-foreground disabled:cursor-not-allowed disabled:opacity-50;
     color-scheme: light;
   }
 
   :where(.dark select) {
     color-scheme: dark;
+  }
+
+  :where(select:not([multiple], [size])) {
+    @apply min-w-0 max-w-full cursor-pointer truncate rounded-md border py-1.5 ps-3 pe-8 text-sm shadow-xs transition-colors hover:border-primary/50 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none;
+  }
+
+  :where(select option, select optgroup) {
+    @apply bg-popover text-popover-foreground;
+  }
+
+  @supports not ((appearance: base-select) and selector(::picker(select))) {
+    select:not([multiple], [size]) {
+      @apply appearance-none pe-8;
+      background-image:
+        linear-gradient(45deg, transparent 50%, var(--muted-foreground) 50%), linear-gradient(135deg, var(--muted-foreground) 50%, transparent 50%);
+      background-size: 0.3rem 0.3rem;
+      background-repeat: no-repeat;
+      background-position:
+        right 1.05rem center,
+        right 0.75rem center;
+    }
+
+    :dir(rtl):is(select:not([multiple], [size])) {
+      background-position:
+        left 0.75rem center,
+        left 1.05rem center;
+    }
+
+    @media (forced-colors: active) {
+      select:not([multiple], [size]) {
+        appearance: auto;
+        background-image: none;
+      }
+    }
   }
 
   @supports (appearance: base-select) and selector(::picker(select)) {
@@ -632,11 +667,23 @@ html[data-glow='off'] .shell-glow {
     }
 
     :where(select:not([multiple], [size]))::picker-icon {
-      @apply text-muted-foreground;
+      @apply ms-auto shrink-0 text-muted-foreground transition-transform;
+    }
+
+    :where(select:open)::picker-icon {
+      @apply rotate-180;
+    }
+
+    :where(select:not([multiple], [size]))::picker(select) {
+      @apply max-w-[calc(100vw-1rem)] overscroll-contain;
+    }
+
+    :where(select:not([multiple], [size])) option:checked::checkmark {
+      @apply text-primary;
     }
 
     :where(select:not([multiple], [size])) :where(option) {
-      @apply gap-2 rounded-sm px-2 py-1.5;
+      @apply gap-2 rounded-sm px-2 py-1.5 wrap-anywhere whitespace-normal;
     }
 
     :where(select:not([multiple], [size])) :where(option:enabled:hover, option:focus-visible, option:checked) {
