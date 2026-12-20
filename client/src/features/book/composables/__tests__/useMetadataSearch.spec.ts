@@ -137,6 +137,16 @@ describe('useMetadataSearch', () => {
     expect(state.coverProviderOrder.value).toEqual([MetadataProviderKey.AMAZON, MetadataProviderKey.OPEN_LIBRARY, MetadataProviderKey.GOOGLE])
   })
 
+  it('scopes the novel source flag to that query and its retries', async () => {
+    apiMock.mockResolvedValue({ ok: false })
+    const scope = effectScope()
+    const state = scope.run(() => useMetadataSearch())!
+    await state.search({ title: '别名', providers: [MetadataProviderKey.FANQIE], resultsPerProvider: 20, sourceBrowse: true, mediaKind: 'ebook' })
+    await state.retryProvider(MetadataProviderKey.FANQIE)
+    await state.search({ title: '别名', resultsPerProvider: 20 })
+    expect(apiMock.mock.calls.map(([path]) => String(path).includes('sourceBrowse=true'))).toEqual([true, true, false])
+    scope.stop()
+  })
   it('includes bookId in metadata stream searches', async () => {
     apiMock.mockResolvedValue({ ok: false })
 

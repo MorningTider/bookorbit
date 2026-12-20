@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Ban, Check, Pause, ScanEye, TriangleAlert } from '@lucide/vue'
-import type { JobStatus } from '@bookorbit/types'
+import type { JobStatus, JobType } from '@bookorbit/types'
 
 import { jobStatusLabel } from '../lib/job-copy'
 
-const props = defineProps<{ status: JobStatus }>()
+const props = defineProps<{ status: JobStatus; type?: JobType }>()
 
 /** The status is always spelled out beside its colour, and the settled ones carry an icon too. */
 const TONES: Record<JobStatus, string> = {
@@ -19,7 +19,7 @@ const TONES: Record<JobStatus, string> = {
 }
 
 const tone = computed(() => TONES[props.status] ?? TONES.queued)
-const label = computed(() => jobStatusLabel(props.status))
+const label = computed(() => jobStatusLabel(props.status, props.type))
 </script>
 
 <template>

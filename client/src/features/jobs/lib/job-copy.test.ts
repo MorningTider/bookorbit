@@ -33,6 +33,13 @@ function job(fields: Partial<CopyFields> & Pick<JobListItem, 'type' | 'status'>)
 }
 
 describe('job copy', () => {
+  it('shows the specific follow review status and conflict without leaking the error code', () => {
+    expect(jobStatusLabel('needs-you', 'book-follow')).not.toBe(jobStatusLabel('needs-you'))
+    expect(jobReasonText(job({ type: 'book-follow', status: 'needs-you', reason: 'chapter-changed', extra: { chapterPosition: 456 } }))).toContain(
+      '456',
+    )
+    expect(jobReasonText(job({ type: 'book-follow', status: 'needs-you', reason: 'chapter-changed' }))).toContain('Check for updates')
+  })
   it('names a known type and falls back for one this version does not know', () => {
     expect(jobTypeLabel('story-guide')).toBe('Story guide')
     expect(jobTypeLabel('time-machine')).toBe('Job')

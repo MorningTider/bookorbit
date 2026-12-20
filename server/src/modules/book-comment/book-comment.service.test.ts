@@ -54,10 +54,16 @@ describe.runIf(!!url)('comments on an isolated PostgreSQL instance', () => {
     await pool?.end();
   });
   beforeEach(async () => {
-    await pool.query('TRUNCATE book_comments, users, books, book_files RESTART IDENTITY CASCADE');
-    await pool.query(
-      "INSERT INTO users VALUES (1,'Reader 1'),(2,'Reader 2'),(3,'Moderator'); INSERT INTO books VALUES (1),(2); INSERT INTO book_files VALUES (11),(12)",
-    );
+    await pool.query(`
+      TRUNCATE book_comments, users, libraries, books, book_files RESTART IDENTITY CASCADE;
+      INSERT INTO users (id, username, password_hash, name) VALUES
+        (1, 'reader1', 'fixture', 'Reader 1'), (2, 'reader2', 'fixture', 'Reader 2'), (3, 'moderator', 'fixture', 'Moderator');
+      INSERT INTO libraries (id, name) VALUES (1, 'Reviews');
+      INSERT INTO library_folders (id, library_id, path) VALUES (1, 1, '/reviews');
+      INSERT INTO books (id, library_id, library_folder_id, folder_path) VALUES (1, 1, 1, '/reviews/one'), (2, 1, 1, '/reviews/two');
+      INSERT INTO book_files (id, book_id, library_folder_id, absolute_path, ino, format) VALUES
+        (11, 1, 1, '/reviews/one/a.epub', 11, 'epub'), (12, 2, 1, '/reviews/two/b.epub', 12, 'epub');
+    `);
     books.verifyBookAccess.mockReset().mockResolvedValue(undefined);
     books.verifyFileAccess.mockReset().mockImplementation((id: number) => Promise.resolve({ bookId: id === 11 ? 1 : 2 }));
   });

@@ -369,14 +369,14 @@ export function useFanqieAcquisition() {
     try {
       await Promise.all([
         ...(enabledSources.value.length
-          ? [metadata.search({ title: githubQuery, providers: enabledSources.value, mediaKind: 'ebook', resultsPerProvider: 20 })]
+          ? [metadata.search({ title: githubQuery, providers: enabledSources.value, mediaKind: 'ebook', resultsPerProvider: 20, sourceBrowse: true })]
           : []),
         ...(status.value?.github?.enabled ? [searchGithub(githubQuery)] : []),
       ])
       if (
         !stopped &&
         sequence === searchSequence &&
-        !results.value.length &&
+        !results.value.some((book) => book.provider === MetadataProviderKey.FANQIE) &&
         libraryId.value &&
         enabledSources.value.includes(MetadataProviderKey.FANQIE)
       ) {

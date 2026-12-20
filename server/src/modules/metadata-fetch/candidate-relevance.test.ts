@@ -325,6 +325,20 @@ describe('candidate-relevance', () => {
 });
 
 describe('novel source keyword browsing', () => {
+  it.each(['民间风水师笔记（奇门风水大天师）', '民间风水笔记', '奇门风水大天师'])(
+    'keeps Fanqie alias hits for %s in provider order only for source browsing',
+    (title) => {
+      const first = { ...candidate('天师在此，奇门风水震天下', '大茄子'), provider: 'fanqie' as const, providerId: '7166580408522378292' };
+      const other = { ...first, title, authors: ['其他作者'], providerId: '7403665163234053182' };
+      const params = { title, resultsPerProvider: 20 };
+      const rows = [first, { ...first, title: '重复编号' }, other];
+      expect(filterAndRank(rows, { ...params, sourceBrowse: true })).toEqual([first, other]);
+      expect(filterAndRank(rows, { ...params, sourceBrowse: true }, 1)).toEqual([first]);
+      expect(filterAndRank([first, other], params)).toEqual([other]);
+      expect(filterAndRank([first], { title })).toEqual([]);
+      expect(filterAndRank([{ ...first, provider: 'qidian' }], { ...params, sourceBrowse: true })).toEqual([]);
+    },
+  );
   it('keeps partial Chinese titles for browsing without weakening single-book matching', () => {
     const books = ['我在精神病院学斩神', '我在大唐开酒馆', '其他小说'].map((title, i) => ({
       ...candidate(title),

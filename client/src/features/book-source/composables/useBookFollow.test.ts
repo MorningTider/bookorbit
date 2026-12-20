@@ -41,6 +41,37 @@ afterEach(() => {
 })
 
 describe('book follow settings and jobs', () => {
+  it.each(['chapter-changed', 'chapter-changed:456', 'catalog-shrank:10'])('keeps a verified mapping when rechecking %s', async (reviewReason) => {
+    mocks.api.mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify({ ...response, follow: { reviewReason, chapterCount: 458, sourceStatus: 'ongoing' } }))),
+    )
+    await render()
+    expect(state.keepMapping.value).toBe(true)
+    expect(state.reviewMessage.value).not.toContain(reviewReason)
+    expect(state.reviewMessage.value).toContain(reviewReason.split(':')[1] ?? 'Check for updates')
+    await state.recheck()
+    const settings = mocks.api.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(String(settings?.[1]?.body))).not.toHaveProperty('resetBaseline')
+  })
+  it('offers an explicit restart for a legacy title conflict without resetting chapters or updating a different file', async () => {
+    const follow = {
+      reviewReason: 'chapter-changed',
+      sourceBookId: '1234567890123456',
+      fileId: 20,
+      autoEnabled: false,
+      sourceStatus: 'ongoing',
+      statusOverride: null,
+    }
+    mocks.api.mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ ...response, follow }))))
+    await render()
+    expect(state.canResume.value).toBe(true)
+    state.fileId.value = '21'
+    expect(state.canResume.value).toBe(false)
+    state.fileId.value = '20'
+    await state.resume()
+    const write = mocks.api.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(String(write?.[1]?.body))).toEqual({ fileId: 20, sourceBookId: follow.sourceBookId, autoEnabled: true, statusOverride: null })
+  })
   it('keeps source checks available while refusing file updates in a read-only library', async () => {
     mocks.api.mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ ...response, readOnly: true }), { status: 200 })))
     await render()

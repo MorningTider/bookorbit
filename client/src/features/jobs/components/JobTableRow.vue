@@ -33,7 +33,7 @@ const name = computed(() => jobSubjectLabel(props.item))
 const titleTip = computed(() => (props.item.subject.byline ? `${name.value}, ${props.item.subject.byline}` : name.value))
 const typeLabel = computed(() => jobTypeLabel(props.item.type))
 const typeIcon = computed(() => jobTypeIcon(props.item.type))
-const statusLabel = computed(() => jobStatusLabel(props.item.status))
+const statusLabel = computed(() => jobStatusLabel(props.item.status, props.item.type))
 const actions = computed(() => orderedJobActions(props.item.actions))
 const lead = computed(() => actions.value[0] ?? null)
 /** At most two buttons in a row; the rest wait in a menu, Cancel last and set apart. */
@@ -129,7 +129,7 @@ function handleNote() {
       </span>
     </td>
     <td class="border-t border-border pe-3.5 align-middle whitespace-nowrap @max-4xl/jobs:hidden">
-      <JobStatusBadge :status="item.status" />
+      <JobStatusBadge :status="item.status" :type="item.type" />
     </td>
     <td class="border-t border-border pe-3.5 align-middle whitespace-nowrap @max-4xl/jobs:hidden">
       <JobDetailLine :item="item" :compact="false" :show-cost="showCost" />

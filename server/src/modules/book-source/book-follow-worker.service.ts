@@ -219,7 +219,7 @@ export class BookFollowWorker implements OnModuleDestroy {
         await this.repository.patch(follow.id, job.userId, { chapters: baseline, baselineSha256: version.sha256 });
       } else if (follow.baselineSha256 !== version.sha256) throw new ConflictException('本地文件发生变化，请重新核对目录映射');
       const comparison = compareFollowCatalog(baseline, catalog);
-      if (comparison.state === 'needs-review') throw new ConflictException(comparison.reason);
+      if (comparison.state === 'needs-review') throw new ConflictException([comparison.reason, comparison.position].filter(Boolean).join(':'));
       await this.repository.patch(follow.id, job.userId, {
         sourceStatus: catalog.status,
         statusEvidence: catalog.statusEvidence,
@@ -309,8 +309,6 @@ export class BookFollowWorker implements OnModuleDestroy {
             ? 'cancelled'
             : 'failed';
       await this.repository.finish(job.id, this.workerId, status, sanitizeLogValue(message).slice(0, 500));
-      if (status === 'needs-you')
-        await this.repository.patch(job.followId, job.userId, { reviewReason: message.slice(0, 100), autoEnabled: false, nextCheckAt: null });
       this.logger.warn(
         `[book_follow.job] [fail] jobId=${job.id} bookId=${job.bookId} userId=${job.userId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(message)}" - follow task did not complete`,
       );

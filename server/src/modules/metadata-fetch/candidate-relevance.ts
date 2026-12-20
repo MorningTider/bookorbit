@@ -44,6 +44,25 @@ export function matchesAudibleId(candidate: MetadataCandidate, asin: string | un
  * - Survivors are sorted descending by score and capped at `limit`.
  */
 export function filterAndRank(candidates: MetadataCandidate[], params: MetadataSearchParams, limit = DEFAULT_LIMIT): MetadataCandidate[] {
+  // Fanqie indexes aliases but returns just one display title. Only the source picker trusts that ordering.
+  if (
+    params.sourceBrowse &&
+    params.resultsPerProvider &&
+    hasText(params.title) &&
+    !params.author &&
+    !params.isbn &&
+    candidates.every((candidate) => candidate.provider === MetadataProviderKey.FANQIE)
+  ) {
+    const seen = new Set<string>();
+    const books: MetadataCandidate[] = [];
+    for (const book of candidates) {
+      if (!book.title?.trim() || !book.providerId || seen.has(book.providerId)) continue;
+      seen.add(book.providerId);
+      books.push(book);
+      if (books.length >= limit) break;
+    }
+    return books;
+  }
   if (!hasText(params.title) && !hasText(params.author)) {
     return candidates.slice(0, limit);
   }

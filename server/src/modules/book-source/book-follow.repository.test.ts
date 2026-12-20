@@ -65,12 +65,14 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
   });
   it('restores interrupted work as needs-review and refuses stale worker completion', async () => {
     const row = await follow();
+    await repository.patch(row.id, 1, { autoEnabled: true });
     const job = await repository.enqueue(row, 'update');
     await repository.claim('worker-old');
     await pool.query("UPDATE book_follow_jobs SET lease_until = now() - interval '1 minute' WHERE id = $1", [job.id]);
     expect(await repository.claim('worker-new')).toBeNull();
     await repository.finish(job.id, 'worker-old', 'completed');
     expect((await repository.latest(1, 10))?.status).toBe('needs-you');
+    expect(await repository.get(1, 10)).toMatchObject({ autoEnabled: false, nextCheckAt: null, reviewReason: expect.stringContaining('任务中断') });
   });
   it('makes cancellation and the file commit gate mutually exclusive', async () => {
     const row = await follow();
@@ -137,6 +139,21 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
     const archived = (await pool.query('SELECT status,error FROM book_follow_jobs WHERE id=$1', [old.id])).rows[0];
     expect(archived.status).toBe('cancelled');
     expect(archived.error).toContain('受限章节');
+  });
+  it('only pauses the owning subscription on a committed conflict and retains the mapping when an older client rechecks', async () => {
+    const row = await follow();
+    const chapters = [{ id: '1', title: '第一章', href: '1.xhtml', sha256: 'abc' }];
+    await repository.patch(row.id, 1, { autoEnabled: true, chapters, baselineSha256: 'abc' });
+    const job = await repository.enqueue(row, 'automatic');
+    await repository.claim('worker');
+    await repository.finish(job.id, 'stale', 'needs-you', 'chapter-changed');
+    expect((await repository.get(1, 10))?.autoEnabled).toBe(true);
+    await repository.finish(job.id, 'worker', 'needs-you', 'chapter-changed');
+    expect(await repository.get(1, 10)).toMatchObject({ autoEnabled: false, nextCheckAt: null, reviewReason: 'chapter-changed' });
+    const saved = await repository.save(1, 10, { fileId: 20, sourceBookId: row.sourceBookId, autoEnabled: false }, true);
+    expect(saved).toMatchObject({ chapters, baselineSha256: 'abc' });
+    await repository.enqueue(row, 'check');
+    expect((await repository.get(1, 10))?.nextCheckAt).toBeNull();
   });
   it('keeps only the latest review task for each user subscription', async () => {
     const row = await follow();

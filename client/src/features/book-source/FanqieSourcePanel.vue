@@ -111,6 +111,7 @@ function fileSize(bytes: number | null | undefined) {
   )
 }
 onMounted(load)
+const hasFanqieResults = computed(() => results.value.some((book) => book.provider === 'fanqie'))
 const libraryIdChoices = computed(() => [
   { value: null, label: t('chapterSources.selectLibrary') },
   ...editableLibraries.value.map((item) => ({ value: item.id, label: item.name })),
@@ -201,11 +202,12 @@ const customSourceChoices = computed(() => customSources.value.map((item) => ({ 
         <span v-if="results.length + githubResults.length" class="text-muted-foreground">({{ results.length + githubResults.length }})</span>
       </h2>
       <p
-        v-if="hasSearched && !isSearching && !results.length && !githubResults.length && !providerErrors.length && !error"
+        v-if="hasSearched && !isSearching && !results.length && !githubResults.length && !providerErrors.length && !aliasHints.length && !error"
         class="text-sm text-muted-foreground"
       >
         {{ t('chapterSources.noResults') }}
       </p>
+      <p v-if="hasFanqieResults" class="text-sm text-muted-foreground">{{ t('chapterSources.fanqieNames') }}</p>
       <div v-if="aliasHints.length" class="space-y-2 rounded-md border border-border p-3 text-sm">
         <p>{{ t('chapterSources.aliasHint') }}</p>
         <Button v-for="hint in aliasHints" :key="hint.sourceBookId" variant="outline" :disabled="isSearching" @click="searchAlias(hint.title)">

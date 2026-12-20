@@ -41,7 +41,15 @@ export interface FollowChapterSnapshot extends FollowChapter {
 export type FollowComparison =
   | { state: "current"; added: FollowChapter[] }
   | { state: "available"; added: FollowChapter[] }
-  | { state: "needs-review"; reason: "catalog-shrank" | "chapter-changed" | "missing-baseline"; added: FollowChapter[] };
+  | { state: "needs-review"; reason: "catalog-shrank" | "chapter-changed" | "missing-baseline"; position?: number; added: FollowChapter[] };
+
+export function followReviewDetail(error?: string | null) {
+  const conflict = /^(chapter-changed|catalog-shrank|missing-baseline)(?::([1-9]\d{0,4}))?$/.exec(error ?? "");
+  if (conflict) return { reason: conflict[1]!, position: conflict[2] ? Number(conflict[2]) : undefined };
+  if (error === "本地文件发生变化，请重新核对目录映射") return { reason: "file-changed" };
+  if (error === "目录包含受限章节，未更新原文件" || error === "新增目录包含受限章节，未更新原文件") return { reason: "restricted" };
+  return null;
+}
 
 export interface BookFollowSettings {
   fileId: number;

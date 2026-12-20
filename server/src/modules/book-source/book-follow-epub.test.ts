@@ -33,10 +33,12 @@ async function fixture(
     reordered?: boolean;
     volumeText?: string;
     legacyImage?: boolean;
+    headings?: string[];
+    navTarget?: string;
   } = {},
 ) {
   const path = join(directory, name);
-  const chapters = catalog.chapters.slice(0, count);
+  const chapters = catalog.chapters.slice(0, count).map((chapter, i) => ({ ...chapter, title: options.headings?.[i] ?? chapter.title }));
   const order = options.reordered ? [...chapters].reverse() : chapters;
   const opf = `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${options.title ?? '作品'}</dc:title><dc:identifier id="uid">${options.identifier ?? 'original-uid'}</dc:identifier><dc:creator>原作者</dc:creator><dc:description>保留的简介</dc:description></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="style" href="style.css" media-type="text/css"/>${chapters.map((chapter) => `<item id="c${chapter.id}" href="${chapter.id}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine toc="ncx">${order.map((chapter) => `<itemref idref="c${chapter.id}"/>`).join('')}</spine></package>`;
   const entries = [
@@ -66,6 +68,10 @@ async function fixture(
       ),
     })),
   ];
+  if (options.navTarget) {
+    const nav = entries.find((entry) => entry.name === 'OEBPS/nav.xhtml')!;
+    nav.source = Buffer.from(nav.source.toString().replace('101.xhtml', options.navTarget));
+  }
   if (options.volumeText !== undefined) {
     entries[2]!.source = Buffer.from(
       opf
@@ -94,6 +100,37 @@ afterEach(async () => {
 });
 
 describe('EPUB follow append integrity', () => {
+  it('keeps old labels and anchors through two updates after renumbering, but refuses a retargeted link', async () => {
+    const original = await fixture('numbered.epub', 1, { headings: ['第455章 开篇'] });
+    const before = { ...catalog, chapters: [{ id: '101', title: '第455章 开篇' }] };
+    const baseline = await establishFollowBaseline(original, before);
+    const headings = ['第456章 开篇', '第457章 后续', '第458章 末章'];
+    const revised = { ...catalog, chapters: catalog.chapters.map((ch, i) => ({ ...ch, title: headings[i]! })) };
+    await expect(establishFollowBaseline(original, revised)).rejects.toThrow('目录与源章节');
+    const first = join(directory, 'first.epub');
+    const firstMapping = await appendFollowEpub(original, await fixture('new.epub', 2, { headings, revised: true }), first, baseline, {
+      ...revised,
+      chapters: revised.chapters.slice(0, 2),
+    });
+    expect(firstMapping[0]).toEqual(baseline[0]);
+    const final = join(directory, 'final.epub');
+    await appendFollowEpub(first, await fixture('last.epub', 3, { headings }), final, firstMapping, revised);
+    const zip = await unzipper.Open.file(final);
+    for (const name of ['nav.xhtml', 'toc.ncx']) {
+      const data = load((await zip.files.find((e) => e.path === 'OEBPS/' + name)!.buffer()).toString(), { xml: true })
+        .root()
+        .text();
+      expect(data).toContain('第455章 开篇');
+      expect(data).not.toContain('第456章 开篇');
+      expect(data).toContain('第458章 末章');
+    }
+    const old = await unzipper.Open.file(original);
+    expect(await zip.files.find((e) => e.path.endsWith('/101.xhtml'))!.buffer()).toEqual(
+      await old.files.find((e) => e.path.endsWith('/101.xhtml'))!.buffer(),
+    );
+    const broken = await fixture('wrong.epub', 3, { headings, navTarget: '102.xhtml' });
+    await expect(appendFollowEpub(original, broken, join(directory, 'bad.epub'), baseline, revised)).rejects.toThrow('链接');
+  });
   it('skips generated volume heading pages only when they contain no body text', async () => {
     expect(await establishFollowBaseline(await fixture('volume.epub', 3, { volumeText: '' }), catalog)).toHaveLength(3);
     await expect(establishFollowBaseline(await fixture('volume-body.epub', 3, { volumeText: '<p>实际正文</p>' }), catalog)).rejects.toThrow();

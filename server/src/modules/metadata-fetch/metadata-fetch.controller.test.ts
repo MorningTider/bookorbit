@@ -358,6 +358,14 @@ describe('MetadataFetchController', () => {
     expect(service.search).toHaveBeenCalledWith(expect.anything(), expect.anything(), { directive: { policy: 'refresh', allowFallback: true } });
   });
 
+  it('limits source ordering to the independent ebook picker', async () => {
+    service.search.mockReturnValue(of());
+    const request = { title: '别名', mediaKind: 'ebook' as const, sourceBrowse: true, resultsPerProvider: 20 };
+    await controller.stream(request, user);
+    await controller.stream({ ...request, bookId: 12 }, user);
+    await controller.stream({ ...request, mediaKind: 'audiobook' }, user);
+    expect(service.search.mock.calls.map(([params]) => params.sourceBrowse)).toEqual([true, undefined, undefined]);
+  });
   it('passes a browsing search its per-provider result count, and leaves a match search on the default', async () => {
     service.search.mockReturnValue(of());
 

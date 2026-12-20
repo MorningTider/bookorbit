@@ -88,6 +88,8 @@ export interface JobSubject {
 
 /** What a type shows beside its row. */
 export interface JobExtra {
+  /** First conflicting entry in the source directory, counting from one. */
+  chapterPosition?: number;
   failed?: number;
   review?: number;
   rateLimited?: number;

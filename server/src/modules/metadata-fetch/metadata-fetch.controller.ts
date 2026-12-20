@@ -126,6 +126,7 @@ export class MetadataFetchController {
       includeAudiobookProviders: isAudiobook || providerKeys.some(servesOnlyAudiobooks),
       validateCoverPlaceholders: true,
       resultsPerProvider: dto.resultsPerProvider,
+      ...(dto.sourceBrowse && !dto.bookId && mediaKind === 'ebook' && !isAudiobook ? { sourceBrowse: true } : {}),
     };
 
     const genreOptions = preferences.options?.genres;

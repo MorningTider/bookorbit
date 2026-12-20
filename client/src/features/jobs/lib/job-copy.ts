@@ -64,7 +64,8 @@ export function jobTypeLabel(type: string): string {
   return t(typeKey(type, 'label') ?? 'jobsArea.unknownType')
 }
 
-export function jobStatusLabel(status: JobStatus): string {
+export function jobStatusLabel(status: JobStatus, type?: JobListItem['type']): string {
+  if (status === 'needs-you' && type === 'book-follow') return t('bookFollow.jobStatus.needs-you')
   if (status === 'needs-you') return t('jobsArea.status.needsYou')
   return AI_WORDED_STATUSES.has(status) ? t(`aiArea.activity.status.${status}`) : t('jobsArea.status.unknown')
 }
@@ -114,6 +115,8 @@ export function jobReasonText(item: Pick<JobListItem, 'type' | 'shape' | 'status
   if (item.type === 'read-along') return readAlongReasonText(item)
   if (item.shape === 'queue') return summaryReasonText(item)
   if (item.status !== 'paused' && item.status !== 'failed' && item.status !== 'needs-you') return null
+  if (item.type === 'book-follow' && item.extra?.chapterPosition && (item.reason === 'chapter-changed' || item.reason === 'catalog-shrank'))
+    return t('bookFollow.conflictAt', { position: item.extra.chapterPosition })
   if (item.type === 'story-guide' && item.status === 'failed' && item.reason === 'error' && item.extra?.providerMessage) {
     return t('aiArea.activity.reasons.providerRefused')
   }

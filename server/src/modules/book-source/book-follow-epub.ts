@@ -68,7 +68,12 @@ export async function establishFollowBaseline(path: string, catalog: FollowCatal
   return readFollowBaseline(path, catalog, false);
 }
 
-async function readFollowBaseline(path: string, catalog: FollowCatalog, verifiedReference: boolean): Promise<FollowChapterSnapshot[]> {
+async function readFollowBaseline(
+  path: string,
+  catalog: FollowCatalog,
+  verifiedReference: boolean,
+  previous?: readonly FollowChapterSnapshot[],
+): Promise<FollowChapterSnapshot[]> {
   const epub = await open(path);
   const title = epub.$('metadata').find('dc\\:title,title').first().text().trim();
   if (title !== catalog.title && /(?:第[一二三四五六七八九十百千\d]+[册部卷]|[上下中][册部卷]|vol(?:ume)?\.?\s*\d+)/i.test(title))
@@ -89,7 +94,9 @@ async function readFollowBaseline(path: string, catalog: FollowCatalog, verified
       continue;
     if (!title && snapshot.length === 0 && /(?:cover|title|nav|toc)/i.test(item.path)) continue;
     const chapter = catalog.chapters[snapshot.length];
-    if (!chapter || title !== chapter.title) throw new ConflictException('目录与源章节不完全对应，需要人工核对');
+    const saved = previous?.[snapshot.length];
+    const retainedHeading = saved && saved.id === chapter?.id && saved.href === item.path && saved.title === title;
+    if (!chapter || (title !== chapter.title && !retainedHeading)) throw new ConflictException('目录与源章节不完全对应，需要人工核对');
     snapshot.push({ ...chapter, href: item.path, sha256: createHash('sha256').update(body).digest('hex') });
   }
   if (!snapshot.length) throw new ConflictException('未找到可核对的正文目录');
@@ -130,21 +137,22 @@ export async function appendFollowEpub(
 ) {
   const old = await open(original);
   const next = await open(incoming);
-  const nextSnapshot = await readFollowBaseline(incoming, catalog, true);
+  const nextSnapshot = await readFollowBaseline(incoming, catalog, true, baseline);
   if (nextSnapshot.length !== catalog.chapters.length || nextSnapshot.length <= baseline.length || old.opfPath !== next.opfPath)
     throw new ConflictException('新文件目录不完整或 EPUB 布局发生变化');
+  const renamed = new Map<string, { before: string; after: string }>();
   for (let i = 0; i < baseline.length; i++) {
     const saved = baseline[i]!;
     const candidate = nextSnapshot[i]!;
     if (
       candidate.id !== saved.id ||
-      candidate.title !== saved.title ||
       candidate.href !== saved.href ||
       createHash('sha256')
         .update(await old.read(saved.href))
         .digest('hex') !== saved.sha256
     )
       throw new ConflictException('已有章节身份、顺序或本地文件发生变化，需要重新核对');
+    if (saved.title !== candidate.title) renamed.set(saved.href, { before: saved.title, after: candidate.title });
   }
   for (const chapter of nextSnapshot.slice(baseline.length)) {
     if (!chapter.webReaderLocked) continue;
@@ -204,23 +212,25 @@ export async function appendFollowEpub(
       .children(item.type === 'application/x-dtbncx+xml' ? 'navPoint' : 'li')
       .toArray();
     if (candidate.length <= existing.length) throw new ConflictException('源 EPUB 目录不是平铺追加结构');
-    const links = (xml: ReturnType<typeof load>, nodes: typeof existing) =>
-      nodes.map((node) => {
-        const item = xml(node);
-        return `${item.text().trim()}|${item.find('content').attr('src') ?? item.find('a').attr('href') ?? ''}`;
-      });
-    const before = links(oldNav, existing);
-    if (
-      links(newNav, candidate)
-        .slice(0, before.length)
-        .some((value, i) => value !== before[i])
-    )
-      throw new ConflictException('源目录改写了原有章节');
+    const link = (xml: ReturnType<typeof load>, node: (typeof existing)[number]) => {
+      const element = xml(node);
+      const target = element.find('content,a');
+      if (target.length !== 1) throw new ConflictException('源 EPUB 目录不是平铺追加结构');
+      return { title: element.text().trim(), href: target.attr('src') ?? target.attr('href') };
+    };
+    const pathOf = (href: string) => posix.join(posix.dirname(item.path), decodeURIComponent(href.split('#')[0]!));
+    for (const [i, node] of existing.entries()) {
+      const before = link(oldNav, node);
+      const after = link(newNav, candidate[i]!);
+      if (!before.href || before.href !== after.href) throw new ConflictException('源目录改写了原有章节链接');
+      if (before.title === after.title) continue;
+      const change = renamed.get(pathOf(before.href));
+      if (!change || change.before !== before.title || change.after !== after.title) throw new ConflictException('源目录改写了原有章节');
+    }
     const addedPaths = candidate.slice(existing.length).map((node) => {
-      const element = newNav(node);
-      const href = element.find('content').attr('src') ?? element.find('a').attr('href');
+      const { href } = link(newNav, node);
       if (!href) throw new ConflictException('新增章节缺少目录链接');
-      return posix.normalize(posix.join(posix.dirname(item.path), decodeURIComponent(href.split('#')[0]!)));
+      return pathOf(href);
     });
     if (JSON.stringify(addedPaths) !== JSON.stringify(nextSnapshot.slice(baseline.length).map((chapter) => chapter.href)))
       throw new ConflictException('新增目录与新增正文不对应');

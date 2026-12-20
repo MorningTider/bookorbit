@@ -145,4 +145,9 @@ export class MetadataSearchDto {
   @Min(1)
   @Max(METADATA_SEARCH_MAX_RESULTS_PER_PROVIDER)
   resultsPerProvider?: number;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  sourceBrowse?: boolean;
 }

@@ -1,4 +1,5 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { followReviewDetail } from '@bookorbit/types';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DB } from '../../db/db.module';
@@ -96,7 +97,10 @@ export class BookFollowRepository {
         .from(follows)
         .where(and(eq(follows.bookId, bookId), eq(follows.userId, userId)))
         .limit(1);
-      const changed = resetBaseline || (existing && (existing.fileId !== input.fileId || existing.sourceBookId !== input.sourceBookId));
+      const review = followReviewDetail(existing?.reviewReason);
+      const keepMapping = review?.reason === 'chapter-changed' || review?.reason === 'catalog-shrank';
+      const changed =
+        (resetBaseline && !keepMapping) || (existing && (existing.fileId !== input.fileId || existing.sourceBookId !== input.sourceBookId));
       const values = {
         ...input,
         updatedAt: new Date(),
@@ -151,8 +155,8 @@ export class BookFollowRepository {
       const [row] = await tx.insert(jobs).values({ followId: follow.id, userId: follow.userId, bookId: follow.bookId, operation }).returning();
       await tx
         .update(follows)
-        .set({ nextCheckAt: sql`now() + interval '6 hours'` })
-        .where(eq(follows.id, follow.id));
+        .set({ nextCheckAt: sql`case when ${follows.autoEnabled} then now() + interval '6 hours' else null end` })
+        .where(and(eq(follows.id, follow.id), eq(follows.userId, follow.userId)));
       return row!;
     });
   }
@@ -188,10 +192,18 @@ export class BookFollowRepository {
   async claim(workerId: string) {
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(814256, 1)`);
-      await tx
+      const interrupted = '上次任务中断，请检查文件后重新发起';
+      const expired = await tx
         .update(jobs)
-        .set({ status: 'needs-you', error: '上次任务中断，请检查文件后重新发起', updatedAt: new Date(), workerId: null, leaseUntil: null })
-        .where(and(eq(jobs.status, 'running'), sql`${jobs.leaseUntil} < now()`));
+        .set({ status: 'needs-you', error: interrupted, updatedAt: new Date(), workerId: null, leaseUntil: null })
+        .where(and(eq(jobs.status, 'running'), sql`${jobs.leaseUntil} < now()`))
+        .returning({ followId: jobs.followId, userId: jobs.userId });
+      if (expired.length) {
+        await tx
+          .update(follows)
+          .set({ reviewReason: interrupted, autoEnabled: false, nextCheckAt: null, updatedAt: new Date() })
+          .where(or(...expired.map((row) => and(eq(follows.id, row.followId), eq(follows.userId, row.userId)))));
+      }
       const [running] = await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.status, 'running')).limit(1);
       if (running) return null;
       const [queued] = await tx.select().from(jobs).where(eq(jobs.status, 'queued')).orderBy(jobs.id).for('update', { skipLocked: true }).limit(1);
@@ -259,6 +271,12 @@ export class BookFollowRepository {
         .set({ status, error, workerId: null, leaseUntil: null, updatedAt: new Date() })
         .where(and(eq(jobs.id, id), eq(jobs.workerId, workerId), eq(jobs.status, 'running')))
         .returning({ userId: jobs.userId, followId: jobs.followId });
+      if (finished && status === 'needs-you') {
+        await tx
+          .update(follows)
+          .set({ reviewReason: error?.slice(0, 100) ?? null, autoEnabled: false, nextCheckAt: null, updatedAt: new Date() })
+          .where(and(eq(follows.id, finished.followId), eq(follows.userId, finished.userId)));
+      }
       if (finished && (status === 'completed' || status === 'needs-you')) {
         await tx
           .update(jobs)

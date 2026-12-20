@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { Permission, type JobActionKind, type JobStatus, type JobSubject } from '@bookorbit/types';
+import { followReviewDetail, Permission, type JobActionKind, type JobStatus, type JobSubject } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
 import type { JobSource, JobViewer, SourceActionResult, SourceCountQuery, SourceListQuery, SourceRow } from '../jobs/job-source';
 import { JobSourceRegistry } from '../jobs/job-source.registry';
@@ -36,36 +36,32 @@ export class BookFollowJobSource implements JobSource<FollowJobRow>, OnModuleIni
     };
   }
   async list(query: SourceListQuery): Promise<FollowJobRow[]> {
-    return (await this.repository.pageForJobs(query)).map(({ job, key, name }) => ({
-      nativeId: String(job.id),
-      key,
-      job,
-      item: {
-        kind: job.operation,
-        shape: 'job',
-        status: job.status as JobStatus,
-        reason:
-          job.status === 'needs-you'
-            ? ['目录包含受限章节，未更新原文件', '新增目录包含受限章节，未更新原文件'].includes(job.error ?? '')
-              ? 'restricted'
-              : 'review'
-            : job.status === 'failed'
-              ? 'failed'
-              : null,
-        phase: job.status === 'running' ? job.phase : null,
-        done: job.done,
-        total: job.total,
-        percent: null,
-        position: null,
-        requester: { id: job.userId, name },
-        cost: null,
-        createdAt: job.createdAt.toISOString(),
-        startedAt: null,
-        pausedAt: null,
-        finishedAt: ['completed', 'failed', 'needs-you', 'cancelled'].includes(job.status) ? job.updatedAt.toISOString() : null,
-        extra: null,
-      },
-    }));
+    return (await this.repository.pageForJobs(query)).map(({ job, key, name }) => {
+      const review = job.status === 'needs-you' ? followReviewDetail(job.error) : null;
+      return {
+        nativeId: String(job.id),
+        key,
+        job,
+        item: {
+          kind: job.operation,
+          shape: 'job',
+          status: job.status as JobStatus,
+          reason: job.status === 'needs-you' ? (review?.reason ?? 'review') : job.status === 'failed' ? 'failed' : null,
+          phase: job.status === 'running' ? job.phase : null,
+          done: job.done,
+          total: job.total,
+          percent: null,
+          position: null,
+          requester: { id: job.userId, name },
+          cost: null,
+          createdAt: job.createdAt.toISOString(),
+          startedAt: null,
+          pausedAt: null,
+          finishedAt: ['completed', 'failed', 'needs-you', 'cancelled'].includes(job.status) ? job.updatedAt.toISOString() : null,
+          extra: review?.position ? { chapterPosition: review.position } : null,
+        },
+      };
+    });
   }
   counts(query: SourceCountQuery) {
     return this.repository.countForJobs(query);

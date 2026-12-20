@@ -185,11 +185,39 @@ describe('book follow worker orchestration', () => {
     expect(repo.patch).not.toHaveBeenCalledWith(2, 1, { autoEnabled: false, nextCheckAt: null });
     expect(tomato.download).not.toHaveBeenCalled();
   });
+  it('clears legacy title conflicts on a safe check, leaving user preferences alone', async () => {
+    repo.target.mockResolvedValue({ ...follow, autoEnabled: false, reviewReason: 'chapter-changed' });
+    catalogs.fetch.mockResolvedValue({
+      status: 'ongoing',
+      chapters: [
+        { id: '101', title: '更新后的章名' },
+        { id: '102', title: '新增章节' },
+      ],
+    });
+    await run();
+    expect(repo.patch).toHaveBeenCalledWith(2, 1, expect.objectContaining({ availableChapters: 1, reviewReason: null }));
+    expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed');
+    expect(tomato.download).not.toHaveBeenCalled();
+  });
+  it('does not download for an automatic title correction without new chapters', async () => {
+    repo.claim.mockResolvedValue({ ...job, operation: 'automatic' });
+    catalogs.fetch.mockResolvedValue({ status: 'ongoing', chapters: [{ id: '101', title: '第二章' }] });
+    await run();
+    expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed');
+    expect(repo.patch).not.toHaveBeenCalledWith(2, 1, expect.objectContaining({ autoEnabled: false }));
+    expect(tomato.download).not.toHaveBeenCalled();
+  });
+  it('reports the first displaced ID even with a matching title', async () => {
+    repo.claim.mockResolvedValue({ ...job, operation: 'automatic' });
+    catalogs.fetch.mockResolvedValue({ status: 'ongoing', chapters: [{ id: '102', title: '第一章' }, ...chapters] });
+    await run();
+    expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'needs-you', 'chapter-changed:1');
+    expect(tomato.download).not.toHaveBeenCalled();
+  });
   it('blocks writes when the local file changed and exposes a needs-review outcome', async () => {
     versions.fileVersion.mockResolvedValue({ sha256: 'locally-edited' });
     await run();
-    expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'needs-you', expect.any(String));
-    expect(repo.patch).toHaveBeenCalledWith(2, 1, expect.objectContaining({ autoEnabled: false, reviewReason: expect.any(String) }));
+    expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'needs-you', '本地文件发生变化，请重新核对目录映射');
     expect(commits.replace).not.toHaveBeenCalled();
   });
   it('rechecks account permissions before querying or downloading', async () => {

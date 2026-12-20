@@ -33,12 +33,23 @@ describe('serialization tracking policy', () => {
     expect(canAutomaticallyFollow('completed', 'ongoing', true)).toBe(true);
     expect(canAutomaticallyFollow('ongoing', null, false)).toBe(false);
   });
-  it('accepts only append-only changes by stable chapter ID and title', () => {
+  it('accepts append-only changes by stable chapter ID', () => {
     expect(compareFollowCatalog(chapters, catalog)).toEqual({ state: 'current', added: [] });
     const added = { id: '3', title: '第三章' };
     expect(compareFollowCatalog(chapters, { ...catalog, chapters: [...chapters, added] })).toEqual({ state: 'available', added: [added] });
   });
-  it('requires review for deletions, replacements, renames and missing baselines', () => {
+  it('accepts revised headings only when the same IDs remain in order', () => {
+    const revised = [
+      { id: '1', title: '第2章 修订标题' },
+      { id: '2', title: '第3章 改号' },
+    ];
+    expect(compareFollowCatalog(chapters, { ...catalog, chapters: revised })).toEqual({ state: 'current', added: [] });
+    expect(compareFollowCatalog(chapters, { ...catalog, chapters: [...revised, { id: '3', title: '第4章' }] })).toEqual({
+      state: 'available',
+      added: [{ id: '3', title: '第4章' }],
+    });
+  });
+  it('requires review for deletions, replacements, duplicate IDs and missing baselines', () => {
     expect(compareFollowCatalog(chapters, { ...catalog, chapters: [chapters[0]!] })).toMatchObject({
       state: 'needs-review',
       reason: 'catalog-shrank',
@@ -47,8 +58,13 @@ describe('serialization tracking policy', () => {
       state: 'needs-review',
       reason: 'chapter-changed',
     });
-    expect(compareFollowCatalog(chapters, { ...catalog, chapters: [chapters[0]!, { id: '2', title: '修订章' }] })).toMatchObject({
+    expect(compareFollowCatalog(chapters, { ...catalog, chapters: [chapters[0]!, { id: '3', title: '第二章' }] })).toMatchObject({
       state: 'needs-review',
+      position: 2,
+    });
+    expect(compareFollowCatalog(chapters, { ...catalog, chapters: [...chapters, chapters[0]!] })).toMatchObject({
+      state: 'needs-review',
+      position: 3,
     });
     expect(compareFollowCatalog([], catalog)).toMatchObject({ state: 'needs-review', reason: 'missing-baseline' });
   });

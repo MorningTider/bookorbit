@@ -1,5 +1,5 @@
 import { computed, onUnmounted, ref, watch, type Ref } from 'vue'
-import { Permission, type BookFollowResponse, type SerializationStatus } from '@bookorbit/types'
+import { followReviewDetail, Permission, type BookFollowResponse, type SerializationStatus } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useI18n } from 'vue-i18n'
@@ -21,6 +21,15 @@ export function useBookFollow(bookId: Ref<number>) {
   let timer: ReturnType<typeof setTimeout> | null = null
   let disposed = false
   const active = computed(() => ['queued', 'running'].includes(response.value?.job?.status ?? ''))
+  const review = computed(() => followReviewDetail(response.value?.follow?.reviewReason))
+  const keepMapping = computed(() => review.value?.reason === 'chapter-changed' || review.value?.reason === 'catalog-shrank')
+  const reviewMessage = computed(() => {
+    const message = response.value?.job?.error || response.value?.follow?.reviewReason
+    const detail = followReviewDetail(message)
+    if (!detail) return message
+    if (detail.position) return t('bookFollow.conflictAt', { position: detail.position })
+    return t(`jobsArea.types.book-follow.reasons.${detail.reason}`)
+  })
   const visible = computed(() => {
     const data = response.value
     if (!data || (!data.follow && !data.candidates.length)) return false
@@ -47,6 +56,20 @@ export function useBookFollow(bookId: Ref<number>) {
     () =>
       busy.value || active.value || Boolean(response.value?.readOnly) || (!autoEnabled.value && (!canAuto.value || !response.value?.downloadEnabled)),
   )
+  const canResume = computed(() => {
+    const saved = response.value?.follow
+    return (
+      saved?.reviewReason === 'chapter-changed' &&
+      !saved.autoEnabled &&
+      !autoEnabled.value &&
+      canEdit.value &&
+      !autoDisabled.value &&
+      !checkDisabled.value &&
+      saved.sourceBookId === sourceBookId.value &&
+      String(saved.fileId) === fileId.value &&
+      (saved.statusOverride ?? 'source') === statusOverride.value
+    )
+  })
 
   async function load(preserveError = false) {
     if (timer) clearTimeout(timer)
@@ -102,7 +125,7 @@ export function useBookFollow(bookId: Ref<number>) {
           sourceBookId: sourceBookId.value,
           statusOverride: statusOverride.value === 'source' ? null : (statusOverride.value as SerializationStatus),
           autoEnabled: !response.value?.readOnly && canAuto.value && autoEnabled.value,
-          ...(operation === 'recheck' ? { resetBaseline: true } : {}),
+          ...(operation === 'recheck' && !keepMapping.value ? { resetBaseline: true } : {}),
         }),
       })
       if (!settingsResponse.ok) throw new Error(t('bookFollow.saveError'))
@@ -124,6 +147,11 @@ export function useBookFollow(bookId: Ref<number>) {
   }
   function save() {
     return mutate('save')
+  }
+  function resume() {
+    if (!canResume.value) return
+    autoEnabled.value = true
+    return save()
   }
   function check() {
     return mutate('check')
@@ -151,6 +179,10 @@ export function useBookFollow(bookId: Ref<number>) {
   })
   return {
     response,
+    reviewMessage,
+    keepMapping,
+    canResume,
+    resume,
     revision,
     busy,
     error,

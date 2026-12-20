@@ -412,7 +412,9 @@ describe('novel source keyword browsing', () => {
     await model.load()
     model.title.value = ' 我在 '
     await model.search()
-    expect(mocks.search).toHaveBeenLastCalledWith(expect.objectContaining({ title: '我在', resultsPerProvider: 20, providers: ['fanqie', 'qidian'] }))
+    expect(mocks.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: '我在', sourceBrowse: true, resultsPerProvider: 20, providers: ['fanqie', 'qidian'] }),
+    )
     wrapper.unmount()
   })
 })

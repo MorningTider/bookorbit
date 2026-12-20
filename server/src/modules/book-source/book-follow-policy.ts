@@ -19,12 +19,16 @@ export function shouldScheduleFollow(
 
 export function compareFollowCatalog(baseline: readonly FollowChapter[], catalog: FollowCatalog): FollowComparison {
   if (!baseline.length) return { state: 'needs-review', reason: 'missing-baseline', added: [] };
-  if (catalog.chapters.length < baseline.length) return { state: 'needs-review', reason: 'catalog-shrank', added: [] };
-  for (let i = 0; i < baseline.length; i++) {
-    const old = baseline[i]!;
-    const next = catalog.chapters[i]!;
-    if (old.id !== next.id || old.title !== next.title) return { state: 'needs-review', reason: 'chapter-changed', added: [] };
+  const seen = new Set<string>();
+  for (let i = 0; i < catalog.chapters.length; i++) {
+    const { id } = catalog.chapters[i]!;
+    // Titles and printed chapter numbers are editable. Identity and order must remain stable.
+    if (!id || seen.has(id) || (i < baseline.length && baseline[i]!.id !== id))
+      return { state: 'needs-review', reason: 'chapter-changed', position: i + 1, added: [] };
+    seen.add(id);
   }
+  if (catalog.chapters.length < baseline.length)
+    return { state: 'needs-review', reason: 'catalog-shrank', position: catalog.chapters.length + 1, added: [] };
   const added = catalog.chapters.slice(baseline.length);
   return { state: added.length ? 'available' : 'current', added };
 }

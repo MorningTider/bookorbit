@@ -19827,6 +19827,10 @@
         },
         "reasons": {
           "review": "Chapters or files changed. Review the book details.",
+          "chapter-changed": "Earlier chapters changed. Use Check for updates to compare them against the saved mapping.",
+          "catalog-shrank": "The source catalogue is shorter than the saved one. Review the source before updating.",
+          "missing-baseline": "No chapter mapping is available. Check for updates in the book details.",
+          "file-changed": "The local file changed. Verify the file before rebuilding the chapter mapping.",
           "failed": "Update failed. Open the book details for the error.",
           "restricted": "The source catalog contains restricted chapters. The local file was not updated; completion status is unaffected. Review the book details."
         }
@@ -21483,6 +21487,7 @@
       "delete-both": "Delete {count} selected download records and their linked imported books and all files. This cannot be undone."
     },
     "aliasHint": "The original download identity in this library has a different current source title. Search using that title.",
+    "fanqieNames": "Fanqie may list the same book under different titles. Check the author, description and source ID before downloading.",
     "searchCurrentTitle": "Search current title: {title}",
     "bulkReason": {
       "not-retryable": "This task cannot be retried, or its import needs individual review.",
@@ -22260,6 +22265,9 @@
     "description": "Append categories and subject terms supplied by configured metadata providers or imported files. Existing tags and locked fields are preserved. No text inference is used."
   },
   "bookFollow": {
+    "resume": "Resume automatic updates",
+    "conflictAt": "Chapter IDs or order differ starting at entry {position}. Updates are paused. Review the source catalogue.",
+    "finalPending": "The series has ended. The final chapters still need checking or updating.",
     "title": "Serial updates",
     "description": "Check the original source and append new chapters. Existing local chapters, metadata and reading locations are preserved, including when the source revises older chapters. Explicit completion adds a Completed tag and stops automatic checks after the final chapters are synchronized.",
     "statusLabel": "Publication status",

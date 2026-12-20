@@ -32,6 +32,7 @@ export interface SearchParams {
   cache?: MetadataCacheRequestPolicy
   /** Ranked results each provider may return, for a search that browses rather than matches one book. */
   resultsPerProvider?: number
+  sourceBrowse?: boolean
 }
 
 export function useMetadataSearch(selectedProviders = ref<MetadataProviderKey[]>([])) {
@@ -87,6 +88,7 @@ export function useMetadataSearch(selectedProviders = ref<MetadataProviderKey[]>
     if (requestedProviders.length) query.set('providers', requestedProviders.join(','))
     if (params.cache === METADATA_CACHE_REFRESH) query.set('cache', METADATA_CACHE_REFRESH)
     if (params.resultsPerProvider != null) query.set('resultsPerProvider', String(params.resultsPerProvider))
+    if (params.sourceBrowse) query.set('sourceBrowse', 'true')
     return query
   }
 

@@ -13,6 +13,13 @@ async function validateInput(input: Record<string, unknown>) {
 }
 
 describe('MetadataSearchDto', () => {
+  it('accepts only boolean source browsing flags', async () => {
+    const { dto, errors } = await validateInput({ title: '别名', sourceBrowse: 'true' });
+    expect(errors).toEqual([]);
+    expect(dto.sourceBrowse).toBe(true);
+    expect((await validateInput({ title: '别名', sourceBrowse: 'false' })).dto.sourceBrowse).toBe(false);
+    expect((await validateInput({ title: '别名', sourceBrowse: 'anything' })).errors).not.toHaveLength(0);
+  });
   it('accepts an author-only search', async () => {
     const { errors } = await validateInput({ author: 'Frank Herbert' });
 

@@ -42,6 +42,9 @@ function onCoverError() {
       }}</span>
       <h3 class="break-words text-base font-semibold">{{ book.title }}</h3>
       <p class="text-sm text-muted-foreground">{{ book.authors?.join('、') || t('chapterSources.unknownAuthor') }}</p>
+      <p v-if="book.provider === 'fanqie' && book.providerId" class="break-all text-xs text-muted-foreground">
+        {{ t('bookFollow.source') }} {{ book.providerId }}
+      </p>
       <p v-if="book.genres?.length" class="text-xs text-muted-foreground">{{ book.genres.join(' · ') }}</p>
       <p :class="expanded ? '' : 'line-clamp-3'" class="whitespace-pre-line break-words text-sm text-muted-foreground">
         {{ book.description || t('chapterSources.noSynopsis') }}

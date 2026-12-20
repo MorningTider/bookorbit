@@ -8,6 +8,10 @@ const props = defineProps<{ state: ReturnType<typeof useBookFollow>; editable: b
 const { t } = useI18n()
 const {
   response,
+  reviewMessage,
+  keepMapping,
+  canResume,
+  resume,
   busy,
   error,
   fileId,
@@ -48,9 +52,12 @@ const statusOverrideChoices = computed(() => [
       <span v-if="response?.follow">{{ t('bookFollow.chapters', { count: response.follow.chapterCount }) }}</span>
       <span v-if="response?.follow?.availableChapters">{{ t('bookFollow.available', { count: response.follow.availableChapters }) }}</span>
     </div>
-    <p v-if="completed" class="mt-2 text-sm text-muted-foreground">{{ t('bookFollow.completedHint') }}</p>
+    <p v-if="completed && (response?.follow?.availableChapters || response?.follow?.reviewReason)" class="mt-2 text-sm text-muted-foreground">
+      {{ t('bookFollow.finalPending') }}
+    </p>
+    <p v-else-if="completed" class="mt-2 text-sm text-muted-foreground">{{ t('bookFollow.completedHint') }}</p>
     <p v-else-if="response?.follow?.effectiveStatus !== 'ongoing'" class="mt-2 text-sm text-muted-foreground">{{ t('bookFollow.unknownHint') }}</p>
-    <details v-if="canEdit && props.editable" :open="!completed || active || Boolean(response?.follow?.availableChapters)">
+    <details v-if="canEdit && props.editable" :open="!completed || active || Boolean(response?.follow?.availableChapters || reviewMessage)">
       <summary class="mt-3 cursor-pointer text-sm text-muted-foreground">{{ t('bookFollow.settings') }}</summary>
       <form class="mt-3 grid gap-3 sm:grid-cols-2" @submit.prevent="save">
         <label class="grid min-w-0 gap-1 text-sm"
@@ -81,6 +88,9 @@ const statusOverrideChoices = computed(() => [
           ><input v-model="autoEnabled" type="checkbox" :disabled="autoDisabled" />{{ t('bookFollow.auto') }}</label
         >
         <div class="flex flex-wrap gap-2 sm:col-span-2">
+          <button v-if="canResume" type="button" class="rounded-md bg-primary px-3 py-2 text-primary-foreground" @click="resume">
+            {{ t('bookFollow.resume') }}
+          </button>
           <button type="submit" :disabled="saveDisabled" class="rounded-md border border-input px-3 py-2 disabled:opacity-50">
             {{ t('bookFollow.save') }}
           </button>
@@ -98,7 +108,7 @@ const statusOverrideChoices = computed(() => [
           </button>
           <RouterLink to="/jobs" class="rounded-md border border-input px-3 py-2">{{ t('bookFollow.jobs') }}</RouterLink>
           <button
-            v-if="response?.follow?.reviewReason"
+            v-if="response?.follow?.reviewReason && !keepMapping"
             type="button"
             :disabled="checkDisabled"
             class="rounded-md border border-input px-3 py-2 disabled:opacity-50"
@@ -112,8 +122,8 @@ const statusOverrideChoices = computed(() => [
     <p v-if="response?.job" class="mt-3 text-sm text-muted-foreground">
       {{ t(`bookFollow.jobStatus.${response.job.status}`) }}<span v-if="active">: {{ t(`bookFollow.phases.${response.job.phase}`) }}</span>
     </p>
-    <p v-if="response?.follow?.reviewReason || response?.job?.error" class="mt-2 text-sm text-destructive">
-      {{ response?.job?.error || response?.follow?.reviewReason }}
+    <p v-if="reviewMessage" role="alert" class="mt-2 text-destructive text-sm">
+      {{ reviewMessage }}
     </p>
     <p v-if="error" role="alert" class="mt-2 text-sm text-destructive">{{ error }}</p>
   </section>
