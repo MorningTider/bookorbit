@@ -2,6 +2,7 @@
 
 ## 定开源码 Tag
 
+- [3.13.0 r10105](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10105) 修复自动追更排期、末章补齐与共享文件误报，搜索结果可直达原书，见[验收记录与平台说明](../FANQIE_FOLLOW_3_13_0_R10105.md)。
 - [3.13.0 r10104](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10104) 更新番茄搜索卡片、追更字数核对和任务类型筛选，见[验收记录与平台说明](../FANQIE_FOLLOW_3_13_0_R10104.md)。
 - [3.13.0 r10098](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10098) 修复番茄别名搜索与追更旧章改号，见[验收记录与平台说明](../FANQIE_FOLLOW_3_13_0_R10098.md)。
 - [3.13.0 r10097](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10097) 对应[源码验收](../UPGRADE_V3_13_0_ACCEPTANCE.md)，平台按 Tag 取源，应用构建、SPK 安装及发布状态以平台记录为准。

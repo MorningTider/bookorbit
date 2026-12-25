@@ -2,6 +2,8 @@
 
 ## 3.13 定开适配
 
+自动排期及执行权校验见 `book-follow.repository.ts`。来源状态和写入复查见 `book-follow-worker.service.ts`、`book-follow.service.ts`。共享文件及追加校验见 `book-serialization.service.ts`、`book-follow-epub.ts`。页面入口见 `BookFollowCard.vue`、`useBookFollow.ts`、`SourceBookTitle.vue` 和 `source-book-url.ts`。跨用户回归见 `server/test/book-follow.e2e-spec.ts`。见 [r10105 验收记录](FANQIE_FOLLOW_3_13_0_R10105.md)。
+
 搜索名称匹配见 `packages/types/src/fanqie-titles.ts` 和 `fanqie.provider.ts`。详情接口见 `book-source-alias.controller.ts`、同名服务与 `fanqie-follow-catalog.ts`，展示见 `SourceBookPreview.vue` 和 `useFanqiePreview.ts`。追更校验与恢复见 `book-follow-epub.ts`、`book-follow.repository.ts`、`packages/types/src/book-follow.ts` 和 `useBookFollow.ts`。任务类型筛选见 `JobsActivityView.vue`、`ChoiceSelect.vue`。 见[r10104 验收记录](FANQIE_FOLLOW_3_13_0_R10104.md)。
 
 番茄别名搜索涉及 `useFanqieAcquisition.ts`、`useMetadataSearch.ts`、`metadata-search.dto.ts`、`metadata-fetch.controller.ts` 和 `candidate-relevance.ts`。追更从 `book-follow-policy.ts` 核对章节编号，经 `book-follow-epub.ts` 追加，`book-follow.repository.ts` 处理暂停与恢复。任务原因由 `packages/types/src/book-follow.ts`、`book-follow-job-source.ts`、`job-copy.ts` 与 `useBookFollow.ts` 共同处理。见[回归用例](FANQIE_FOLLOW_3_13_0_R10098.md)。
