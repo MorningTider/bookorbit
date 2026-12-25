@@ -109,6 +109,7 @@ import { MaintenanceModule } from './modules/maintenance/maintenance.module';
 import { BookLinkModule } from './modules/book-link/book-link.module';
 import { BookMergeModule } from './modules/book-merge/book-merge.module';
 import { BookMoveModule } from './modules/book-move/book-move.module';
+import { AudiobookshelfModule } from './modules/audiobookshelf/audiobookshelf.module';
 import { AudiobookModule } from './modules/audiobook/audiobook.module';
 import { ChapterEditorModule } from './modules/chapter-editor/chapter-editor.module';
 import { ChapterHealthModule } from './modules/chapter-health/chapter-health.module';
@@ -182,6 +183,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     BookAliasModule,
     BookModule,
     AudiobookModule,
+    AudiobookshelfModule,
     ChapterEditorModule,
     ChapterHealthModule,
     CatalogModule,

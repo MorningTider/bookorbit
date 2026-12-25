@@ -11,5 +11,6 @@ import { AudiobookService } from './audiobook.service';
   imports: [AchievementModule, AudiobookChaptersModule, BookModule],
   controllers: [AudiobookController],
   providers: [AudiobookRepository, AudiobookService],
+  exports: [AudiobookService],
 })
 export class AudiobookModule {}
