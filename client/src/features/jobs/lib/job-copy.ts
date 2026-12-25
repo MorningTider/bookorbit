@@ -115,6 +115,8 @@ export function jobReasonText(item: Pick<JobListItem, 'type' | 'shape' | 'status
   if (item.type === 'read-along') return readAlongReasonText(item)
   if (item.shape === 'queue') return summaryReasonText(item)
   if (item.status !== 'paused' && item.status !== 'failed' && item.status !== 'needs-you') return null
+  if (item.type === 'book-follow' && item.reason === 'chapter-length' && item.extra?.chapterPosition && item.extra.expectedLength)
+    return t('bookFollow.lengthAt', { position: item.extra.chapterPosition, expected: item.extra.expectedLength, actual: item.extra.actualLength })
   if (item.type === 'book-follow' && item.extra?.chapterPosition && (item.reason === 'chapter-changed' || item.reason === 'catalog-shrank'))
     return t('bookFollow.conflictAt', { position: item.extra.chapterPosition })
   if (item.type === 'story-guide' && item.status === 'failed' && item.reason === 'error' && item.extra?.providerMessage) {

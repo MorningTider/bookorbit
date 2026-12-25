@@ -58,7 +58,9 @@ export class BookFollowJobSource implements JobSource<FollowJobRow>, OnModuleIni
           startedAt: null,
           pausedAt: null,
           finishedAt: ['completed', 'failed', 'needs-you', 'cancelled'].includes(job.status) ? job.updatedAt.toISOString() : null,
-          extra: review?.position ? { chapterPosition: review.position } : null,
+          extra: review?.position
+            ? { chapterPosition: review.position, ...(review.expected ? { expectedLength: review.expected, actualLength: review.actual } : {}) }
+            : null,
         },
       };
     });

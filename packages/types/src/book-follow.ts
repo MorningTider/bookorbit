@@ -44,6 +44,9 @@ export type FollowComparison =
   | { state: "needs-review"; reason: "catalog-shrank" | "chapter-changed" | "missing-baseline"; position?: number; added: FollowChapter[] };
 
 export function followReviewDetail(error?: string | null) {
+  const length = /^chapter-length:([1-9]\d{0,4}):([1-9]\d{0,6}):(\d{1,9})$/.exec(error ?? "");
+  if (length) return { reason: "chapter-length", position: Number(length[1]), expected: Number(length[2]), actual: Number(length[3]) };
+  if (error === "新增章节正文与来源字数不符，可能为预览或不完整内容，未更新原文件") return { reason: "chapter-length" };
   const conflict = /^(chapter-changed|catalog-shrank|missing-baseline)(?::([1-9]\d{0,4}))?$/.exec(error ?? "");
   if (conflict) return { reason: conflict[1]!, position: conflict[2] ? Number(conflict[2]) : undefined };
   if (error === "本地文件发生变化，请重新核对目录映射") return { reason: "file-changed" };

@@ -219,7 +219,18 @@ export function coverShapeFromSize(width: number | null | undefined, height: num
 
 export const MAX_EXTERNAL_PROVIDER_LINK_LENGTH = 2048;
 
+export interface FanqieBookInfo {
+  aliases?: string[];
+  score?: number;
+  status?: "completed" | "ongoing";
+  words?: number;
+  readers?: number;
+  chapterCount?: number;
+  latestChapter?: string;
+}
+
 export interface MetadataCandidate {
+  fanqie?: FanqieBookInfo;
   provider: MetadataProviderKey;
   providerId: string;
   hardcoverEditionId?: string;

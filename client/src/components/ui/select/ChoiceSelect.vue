@@ -45,7 +45,7 @@ function select(key: unknown) {
         align="start"
         :side-offset="4"
         :collision-padding="8"
-        class="z-[100] min-w-(--reka-select-trigger-width) max-w-[min(32rem,calc(100vw-1rem))] overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md"
+        class="z-[100] min-w-[min(var(--reka-select-trigger-width),calc(100vw-1rem))] max-w-[min(32rem,calc(100vw-1rem))] overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md"
       >
         <SelectViewport class="max-h-[min(18rem,var(--reka-select-content-available-height))] overflow-y-auto p-1">
           <SelectItem

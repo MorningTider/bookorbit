@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseFanqieFollowCatalog, parseFanqieChapterWordCount } from './fanqie-follow-catalog';
+import { parseFanqieFollowCatalog, parseFanqiePreview, parseFanqieChapterWordCount } from './fanqie-follow-catalog';
 
 const bookId = '6985039308499454990';
 const chapter = { itemId: '7667155509568343064', title: '第一章', needPay: 0, isChapterLock: false, isPaidPublication: false, isPaidStory: false };
@@ -9,6 +9,33 @@ function html(data: unknown = page, label = '连载中', extra = '') {
 }
 
 describe('Fanqie follow catalogue contract', () => {
+  it('extracts only public preview fields for the requested ID and omits invalid metrics', () => {
+    const input = {
+      ...page,
+      author: '作者',
+      wordNumber: 6313370,
+      readCount: 185617,
+      lastChapterTitle: '终章',
+      categoryV2: JSON.stringify([{ Name: '悬疑' }, { Name: '灵异' }, { Name: '灵异' }]),
+      thumbUrl: 'https://localhost/x',
+    };
+    const result = parseFanqiePreview(html(input, '已完结'), bookId);
+    expect(result).toMatchObject({
+      provider: 'fanqie',
+      providerId: bookId,
+      title: '作品',
+      authors: ['作者'],
+      genres: ['悬疑', '灵异'],
+      fanqie: { words: 6313370, readers: 185617, status: 'completed', latestChapter: '终章', chapterCount: 1 },
+    });
+    expect(result.coverUrl).toBeUndefined();
+    expect(result).not.toHaveProperty('chapterListWithVolume');
+    expect(() => parseFanqiePreview(html(input), '1234567890123')).toThrow('不匹配');
+    const invalid = parseFanqiePreview(html({ ...input, readCount: -1, categoryV2: 'bad' }, '不详'), bookId);
+    expect(invalid.fanqie?.readers).toBeUndefined();
+    expect(invalid.fanqie?.status).toBeUndefined();
+    expect(invalid.genres).toEqual([]);
+  });
   it('uses the explicit source status label rather than tags or numeric guesses', () => {
     expect(parseFanqieFollowCatalog(html(), bookId)).toMatchObject({ status: 'ongoing', statusEvidence: '连载中' });
     expect(parseFanqieFollowCatalog(html(page, '已完结'), bookId).status).toBe('completed');

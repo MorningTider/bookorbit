@@ -1,6 +1,8 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JobCounts, JobList, JobListItem } from '@bookorbit/types'
+import { SelectRoot } from 'reka-ui'
+import ChoiceSelect from '@/components/ui/select/ChoiceSelect.vue'
 import { toast } from 'vue-sonner'
 
 import { ApiError } from '@/lib/api-json'
@@ -253,11 +255,18 @@ describe('JobsActivityView', () => {
   it('filters by type among the types the viewer sees, and keeps the filter in the address', async () => {
     const list = vi.spyOn(jobsApi, 'listJobs').mockResolvedValue({ ...page([item()]), types: ['story-guide', 'bulk-run'], scopes: ['mine'] })
     const wrapper = await mountView()
-    const select = wrapper.find<HTMLSelectElement>('[data-testid="jobs-type"]')
-    expect(select.findAll('option').map((option) => option.text())).toEqual(['All types', 'Story guide', 'Bulk action'])
+    const select = wrapper.getComponent(ChoiceSelect)
+    expect(select.get('[role="combobox"]').text()).toContain('All types')
+    expect(select.props()).toMatchObject({
+      options: [
+        { value: '', label: 'All types' },
+        { value: 'story-guide', label: 'Story guide' },
+        { value: 'bulk-run', label: 'Bulk action' },
+      ],
+    })
     expect(wrapper.find('[data-testid="jobs-scope-everyone"]').exists()).toBe(false)
 
-    await select.setValue('bulk-run')
+    select.getComponent(SelectRoot).vm.$emit('update:modelValue', JSON.stringify('bulk-run'))
     await flushPromises()
     expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'bulk-run', cursor: null, counts: true }))
     expect(mocks.replace).toHaveBeenLastCalledWith({ query: { type: 'bulk-run' } })
@@ -278,7 +287,7 @@ describe('JobsActivityView', () => {
     const list = vi.spyOn(jobsApi, 'listJobs').mockResolvedValue({ ...page([]), types: ['story-guide', 'bulk-run'], scopes: ['mine'] })
     const wrapper = await mountView()
     expect(list).toHaveBeenCalledWith(expect.objectContaining({ view: 'failed', type: 'bulk-run' }))
-    expect(wrapper.find<HTMLSelectElement>('[data-testid="jobs-type"]').element.value).toBe('bulk-run')
+    expect(wrapper.get('[data-testid="jobs-type"] [role="combobox"]').text()).toContain('Bulk action')
     expect(wrapper.find('[data-testid="jobs-view-failed"]').attributes('aria-pressed')).toBe('true')
 
     mocks.route!.query = { type: 'bulk-run' }

@@ -4,7 +4,8 @@ import { i18n } from '@/i18n'
 import { selectSourceDestination, selectSourceFolder } from './source-destination'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
-import { MetadataProviderKey, Permission } from '@bookorbit/types'
+import { fanqieSourceId, fetchFanqiePreview } from './useFanqiePreview'
+import { fanqieTitleMatch, MetadataProviderKey, Permission } from '@bookorbit/types'
 import type {
   ImportDuplicateMatch,
   ImportResolution,
@@ -71,6 +72,8 @@ export function useFanqieAcquisition() {
   const { hasPermission } = usePermissions()
   const { user } = useAuth()
   const title = ref('')
+  const searchedTitle = ref('')
+  let directRequest: AbortController | undefined
   const githubResults = ref<GithubSourceCandidate[]>([])
   const githubCursor = ref<string | null>(null)
   const githubLoading = ref(false)
@@ -134,9 +137,12 @@ export function useFanqieAcquisition() {
   const configured = computed(
     () => enabledSources.value.some((key) => status.value?.[key]?.configured === true) || status.value?.github?.configured === true,
   )
-  const results = computed(() =>
-    metadata.results.value.filter((candidate) => enabledSources.value.includes(candidate.provider as 'fanqie' | 'qidian')),
-  )
+  const results = computed(() => {
+    const books = metadata.results.value.filter((candidate) => enabledSources.value.includes(candidate.provider as 'fanqie' | 'qidian'))
+    const rank = (book: MetadataCandidate) => (book.provider === 'fanqie' ? fanqieTitleMatch(book, searchedTitle.value).score : 0)
+    return books.sort((a, b) => rank(b) - rank(a))
+  })
+  const featuredId = computed(() => (metadata.isStreaming.value ? undefined : results.value.find((book) => book.provider === 'fanqie')?.providerId))
   function existingMatch(candidate: MetadataCandidate) {
     const matches = importedMatches.value[`${candidate.provider}:${candidate.providerId}`] ?? []
     return matches.find((match) => match.exact) ?? matches[0]
@@ -363,10 +369,23 @@ export function useFanqieAcquisition() {
     searchSequence++
     const sequence = searchSequence
     aliasHints.value = []
+    directRequest?.abort()
+    aliasLoading.value = false
+    githubLoading.value = false
     githubQuery = title.value.trim()
+    searchedTitle.value = githubQuery
     githubResults.value = []
     githubCursor.value = null
     try {
+      const direct = enabledSources.value.includes(MetadataProviderKey.FANQIE) && fanqieSourceId(githubQuery)
+      if (direct) {
+        metadata.resetResults()
+        aliasLoading.value = true
+        directRequest = new AbortController()
+        const book = await fetchFanqiePreview(direct, directRequest.signal)
+        if (!stopped && sequence === searchSequence) metadata.results.value = [book]
+        return
+      }
       await Promise.all([
         ...(enabledSources.value.length
           ? [metadata.search({ title: githubQuery, providers: enabledSources.value, mediaKind: 'ebook', resultsPerProvider: 20, sourceBrowse: true })]
@@ -376,7 +395,7 @@ export function useFanqieAcquisition() {
       if (
         !stopped &&
         sequence === searchSequence &&
-        !results.value.some((book) => book.provider === MetadataProviderKey.FANQIE) &&
+        !results.value.some((book) => book.provider === MetadataProviderKey.FANQIE && fanqieTitleMatch(book, githubQuery).score > 0) &&
         libraryId.value &&
         enabledSources.value.includes(MetadataProviderKey.FANQIE)
       ) {
@@ -387,7 +406,8 @@ export function useFanqieAcquisition() {
         if (!stopped && sequence === searchSequence && libraryId.value === destination) aliasHints.value = hints.hints
       }
     } catch {
-      error.value = i18n.global.t('chapterSources.searchFailed')
+      if (!stopped && sequence === searchSequence && (!results.value.length || !aliasLoading.value))
+        error.value = i18n.global.t('chapterSources.searchFailed')
     } finally {
       if (sequence === searchSequence) aliasLoading.value = false
     }
@@ -571,12 +591,15 @@ export function useFanqieAcquisition() {
   }
   onUnmounted(() => {
     stopped = true
+    directRequest?.abort()
     clearTimeout(timer)
     clearTimeout(checkTimer)
     checkSequence++
   })
   return {
     aliasHints,
+    searchedTitle,
+    featuredId,
     searchAlias,
     title,
     checkingImports,

@@ -54,6 +54,27 @@ describe('FanqieProvider', () => {
     expect(new URL(requestUrl).searchParams.get('q')).toBe('剑来 烽火戏诸侯');
   });
 
+  it('finds a combined app title by its alternate names without duplicating the original provider ID', async () => {
+    const provider = new FanqieProvider({ getConfig: () => Promise.resolve({ fanqie: { enabled: true } }) } as never);
+    const target = {
+      book_id: '7166580408522378292',
+      title: '天师在此，奇门风水震天下',
+      author: '大茄子',
+      abstract: '【已改变多部短剧：风水天师、奇门风水大天师、天师在此，奇门风水震天下、民间风水师笔记等】',
+      creation_status: '0',
+      score: '8.5',
+    };
+    const other = { book_id: '7013254821524278302', title: '民间风水师' };
+    const response = (ret_data: unknown[]) => ({ ok: true, json: () => Promise.resolve({ code: 0, data: { ret_data } }) });
+    fetchWithThrottle.mockResolvedValueOnce(response([other])).mockResolvedValue(response([other, target]));
+    const title = '民间风水师笔记（奇门风水大天师）';
+    const result = await provider.search({ title, sourceBrowse: true });
+    expect(result.map((r) => r.providerId)).toEqual([target.book_id, other.book_id]);
+    expect(result[0]).toMatchObject({ title: target.title, fanqie: { status: 'completed', score: 8.5 } });
+    expect(fetchWithThrottle).toHaveBeenCalledTimes(3);
+    await provider.search({ title, sourceBrowse: true });
+    expect(fetchWithThrottle).toHaveBeenCalledTimes(4);
+  });
   it('does not make a remote request while disabled', async () => {
     const provider = new FanqieProvider({ getConfig: () => Promise.resolve({ fanqie: { enabled: false } }) } as never);
 

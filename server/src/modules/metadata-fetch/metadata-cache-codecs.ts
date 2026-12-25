@@ -40,6 +40,7 @@ const CANDIDATE_FIELDS: Record<keyof MetadataCandidate, CacheFieldKind> = {
   audibleId: 'string',
   chapters: 'object[]',
   comicMetadata: 'object',
+  fanqie: 'object',
   communityRating: 'number',
   communityRatingCount: 'number',
   mediaKind: 'string',

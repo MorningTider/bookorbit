@@ -1,6 +1,7 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { load } from 'cheerio';
-import type { FollowCatalog, FollowChapter } from '@bookorbit/types';
+import { fanqieCover } from '../../common/utils/fanqie-cover';
+import { MetadataProviderKey, type MetadataCandidate, type FollowCatalog, type FollowChapter } from '@bookorbit/types';
 import { safeFetch } from '../../common/utils/safe-fetch';
 import { readBoundedText } from '../../common/utils/bounded-response';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -40,7 +41,7 @@ function initialState(script: string): Record<string, unknown> {
   throw new BadGatewayException('番茄目录数据不完整');
 }
 
-export function parseFanqieFollowCatalog(html: string, sourceBookId: string): FollowCatalog {
+function fanqiePage(html: string, sourceBookId: string) {
   tomatoBookId(sourceBookId);
   const $ = load(html);
   const scripts = $('script')
@@ -50,6 +51,56 @@ export function parseFanqieFollowCatalog(html: string, sourceBookId: string): Fo
   const page = record(initialState($(scripts[0]!).text()).page);
   if (page.bookId !== sourceBookId || typeof page.bookName !== 'string' || !page.bookName.trim())
     throw new BadGatewayException('番茄目录与书籍不匹配');
+  const labels = $('.info-label-yellow')
+    .toArray()
+    .map((node) => $(node).text().trim());
+  const known = new Set(labels.filter((label) => label === '已完结' || label === '连载中'));
+  const statusEvidence = known.size === 1 ? [...known][0]! : null;
+
+  return { page, title: page.bookName.trim(), statusEvidence };
+}
+
+function categoryNames(value: unknown): string[] {
+  if (typeof value !== 'string' || value.length > 65536) return [];
+  try {
+    const items: unknown = JSON.parse(value);
+    if (!Array.isArray(items)) return [];
+    const names: string[] = [];
+    for (const item of items.slice(0, 12)) {
+      if (item && typeof item.Name === 'string' && item.Name.trim() && item.Name.length <= 40) names.push(item.Name.trim());
+    }
+    return [...new Set(names)];
+  } catch {
+    return [];
+  }
+}
+
+export function parseFanqiePreview(html: string, sourceBookId: string): MetadataCandidate {
+  const { page, title, statusEvidence } = fanqiePage(html, sourceBookId);
+  const count = (v: unknown) => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : undefined);
+  const genres = categoryNames(page.categoryV2);
+  return {
+    provider: MetadataProviderKey.FANQIE,
+    providerId: sourceBookId,
+    title: title.slice(0, 500),
+    authors: typeof page.author === 'string' ? [page.author.slice(0, 200)] : [],
+    description: typeof page.abstract === 'string' ? page.abstract.slice(0, 5000) : undefined,
+    genres,
+    coverUrl: fanqieCover(page.thumbUrl),
+    sourceUrl: `https://fanqienovel.com/page/${sourceBookId}`,
+    language: 'zh',
+    fanqie: {
+      status: statusEvidence === '已完结' ? 'completed' : statusEvidence === '连载中' ? 'ongoing' : undefined,
+      words: count(page.wordNumber),
+      readers: count(page.readCount),
+      chapterCount: count(page.chapterTotal),
+      latestChapter: typeof page.lastChapterTitle === 'string' ? page.lastChapterTitle.slice(0, 300) : undefined,
+    },
+  };
+}
+
+export function parseFanqieFollowCatalog(html: string, sourceBookId: string): FollowCatalog {
+  const { page, title, statusEvidence } = fanqiePage(html, sourceBookId);
   if (page.hasFetchDirectory !== true || !Array.isArray(page.chapterListWithVolume) || page.chapterListWithVolume.length > 1000)
     throw new BadGatewayException('番茄目录不完整');
   const chapters: FollowCatalog['chapters'] = [];
@@ -77,15 +128,10 @@ export function parseFanqieFollowCatalog(html: string, sourceBookId: string): Fo
     }
   }
   if (!chapters.length || page.chapterTotal !== chapters.length) throw new BadGatewayException('番茄目录数量不完整');
-  const labels = $('.info-label-yellow')
-    .toArray()
-    .map((node) => $(node).text().trim());
-  const known = new Set(labels.filter((label) => label === '已完结' || label === '连载中'));
-  const statusEvidence = known.size === 1 ? [...known][0]! : null;
   return {
     provider: 'fanqie',
     sourceBookId,
-    title: page.bookName.trim(),
+    title,
     status: statusEvidence === '已完结' ? 'completed' : statusEvidence === '连载中' ? 'ongoing' : 'unknown',
     statusEvidence,
     chapters,
@@ -143,6 +189,14 @@ export class FanqieFollowCatalog {
   }
 
   async fetch(sourceBookId: string, signal: AbortSignal): Promise<FollowCatalog> {
+    return parseFanqieFollowCatalog(await this.page(sourceBookId, signal), sourceBookId);
+  }
+
+  async preview(sourceBookId: string, signal: AbortSignal) {
+    return parseFanqiePreview(await this.page(sourceBookId, signal), sourceBookId);
+  }
+
+  private async page(sourceBookId: string, signal: AbortSignal) {
     tomatoBookId(sourceBookId);
     const response = await safeFetch(
       `https://fanqienovel.com/page/${sourceBookId}`,
@@ -154,6 +208,6 @@ export class FanqieFollowCatalog {
       { pinResolvedAddress: true },
     );
     if (!response.ok) throw new BadGatewayException(`番茄目录访问失败 (HTTP ${response.status})`);
-    return parseFanqieFollowCatalog(await readBoundedText(response, 4 * 1024 * 1024), sourceBookId);
+    return readBoundedText(response, 4 * 1024 * 1024);
   }
 }

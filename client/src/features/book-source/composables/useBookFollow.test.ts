@@ -53,25 +53,28 @@ describe('book follow settings and jobs', () => {
     const settings = mocks.api.mock.calls.find(([, init]) => init?.method === 'PUT')
     expect(JSON.parse(String(settings?.[1]?.body))).not.toHaveProperty('resetBaseline')
   })
-  it('offers an explicit restart for a legacy title conflict without resetting chapters or updating a different file', async () => {
-    const follow = {
-      reviewReason: 'chapter-changed',
-      sourceBookId: '1234567890123456',
-      fileId: 20,
-      autoEnabled: false,
-      sourceStatus: 'ongoing',
-      statusOverride: null,
-    }
-    mocks.api.mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ ...response, follow }))))
-    await render()
-    expect(state.canResume.value).toBe(true)
-    state.fileId.value = '21'
-    expect(state.canResume.value).toBe(false)
-    state.fileId.value = '20'
-    await state.resume()
-    const write = mocks.api.mock.calls.find(([, init]) => init?.method === 'PUT')
-    expect(JSON.parse(String(write?.[1]?.body))).toEqual({ fileId: 20, sourceBookId: follow.sourceBookId, autoEnabled: true, statusOverride: null })
-  })
+  it.each(['chapter-changed', '新增章节正文与来源字数不符，可能为预览或不完整内容，未更新原文件'])(
+    'offers explicit resume without resetting chapters or changing file for %s',
+    async (reviewReason) => {
+      const follow = {
+        reviewReason,
+        sourceBookId: '1234567890123456',
+        fileId: 20,
+        autoEnabled: false,
+        sourceStatus: 'ongoing',
+        statusOverride: null,
+      }
+      mocks.api.mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ ...response, follow }))))
+      await render()
+      expect(state.canResume.value).toBe(true)
+      state.fileId.value = '21'
+      expect(state.canResume.value).toBe(false)
+      state.fileId.value = '20'
+      await state.resume()
+      const write = mocks.api.mock.calls.find(([, init]) => init?.method === 'PUT')
+      expect(JSON.parse(String(write?.[1]?.body))).toEqual({ fileId: 20, sourceBookId: follow.sourceBookId, autoEnabled: true, statusOverride: null })
+    },
+  )
   it('keeps source checks available while refusing file updates in a read-only library', async () => {
     mocks.api.mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ ...response, readOnly: true }), { status: 200 })))
     await render()

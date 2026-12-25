@@ -1,11 +1,66 @@
-import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
 import { i18n, setI18nLocale } from '@/i18n'
+import { fanqieTitleMatch, type MetadataCandidate } from '@bookorbit/types'
+import { api } from '@/lib/api'
+import { fanqieSourceId } from './composables/useFanqiePreview'
 import SourceBookPreview from './SourceBookPreview.vue'
 
+vi.mock('@/lib/api', () => ({ api: vi.fn<typeof import('@/lib/api').api>() }))
+const target: MetadataCandidate = {
+  provider: 'fanqie',
+  providerId: '7166580408522378292',
+  title: '天师在此，奇门风水震天下',
+  authors: ['大茄子'],
+  description: '【已改变多部短剧：风水天师、奇门风水大天师、天师在此，奇门风水震天下、民间风水师笔记等】',
+  fanqie: { score: 8.5, status: 'completed' },
+}
 describe('SourceBookPreview', () => {
+  it.each(['民间风水师笔记', '奇门风水大天师', '民间风水师笔记（奇门风水大天师）'])(
+    'shows %s together with the actual source identity and details',
+    async (query) => {
+      await setI18nLocale('zh')
+      vi.mocked(api).mockResolvedValueOnce(
+        Response.json({
+          ...target,
+          genres: ['悬疑', '风水秘术'],
+          fanqie: { words: 6313370, chapterCount: 2968, readers: 185617, latestChapter: '第 2968 章 大结局' },
+        }),
+      )
+      const wrapper = mount(SourceBookPreview, { props: { book: target, query, featured: true }, global: { plugins: [i18n] } })
+      await flushPromises()
+      expect(wrapper.get('h3').text()).toBe(query)
+      for (const text of [target.title, '大茄子', '已完结', '简介关联名', '631.3万', '18.5万', '8.5', '风水秘术', '第 2968 章 大结局'])
+        expect(wrapper.text()).toContain(text)
+      expect(wrapper.get('a').attributes('href')).toBe('https://fanqienovel.com/page/' + target.providerId)
+      expect(api).toHaveBeenLastCalledWith('/api/v1/book-sources/fanqie/' + target.providerId + '/preview', expect.anything())
+      wrapper.unmount()
+    },
+  )
+  it('does not label a passing mention as a book alias or send an arbitrary URL', () => {
+    expect(fanqieTitleMatch(target, '民间风水笔记(奇门风水大天师)')).toMatchObject({ heading: '奇门风水大天师', relatedHit: true, exact: false })
+    expect(fanqieTitleMatch({ ...target, description: '作者自称奇门风水大天师' }, '奇门风水大天师').score).toBe(0)
+    expect(fanqieTitleMatch({ ...target, description: '【曾用名：前书名】' }, '前书名').score).toBe(4)
+    expect(fanqieSourceId('https://other.test/page/7166580408522378292')).toBeUndefined()
+    expect(fanqieSourceId('https://fanqienovel.com/page/7166580408522378292?from=app')).toBe(target.providerId)
+  })
+  it('loads other details on demand and ignores a response for a different book', async () => {
+    await setI18nLocale('zh')
+    vi.mocked(api)
+      .mockClear()
+      .mockResolvedValueOnce(Response.json({ ...target, providerId: '1234567890123', fanqie: { words: 99 } }))
+    const wrapper = mount(SourceBookPreview, { props: { book: target, query: '民间风水师' }, global: { plugins: [i18n] } })
+    expect(api).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('民间风水师笔记')
+    await wrapper.get('button:not([aria-expanded])').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('重试加载详情')
+    expect(wrapper.text()).not.toContain('字数')
+    expect(wrapper.text()).toContain(target.title)
+    wrapper.unmount()
+  })
   it('shows the full title, author and synopsis and supports expansion and failed covers', async () => {
-    setI18nLocale('zh')
+    await setI18nLocale('zh')
     const wrapper = mount(SourceBookPreview, {
       props: {
         book: {

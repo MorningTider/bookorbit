@@ -1,4 +1,4 @@
-import { IsInt, IsString, MaxLength, Min, MinLength } from 'class-validator';
+import { IsInt, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
 import { Type } from 'class-transformer';
 export class SourceAliasQuery {
   @Type(() => Number)
@@ -10,4 +10,10 @@ export class SourceAliasQuery {
   @MinLength(1)
   @MaxLength(200)
   title!: string;
+}
+
+export class FanqiePreviewParams {
+  @IsString()
+  @Matches(/^\d{10,25}$/)
+  bookId!: string;
 }

@@ -47,6 +47,8 @@ const {
   confirmImportRetry,
   title,
   aliasHints,
+  searchedTitle,
+  featuredId,
   searchAlias,
   libraryId,
   folderId,
@@ -218,9 +220,14 @@ const customSourceChoices = computed(() => customSources.value.map((item) => ({ 
         <li
           v-for="book in results"
           :key="`${book.provider}:${book.providerId}`"
-          class="flex flex-col gap-4 rounded-lg border border-border bg-background p-4"
+          class="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-background p-4"
         >
-          <SourceBookPreview :book="book" :library-match="existingMatch(book)" />
+          <SourceBookPreview
+            :book="book"
+            :query="searchedTitle"
+            :featured="book.provider === 'fanqie' && book.providerId === featuredId"
+            :library-match="existingMatch(book)"
+          />
           <Button v-if="canAcquire" :disabled="!canDownload(book) || !libraryId || pendingId !== null || checkingImports" @click="acquire(book)">{{
             t(book.provider === 'qidian' ? 'chapterSources.acquirePublic' : 'chapterSources.acquire')
           }}</Button>

@@ -10,7 +10,7 @@ import type { RequestUser } from '../../common/types/request-user';
 describe('source alias hints', () => {
   const libraries = { verifyAccessLevel: vi.fn() };
   const repository = { sourceIdentitiesByTitle: vi.fn() };
-  const catalog = { fetch: vi.fn() };
+  const catalog = { fetch: vi.fn(), preview: vi.fn() };
   const policy = { assertEnabled: vi.fn() };
   const user = { id: 1 } as RequestUser;
   let service: BookSourceAliasService;
@@ -28,6 +28,17 @@ describe('source alias hints', () => {
       ],
     }).compile();
     service = module.get(BookSourceAliasService);
+  });
+  it('coalesces public detail requests but rechecks source permission even on a cache hit', async () => {
+    const id = '1234567890123456';
+    catalog.preview.mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({ providerId: id });
+    await expect(service.preview(id, user)).rejects.toThrow('timeout');
+    const requests = await Promise.all([service.preview(id, user), service.preview(id, user)]);
+    expect(requests).toEqual([{ providerId: id }, { providerId: id }]);
+    policy.assertEnabled.mockRejectedValueOnce(new Error('disabled'));
+    await expect(service.preview(id, user)).rejects.toThrow('disabled');
+    expect(catalog.preview).toHaveBeenCalledTimes(2);
+    expect(policy.assertEnabled).toHaveBeenCalledTimes(4);
   });
   it('uses only original identities in the accessible destination library', async () => {
     expect(await service.find({ libraryId: 5, title: ' 旧书名 ' }, user)).toEqual({ hints: [{ sourceBookId: '1234567890123456', title: '新书名' }] });

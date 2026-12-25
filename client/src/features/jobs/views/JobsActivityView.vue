@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, CircleCheck, History } from '@lucide/vue'
 import { JOB_VIEWS, Permission, type JobActionKind, type JobActionResponse, type JobListItem, type JobView } from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
-import { Select } from '@/components/ui/select'
+import ChoiceSelect from '@/components/ui/select/ChoiceSelect.vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
@@ -69,6 +69,10 @@ const manages = computed(() => hasPermission(Permission.ManageAppSettings))
 const offersEveryone = computed(() => (scopes.value ? scopes.value.includes('everyone') : manages.value))
 /** The type filter only helps someone who sees more than one type. */
 const offersTypes = computed(() => types.value.length > 1)
+const typeOptions = computed(() => [
+  { value: '', label: t('jobsArea.filter.allTypes') },
+  ...types.value.map((entry) => ({ value: entry, label: jobTypeLabel(entry) })),
+])
 const typeChoice = computed<string>({
   get: () => type.value ?? '',
   set: (value) => {
@@ -289,16 +293,14 @@ function handleNext() {
         </button>
       </div>
       <div v-if="offersTypes || offersEveryone" class="flex flex-wrap items-center gap-2 max-sm:w-full">
-        <Select
-          v-if="offersTypes"
-          v-model="typeChoice"
-          class="h-[42px] w-auto bg-card pe-8 md:text-sm max-sm:w-full"
-          :aria-label="t('jobsArea.filter.typeLabel')"
-          data-testid="jobs-type"
-        >
-          <option value="">{{ t('jobsArea.filter.allTypes') }}</option>
-          <option v-for="entry in types" :key="entry" :value="entry">{{ jobTypeLabel(entry) }}</option>
-        </Select>
+        <div v-if="offersTypes" data-testid="jobs-type" class="min-w-0 max-w-full max-sm:w-full">
+          <ChoiceSelect
+            v-model="typeChoice"
+            :options="typeOptions"
+            :label="t('jobsArea.filter.typeLabel')"
+            class="h-[42px] w-auto bg-card max-sm:w-full"
+          />
+        </div>
         <div
           v-if="offersEveryone"
           class="flex gap-1 rounded-lg border border-border bg-card p-1 shadow-xs max-sm:grid max-sm:w-full max-sm:grid-cols-2"

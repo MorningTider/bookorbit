@@ -33,6 +33,7 @@ export * from "./library";
 export * from "./format-priority";
 export * from "./maintenance";
 export * from "./metadata-fetch";
+export * from "./fanqie-titles";
 export * from "./metadata-cache";
 export * from "./metadata-http-provider";
 export * from "./pattern-resolver";

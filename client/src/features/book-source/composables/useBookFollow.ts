@@ -22,11 +22,14 @@ export function useBookFollow(bookId: Ref<number>) {
   let disposed = false
   const active = computed(() => ['queued', 'running'].includes(response.value?.job?.status ?? ''))
   const review = computed(() => followReviewDetail(response.value?.follow?.reviewReason))
-  const keepMapping = computed(() => review.value?.reason === 'chapter-changed' || review.value?.reason === 'catalog-shrank')
+  const keepMapping = computed(
+    () => review.value?.reason === 'chapter-changed' || review.value?.reason === 'catalog-shrank' || review.value?.reason === 'chapter-length',
+  )
   const reviewMessage = computed(() => {
     const message = response.value?.job?.error || response.value?.follow?.reviewReason
     const detail = followReviewDetail(message)
     if (!detail) return message
+    if (detail.expected) return t('bookFollow.lengthAt', { position: detail.position, expected: detail.expected, actual: detail.actual })
     if (detail.position) return t('bookFollow.conflictAt', { position: detail.position })
     return t(`jobsArea.types.book-follow.reasons.${detail.reason}`)
   })
@@ -59,7 +62,8 @@ export function useBookFollow(bookId: Ref<number>) {
   const canResume = computed(() => {
     const saved = response.value?.follow
     return (
-      saved?.reviewReason === 'chapter-changed' &&
+      saved &&
+      (saved.reviewReason === 'chapter-changed' || (review.value?.reason === 'chapter-length' && !review.value.position)) &&
       !saved.autoEnabled &&
       !autoEnabled.value &&
       canEdit.value &&

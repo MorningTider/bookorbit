@@ -155,6 +155,28 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
     await repository.enqueue(row, 'check');
     expect((await repository.get(1, 10))?.nextCheckAt).toBeNull();
   });
+  it('resumes a legacy word-count review on opt-in, preserves the baseline and archives it only after success', async () => {
+    const row = await follow();
+    const chapters = [{ id: '101', title: '第一章', href: '1.xhtml', sha256: 'abc' }];
+    await repository.patch(row.id, 1, { autoEnabled: true, sourceStatus: 'ongoing', chapters, baselineSha256: 'abc' });
+    const old = await repository.enqueue(row, 'automatic');
+    await repository.claim('worker');
+    const reason = '新增章节正文与来源字数不符，可能为预览或不完整内容，未更新原文件';
+    await repository.finish(old.id, 'worker', 'needs-you', reason);
+    expect(await repository.due()).toEqual([]);
+    const saved = await repository.save(1, 10, { fileId: 20, sourceBookId: row.sourceBookId, autoEnabled: true }, true);
+    expect(saved).toMatchObject({ chapters, baselineSha256: 'abc', reviewReason: reason });
+    expect(await repository.due()).toMatchObject([{ id: row.id }]);
+    const next = await repository.enqueue(row, 'automatic');
+    expect((await repository.get(1, 10))!.nextCheckAt!.getTime() - Date.now()).toBeGreaterThan(5.9 * 3600000);
+    expect(await repository.due()).toEqual([]);
+    expect((await pool.query('SELECT status FROM book_follow_jobs WHERE id=$1', [old.id])).rows[0].status).toBe('needs-you');
+    await repository.claim('worker');
+    await repository.patch(row.id, 1, { reviewReason: null });
+    await repository.finish(next.id, 'worker', 'completed');
+    expect((await pool.query('SELECT status FROM book_follow_jobs WHERE id=$1', [old.id])).rows[0].status).toBe('cancelled');
+    expect(await repository.get(1, 10)).toMatchObject({ chapters, autoEnabled: true, reviewReason: null });
+  });
   it('keeps only the latest review task for each user subscription', async () => {
     const row = await follow();
     const first = await repository.enqueue(row, 'check');

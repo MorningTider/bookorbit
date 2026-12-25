@@ -119,6 +119,19 @@
   {
     "file": "server/src/modules/book-source/book-source-alias.controller.ts",
     "className": "BookSourceAliasController",
+    "methodName": "preview",
+    "httpMethod": "GET",
+    "path": "/book-sources/fanqie/:bookId/preview",
+    "permissions": ["Permission.LibraryUpload", "Permission.BookRequestSelfFulfill"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/book-source/book-source-alias.controller.ts",
+    "className": "BookSourceAliasController",
     "methodName": "get",
     "httpMethod": "GET",
     "path": "/book-sources/title-hints",

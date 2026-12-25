@@ -63,6 +63,7 @@ vi.mock('@/features/book/composables/useMetadataSearch', async () => {
       isStreaming: ref(false),
       interruptedProviders: ref([]),
       loadProviders: vi.fn<() => Promise<void>>(),
+      resetResults: vi.fn<() => void>(),
       search: mocks.search,
       cancel: mocks.cancel,
       hasSearched: ref(false),
@@ -119,6 +120,21 @@ describe('Fanqie background acquisition', () => {
         ),
       ),
     )
+  })
+  it('uses an exact Fanqie ID for lookup and keeps the original identity for download', async () => {
+    const { model, wrapper } = harness()
+    await model.load()
+    const book = { provider: 'fanqie', providerId: '7166580408522378292', title: '网页书名', authors: ['作者'] }
+    mocks.api.mockResolvedValueOnce(Response.json(book))
+    model.title.value = book.providerId
+    await model.search()
+    expect(mocks.search).not.toHaveBeenCalled()
+    expect(model.results.value).toEqual([book])
+    expect(model.featuredId.value).toBe(book.providerId)
+    await model.acquire(model.results.value[0]!)
+    const [, request] = mocks.api.mock.calls.find(([url]) => String(url).includes('/sources/fanqie'))!
+    expect(JSON.parse(String(request?.body))).toMatchObject({ bookId: book.providerId })
+    wrapper.unmount()
   })
   it('blocks a download until an ambiguous folder is selected', async () => {
     mocks.multipleFolders = true

@@ -154,13 +154,17 @@ export async function appendFollowEpub(
       throw new ConflictException('已有章节身份、顺序或本地文件发生变化，需要重新核对');
     if (saved.title !== candidate.title) renamed.set(saved.href, { before: saved.title, after: candidate.title });
   }
-  for (const chapter of nextSnapshot.slice(baseline.length)) {
+  for (let i = baseline.length; i < nextSnapshot.length; i++) {
+    const chapter = nextSnapshot[i]!;
     if (!chapter.webReaderLocked) continue;
     const expected = wordCounts.get(chapter.id);
     const $ = load((await next.read(chapter.href)).toString('utf8'), { xml: true });
     $('h1,h2,h3').first().remove();
-    const actual = $('body').text().replace(/\s/g, '').length;
-    if (!expected || actual !== expected) throw new ConflictException('新增章节正文与来源字数不符，可能为预览或不完整内容，未更新原文件');
+    const body = $('body').text().replace(/\s/g, '');
+    if (!expected) throw new ConflictException('新增章节字数无法确认，未更新原文件');
+    // Fanqie can omit the interpunct between Han characters from its published count.
+    if (body.length !== expected && body.replace(/(\p{Script=Han})·(?=\p{Script=Han})/gu, '$1').length !== expected)
+      throw new ConflictException(['chapter-length', i + 1, expected, body.length].join(':'));
   }
   if (next.spine.length <= old.spine.length || old.spine.some((item, i) => next.spine[i]?.path !== item.path || next.spine[i]?.id !== item.id))
     throw new ConflictException('新文件阅读顺序不是原目录的追加');

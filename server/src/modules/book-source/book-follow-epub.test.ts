@@ -27,6 +27,7 @@ async function fixture(
   count: number,
   options: {
     revised?: boolean;
+    lastBody?: string;
     title?: string;
     identifier?: string;
     asset?: string;
@@ -64,7 +65,7 @@ async function fixture(
     ...chapters.map((chapter, i) => ({
       name: `OEBPS/${chapter.id}.xhtml`,
       source: Buffer.from(
-        `<html><head><link href="style.css"/></head><body><h1>${chapter.title}</h1><p id="anchor-${chapter.id}">${options.revised && i === 0 ? '修订正文' : '原始正文'}</p></body></html>`,
+        `<html><head><link href="style.css"/></head><body><h1>${chapter.title}</h1><p id="anchor-${chapter.id}">${options.revised && i === 0 ? '修订正文' : i === 2 && options.lastBody ? options.lastBody : '原始正文'}</p></body></html>`,
       ),
     })),
   ];
@@ -142,8 +143,27 @@ describe('EPUB follow append integrity', () => {
     const withPreview = { ...catalog, chapters: catalog.chapters.map((chapter, i) => (i === 2 ? { ...chapter, webReaderLocked: true } : chapter)) };
     const output = join(directory, 'word-output.epub');
     await expect(appendFollowEpub(original, incoming, output, baseline, withPreview)).rejects.toThrow('字数');
-    await expect(appendFollowEpub(original, incoming, output, baseline, withPreview, new Map([['103', 2382]]))).rejects.toThrow('字数');
+    await expect(appendFollowEpub(original, incoming, output, baseline, withPreview, new Map([['103', 2382]]))).rejects.toThrow(
+      'chapter-length:3:2382:4',
+    );
     expect(await appendFollowEpub(original, incoming, output, baseline, withPreview, new Map([['103', 4]]))).toHaveLength(3);
+  });
+  it('accepts only the exact Fanqie Han interpunct convention and preserves the complete new chapter', async () => {
+    const original = await fixture('dot-old.epub', 2);
+    const baseline = await establishFollowBaseline(original, catalog);
+    const locked = { ...catalog, chapters: catalog.chapters.map((chapter, i) => ({ ...chapter, webReaderLocked: i === 2 })) };
+    const output = join(directory, 'dot-output.epub');
+    const lastBody = '甲'.repeat(2361) + '乙·丙·丁';
+    const incoming = await fixture('dot-new.epub', 3, { lastBody });
+    for (const count of [2363, 2365, 2367]) {
+      await expect(appendFollowEpub(original, incoming, output, baseline, locked, new Map([['103', count]]))).rejects.toThrow('chapter-length:3:');
+    }
+    const counts = new Map([['103', 2364]]);
+    const other = await fixture('bad.epub', 3, { lastBody: lastBody.replaceAll('·', '。') });
+    await expect(appendFollowEpub(original, other, output, baseline, locked, counts)).rejects.toThrow('chapter-length:3:2364:2366');
+    await appendFollowEpub(original, incoming, output, baseline, locked, counts);
+    const zip = await unzipper.Open.file(output);
+    expect((await zip.files.find((e) => e.path.endsWith('/103.xhtml'))!.buffer()).toString()).toContain(lastBody);
   });
   it('verifies an old title against the source file without changing original bytes', async () => {
     const original = await fixture('alias.epub', 2, { title: '旧书名' });

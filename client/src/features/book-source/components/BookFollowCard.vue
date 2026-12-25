@@ -30,6 +30,9 @@ const {
   update,
   recheck,
 } = props.state
+const scheduledReview = computed(
+  () => !active.value && response.value?.follow?.autoEnabled && response.value.follow.nextCheckAt && response.value.follow.reviewReason,
+)
 const completed = computed(() => response.value?.follow?.effectiveStatus === 'completed')
 const sourceBookIdChoices = computed(() => (response.value?.candidates ?? []).map((item) => ({ value: item.sourceBookId, label: item.sourceBookId })))
 const fileIdChoices = computed(() => (response.value?.files ?? []).map((file) => ({ value: String(file.id), label: file.name })))
@@ -119,10 +122,11 @@ const statusOverrideChoices = computed(() => [
         </div>
       </form>
     </details>
-    <p v-if="response?.job" class="mt-3 text-sm text-muted-foreground">
+    <p v-if="scheduledReview" role="status" class="mt-3 text-sm text-primary">{{ t('bookFollow.scheduledReview') }}</p>
+    <p v-else-if="response?.job" class="mt-3 text-sm text-muted-foreground">
       {{ t(`bookFollow.jobStatus.${response.job.status}`) }}<span v-if="active">: {{ t(`bookFollow.phases.${response.job.phase}`) }}</span>
     </p>
-    <p v-if="reviewMessage" role="alert" class="mt-2 text-destructive text-sm">
+    <p v-if="reviewMessage && !active && !scheduledReview" role="alert" class="mt-2 text-destructive text-sm">
       {{ reviewMessage }}
     </p>
     <p v-if="error" role="alert" class="mt-2 text-sm text-destructive">{{ error }}</p>

@@ -90,6 +90,8 @@ export interface JobSubject {
 export interface JobExtra {
   /** First conflicting entry in the source directory, counting from one. */
   chapterPosition?: number;
+  expectedLength?: number;
+  actualLength?: number;
   failed?: number;
   review?: number;
   rateLimited?: number;

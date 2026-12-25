@@ -98,7 +98,7 @@ export class BookFollowRepository {
         .where(and(eq(follows.bookId, bookId), eq(follows.userId, userId)))
         .limit(1);
       const review = followReviewDetail(existing?.reviewReason);
-      const keepMapping = review?.reason === 'chapter-changed' || review?.reason === 'catalog-shrank';
+      const keepMapping = review?.reason === 'chapter-changed' || review?.reason === 'catalog-shrank' || review?.reason === 'chapter-length';
       const changed =
         (resetBaseline && !keepMapping) || (existing && (existing.fileId !== input.fileId || existing.sourceBookId !== input.sourceBookId));
       const values = {

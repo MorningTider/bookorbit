@@ -136,14 +136,19 @@ export function useMetadataSearch(selectedProviders = ref<MetadataProviderKey[]>
     }
   }
 
-  async function search(params: SearchParams) {
+  function resetResults() {
     cancel()
-    lastParams = params
+    lastParams = null
     results.value = []
     candidateCache.clear()
     for (const k of Object.keys(providerCounts)) delete providerCounts[k as MetadataProviderKey]
     for (const k of Object.keys(providerStatuses)) delete providerStatuses[k as MetadataProviderKey]
     hasSearched.value = true
+  }
+
+  async function search(params: SearchParams) {
+    resetResults()
+    lastParams = params
     isStreaming.value = true
     const controller = new AbortController()
     abortController = controller
@@ -298,6 +303,7 @@ export function useMetadataSearch(selectedProviders = ref<MetadataProviderKey[]>
     providers,
     selectedProviders,
     loadProviders,
+    resetResults,
     search,
     searchFresh,
     retryProvider,
