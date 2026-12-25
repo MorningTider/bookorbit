@@ -1,3 +1,4 @@
+import { aggregateSourceResults, sourceFilters, sourceIdentity, sourceImportCandidates, sourceMatchesFilter } from './source-discovery'
 import { sourceResponseError, sourceErrorMessage } from './source-errors'
 import { githubSourceError } from './github-source-errors'
 import { i18n } from '@/i18n'
@@ -18,6 +19,7 @@ import type {
   BookSourceStatus,
   FanqieAcquisitionRequest,
   MetadataCandidate,
+  SourceSearchPage,
   GithubSourceCandidate,
   GithubSourceSearchPage,
   BookSourceAliasHint,
@@ -65,6 +67,17 @@ export function sourceJobPercent(job: BookSourceJob): number | undefined {
 }
 export function useFanqieAcquisition() {
   const metadata = useMetadataSearch()
+  const filters = ref(sourceFilters())
+  const author = ref('')
+  let previousTitle = ''
+  const moreOffset = ref<number | null>(null)
+  const continued = ref(false)
+  const extending = ref(false)
+  let continuation: AbortController | undefined
+  const autoFollow = ref<Record<string, boolean>>({})
+  function resetFilters() {
+    filters.value = sourceFilters()
+  }
   const aliasHints = ref<BookSourceAliasHint[]>([])
   const aliasLoading = ref(false)
   const destinations = useRequestDestinationDefault()
@@ -137,48 +150,46 @@ export function useFanqieAcquisition() {
   const configured = computed(
     () => enabledSources.value.some((key) => status.value?.[key]?.configured === true) || status.value?.github?.configured === true,
   )
-  const results = computed(() => {
-    const books = metadata.results.value.filter((candidate) => enabledSources.value.includes(candidate.provider as 'fanqie' | 'qidian'))
-    const rank = (book: MetadataCandidate) => (book.provider === 'fanqie' ? fanqieTitleMatch(book, searchedTitle.value).score : 0)
-    return books.sort((a, b) => rank(b) - rank(a))
-  })
+  const canAutoFollow = computed(() => canAcquire.value && hasPermission(Permission.LibraryEditMetadata))
+  const candidates = computed(() =>
+    aggregateSourceResults(
+      metadata.results.value.filter((candidate) => enabledSources.value.includes(candidate.provider as 'fanqie' | 'qidian')),
+      searchedTitle.value,
+      author.value,
+    ),
+  )
+  const results = computed(() => candidates.value.filter((item) => sourceMatchesFilter(item, filters.value, existingMatch(item))))
+  const filteredFiles = computed(() => githubResults.value.filter((item) => sourceMatchesFilter(item, filters.value, existingMatch(item))))
   const featuredId = computed(() => (metadata.isStreaming.value ? undefined : results.value.find((book) => book.provider === 'fanqie')?.providerId))
-  function existingMatch(candidate: MetadataCandidate) {
-    const matches = importedMatches.value[`${candidate.provider}:${candidate.providerId}`] ?? []
+  function existingMatch(candidate: MetadataCandidate | GithubSourceCandidate) {
+    const matches = importedMatches.value[sourceIdentity(candidate)] ?? []
     return matches.find((match) => match.exact) ?? matches[0]
   }
   async function checkImported() {
     const sequence = ++checkSequence
     const destination = libraryId.value
-    if (!destination || !results.value.length || stopped) {
+    const rows = sourceImportCandidates(candidates.value, githubResults.value)
+    if (!destination || !rows.length || stopped) {
       importedMatches.value = {}
       checkingImports.value = false
       return
     }
     checkingImports.value = true
     try {
-      const response = await readResponse<{ key: string; matches: ImportDuplicateMatch[] }[]>(
-        await api('/api/v1/imports/check', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            libraryId: destination,
-            candidates: results.value.slice(0, 40).map((candidate) => ({
-              key: `${candidate.provider}:${candidate.providerId}`,
-              identity: {
-                title: candidate.title,
-                authors: candidate.authors,
-                format: 'epub',
-                origin: { provider: candidate.provider, id: candidate.providerId },
-                ...(candidate.isbn10 ? { isbn10: candidate.isbn10 } : {}),
-                ...(candidate.isbn13 ? { isbn13: candidate.isbn13 } : {}),
-              },
-            })),
+      const collected: Record<string, ImportDuplicateMatch[]> = {}
+      for (let index = 0; index < rows.length; index += 40) {
+        if (sequence !== checkSequence || stopped) return
+        const response = await readResponse<{ key: string; matches: ImportDuplicateMatch[] }[]>(
+          await api('/api/v1/imports/check', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ libraryId: destination, candidates: rows.slice(index, index + 40) }),
           }),
-        }),
-      )
+        )
+        for (const row of response) collected[row.key] = row.matches
+      }
       if (sequence === checkSequence && !stopped) {
-        importedMatches.value = Object.fromEntries(response.map((row) => [row.key, row.matches]))
+        importedMatches.value = collected
         importCheckError.value = null
       }
     } catch {
@@ -187,10 +198,12 @@ export function useFanqieAcquisition() {
       if (sequence === checkSequence) checkingImports.value = false
     }
   }
-  watch([results, libraryId], () => {
+  watch([candidates, githubResults, libraryId], () => {
     clearTimeout(checkTimer)
     checkSequence++
     importedMatches.value = {}
+    checkingImports.value = candidates.value.length > 0 || githubResults.value.some((file) => !!file.originId)
+    importCheckError.value = null
     checkTimer = setTimeout(checkImported, 300)
   })
   function canDownload(candidate: MetadataCandidate) {
@@ -362,11 +375,56 @@ export function useFanqieAcquisition() {
     await refreshJobs()
   }
 
-  async function search() {
+  async function moreFanqie() {
+    if (!moreOffset.value || extending.value || !enabledSources.value.includes('fanqie')) return
+    const offset = moreOffset.value
+    const sequence = searchSequence
+    const request = new AbortController()
+    continuation = request
+    extending.value = true
+    error.value = null
+    try {
+      const params = new URLSearchParams({ query: searchedTitle.value, offset: String(offset) })
+      const page = await readResponse<SourceSearchPage>(await api('/api/v1/book-sources/fanqie/more?' + params, { signal: request.signal }))
+      if (stopped || sequence !== searchSequence) return
+      const before = new Set(metadata.results.value.filter((book) => book.provider === 'fanqie').map(sourceIdentity))
+      const rows = page.items.filter((book) => book.provider === 'fanqie').slice(0, 10)
+      metadata.results.value.push(...rows)
+      moreOffset.value =
+        offset < 40 && page.nextOffset === offset + 10 && rows.some((row) => !before.has(sourceIdentity(row))) ? page.nextOffset : null
+      continued.value = true
+    } catch (cause) {
+      if (sequence === searchSequence && !stopped) error.value = sourceErrorMessage(cause, 'chapterSources.searchFailed')
+    } finally {
+      if (sequence === searchSequence) extending.value = false
+    }
+  }
+  function search() {
+    return runSearch('')
+  }
+  function searchAuthor(name: string) {
+    if (!name.trim()) return
+    if (!author.value) previousTitle = searchedTitle.value
+    title.value = name.trim().slice(0, 200)
+    resetFilters()
+    return runSearch(title.value)
+  }
+  function backToResults() {
+    title.value = previousTitle
+    resetFilters()
+    return search()
+  }
+  async function runSearch(authorName: string) {
     if (!title.value.trim() || !fanqieEnabled.value) return
     error.value = null
     searched.value = true
     searchSequence++
+    author.value = authorName
+    moreOffset.value = null
+    continued.value = false
+    continuation?.abort()
+    extending.value = false
+    autoFollow.value = {}
     const sequence = searchSequence
     aliasHints.value = []
     directRequest?.abort()
@@ -377,7 +435,7 @@ export function useFanqieAcquisition() {
     githubResults.value = []
     githubCursor.value = null
     try {
-      const direct = enabledSources.value.includes(MetadataProviderKey.FANQIE) && fanqieSourceId(githubQuery)
+      const direct = !authorName && enabledSources.value.includes(MetadataProviderKey.FANQIE) && fanqieSourceId(githubQuery)
       if (direct) {
         metadata.resetResults()
         aliasLoading.value = true
@@ -388,14 +446,24 @@ export function useFanqieAcquisition() {
       }
       await Promise.all([
         ...(enabledSources.value.length
-          ? [metadata.search({ title: githubQuery, providers: enabledSources.value, mediaKind: 'ebook', resultsPerProvider: 20, sourceBrowse: true })]
+          ? [
+              metadata.search({
+                ...(authorName ? { author: authorName } : { title: githubQuery }),
+                providers: enabledSources.value,
+                mediaKind: 'ebook',
+                resultsPerProvider: 20,
+                sourceBrowse: true,
+              }),
+            ]
           : []),
-        ...(status.value?.github?.enabled ? [searchGithub(githubQuery)] : []),
+        ...(!authorName && status.value?.github?.enabled ? [searchGithub(githubQuery)] : []),
       ])
+      if (stopped || sequence !== searchSequence) return
+      if (enabledSources.value.includes('fanqie') && metadata.results.value.filter((row) => row.provider === 'fanqie').length >= 10)
+        moreOffset.value = 10
       if (
-        !stopped &&
-        sequence === searchSequence &&
-        !results.value.some((book) => book.provider === MetadataProviderKey.FANQIE && fanqieTitleMatch(book, githubQuery).score > 0) &&
+        !authorName &&
+        !candidates.value.some((book) => book.provider === MetadataProviderKey.FANQIE && fanqieTitleMatch(book, githubQuery).score > 0) &&
         libraryId.value &&
         enabledSources.value.includes(MetadataProviderKey.FANQIE)
       ) {
@@ -443,6 +511,12 @@ export function useFanqieAcquisition() {
       const body: FanqieAcquisitionRequest = {
         bookId: candidate.providerId,
         folderId: folderId.value!,
+        ...(canAutoFollow.value &&
+        candidate.provider === 'fanqie' &&
+        candidate.fanqie?.status !== 'completed' &&
+        autoFollow.value[candidate.providerId]
+          ? { autoFollow: true }
+          : {}),
         ...(resolution ? { importResolution: resolution } : {}),
       }
       await readResponse<BookSourceJob>(
@@ -591,12 +665,24 @@ export function useFanqieAcquisition() {
   }
   onUnmounted(() => {
     stopped = true
+    continuation?.abort()
     directRequest?.abort()
     clearTimeout(timer)
     clearTimeout(checkTimer)
     checkSequence++
   })
   return {
+    filters,
+    resetFilters,
+    author,
+    searchAuthor,
+    backToResults,
+    canAutoFollow,
+    autoFollow,
+    moreOffset,
+    continued,
+    moreFanqie,
+    hasCandidates: computed(() => candidates.value.length + githubResults.value.length > 0),
     aliasHints,
     searchedTitle,
     featuredId,
@@ -648,7 +734,7 @@ export function useFanqieAcquisition() {
     statusLabel,
     progressPercent: sourceJobPercent,
     results,
-    githubResults,
+    githubResults: filteredFiles,
     githubCursor,
     githubEnabled: computed(() => status.value?.github?.enabled === true),
     acquireGithub,
@@ -656,7 +742,7 @@ export function useFanqieAcquisition() {
     moreGithub,
     firstGithub,
     githubPaged,
-    isSearching: computed(() => metadata.isStreaming.value || githubLoading.value || aliasLoading.value),
+    isSearching: computed(() => extending.value || metadata.isStreaming.value || githubLoading.value || aliasLoading.value),
     hasSearched: computed(() => metadata.hasSearched.value || searched.value),
     providerErrors: metadata.interruptedProviders,
     load,

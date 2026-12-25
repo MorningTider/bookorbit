@@ -3188,6 +3188,44 @@ describe('missing book restoration', () => {
 });
 
 describe('cross-library transfer', () => {
+  it.each([
+    ['different EPUB', 'other-text', false],
+    ['unchanged EPUB', 'old-text', true],
+  ] as const)('checks both formats before claiming an unavailable book by its audio fingerprint (%s)', async (_, textHash, transferred) => {
+    const audio = makeBookFile({ id: 18, bookId: 8, absolutePath: '/old/audio.m4b', format: 'm4b', fileHash: 'audio' });
+    const text = makeBookFile({ id: 19, bookId: 8, absolutePath: '/old/text.epub', fileHash: 'old-text' });
+    const repo = makeRepo({
+      findBookFilesByBookId: vi.fn().mockResolvedValue([audio, text]),
+      findMissingBookFileWithContextByHash: vi.fn((hash: string) => {
+        const file = [audio, text].find((entry) => entry.fileHash === hash);
+        return Promise.resolve(file ? { file, libraryId: 2, bookStatus: 'missing', folderPath: '/old', libraryFolderPath: '/old' } : null);
+      }),
+    });
+    const files = [
+      makeFileStat({ absolutePath: '/library/Author/Book/book.m4b', relPath: 'Author/Book/book.m4b', format: 'm4b', ino: 302n }),
+      makeFileStat({ ino: 303n }),
+    ];
+    mockFindCandidates.mockResolvedValue({
+      candidates: [makeCandidate('/library/Author/Book', files)],
+      skippedDirs: new Set(),
+      unchangedDirs: new Set(),
+      dirMtimes: new Map(),
+    });
+    mockFingerprint.mockImplementation((path) => Promise.resolve(path.endsWith('.m4b') ? 'audio' : textHash));
+    mockStat.mockRejectedValue(Object.assign(new Error('not found'), { code: 'ENOENT' }));
+    const done = awaitScan(repo);
+    await makeService(repo).service.startScan(1, 'manual');
+    await done;
+    if (transferred) {
+      expect(repo.moveBookToLibrary).toHaveBeenCalledWith(8, 1, 1, '/library/Author/Book');
+      expect(repo.createBook).not.toHaveBeenCalled();
+    } else {
+      expect(repo.moveBookToLibrary).not.toHaveBeenCalled();
+      expect(repo.createBook).toHaveBeenCalledOnce();
+      expect(repo.updateBookFile).not.toHaveBeenCalledWith(18, expect.anything());
+    }
+  });
+
   it('creates a destination book when only some tracks moved out of an existing source book', async () => {
     const movedTrack = makeFileStat({
       absolutePath: '/library/Topic/moved.mp3',

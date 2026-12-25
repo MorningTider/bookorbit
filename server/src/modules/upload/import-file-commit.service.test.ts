@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
-import { ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { FileLockService, bookOperationLockKey } from '../../common/services/file-lock.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { ImportFileCommitService } from './import-file-commit.service';
@@ -56,6 +56,20 @@ describe('failed confirmed replacements', () => {
         },
       ],
     }).compile();
+    await expect(
+      module.get(ImportFileCommitService).replace(
+        {
+          bookId: 42,
+          fileId: 7,
+          expectedSha256: 'a'.repeat(64),
+          incoming: '/must-not-be-opened',
+          format: 'epub',
+          expectedLocation: { absolutePath: '/original/book.epub', root: '/original', libraryId: 7, folderId: 5 },
+        },
+        { id: 1 } as RequestUser,
+      ),
+    ).rejects.toThrow(ConflictException);
+    expect(beginFileWrites).not.toHaveBeenCalled();
     await expect(
       module
         .get(ImportFileCommitService)

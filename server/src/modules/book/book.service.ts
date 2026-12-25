@@ -1,3 +1,4 @@
+import { RecoveryArchiveService } from '../file-recovery/recovery-archive.service';
 import { PathService } from '../path/path.service';
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import { libraryFilePolicy, readOnlyLibraryError } from '../../common/services/library-file-policy';
@@ -406,6 +407,7 @@ export class BookService {
     @Optional() private readonly linkMembers?: BookLinkMembersRepository,
     @Optional() private readonly bookChanges?: BookChangesService,
     @Optional() private readonly jumpBucketsCache?: JumpBucketsCache,
+    @Optional() private readonly recovery?: RecoveryArchiveService,
   ) {
     this.appDataPath = this.config.get<string>('storage.appDataPath')!;
   }
@@ -2024,6 +2026,7 @@ export class BookService {
 
       using _write = libraryFilePolicy.beginWrite(file.libraryId, file.readOnly);
       using _paths = await this.paths.beginFileWrites([file.absolutePath], [file.libraryId]);
+      await this.recovery?.save(user.id, 'delete', [file.absolutePath]);
       try {
         await rm(file.absolutePath, { force: true });
       } catch {
@@ -2101,6 +2104,7 @@ export class BookService {
       for (const [id, paths] of writableFiles) writes.use(await this.paths.beginFileWrites(paths, [id]));
       const removeTarget = (path: string) => this.removeDeletionTarget(path, 'bookFile', event, user, startedAt);
       const paths = [...new Set([...writableFiles.values()].flat())];
+      await this.recovery?.save(user.id, 'delete', paths);
       // Defer watcher reconciliation until the records reflect the intentional removal.
       await this.selfWriteRegistry.track(paths, async () => {
         const fileResults = await mapWithConcurrency(paths, BOOK_DELETION_CONCURRENCY, removeTarget);

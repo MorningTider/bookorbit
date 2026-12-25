@@ -21,6 +21,28 @@ export class SystemMailService {
     const [provider] = await this.repo.findSystemProvider();
     return !!provider;
   }
+  async sendReadingDigest(to: string, summary: string): Promise<void> {
+    const [provider] = await this.repo.findSystemProvider();
+    if (!provider) throw new ServiceUnavailableException('System mail provider is not configured');
+    const password = provider.passwordEnc ? this.encryption.decrypt(provider.passwordEnc) : null;
+    const transporter = this.transport.buildTransporter({
+      timeoutMs: 10_000,
+      host: provider.host,
+      port: provider.port,
+      username: provider.username,
+      password,
+      auth: provider.auth,
+      ssl: provider.ssl,
+      startTls: provider.startTls,
+      tlsRejectUnauthorized: provider.tlsRejectUnauthorized,
+    });
+    const from = provider.fromAddress ? { address: provider.fromAddress, name: provider.fromName ?? 'BookOrbit' } : undefined;
+    try {
+      await transporter.sendMail({ from, to: { address: to, name: '' }, subject: 'BookOrbit 订阅日报', text: summary });
+    } catch {
+      throw new ServiceUnavailableException('Reading digest delivery failed');
+    }
+  }
 
   async sendPasswordReset(to: string, name: string, rawToken: string): Promise<void> {
     const startedAt = Date.now();

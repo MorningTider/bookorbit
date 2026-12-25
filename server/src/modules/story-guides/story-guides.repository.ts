@@ -130,6 +130,24 @@ export interface StoryGuideBookSummary {
 export class StoryGuidesRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
+  async readingFile(bookId: number, fileId: number) {
+    const [row] = await this.db
+      .select({
+        id: bookFiles.id,
+        bookId: bookFiles.bookId,
+        format: bookFiles.format,
+        absolutePath: bookFiles.absolutePath,
+        ino: bookFiles.ino,
+        sizeBytes: bookFiles.sizeBytes,
+        mtime: bookFiles.mtime,
+        fileHash: bookFiles.fileHash,
+      })
+      .from(bookFiles)
+      .where(and(eq(bookFiles.id, fileId), eq(bookFiles.bookId, bookId), eq(bookFiles.role, 'content')))
+      .limit(1);
+    return row;
+  }
+
   async clearPrevious(): Promise<void> {
     await this.db.delete(storyGuidePrevious);
   }

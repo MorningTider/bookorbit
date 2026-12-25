@@ -54,12 +54,12 @@ export class BookFollowService {
     private readonly metadata: MetadataService,
   ) {}
 
-  async afterImport(bookId: number, sourceBookId: string, user: RequestUser) {
+  async afterImport(bookId: number, sourceBookId: string, user: RequestUser, autoEnabled = false) {
     requireFollowPermission(user);
     if (await this.repository.get(user.id, bookId)) return;
     const files = await this.repository.files(bookId);
     if (files.length !== 1) return;
-    await this.save(bookId, { fileId: files[0]!.id, sourceBookId, autoEnabled: false }, user);
+    await this.save(bookId, { fileId: files[0]!.id, sourceBookId, autoEnabled: false }, user, autoEnabled);
     await this.enqueue(bookId, 'check', user);
   }
 
@@ -84,7 +84,7 @@ export class BookFollowService {
     };
   }
 
-  async save(bookId: number, dto: BookFollowSettingsDto, user: RequestUser) {
+  async save(bookId: number, dto: BookFollowSettingsDto, user: RequestUser, activateAfterCheck?: boolean) {
     requireFollowPermission(user);
     const startedAt = Date.now();
     this.logger.log(
@@ -94,7 +94,7 @@ export class BookFollowService {
       await this.books.verifyBookAccess(bookId, user, 'editor');
       const file = await this.books.verifyFileAccess(dto.fileId, user);
       if (file.bookId !== bookId || file.format !== 'epub') throw new BadRequestException('请选择此书的 EPUB 文件');
-      if (dto.autoEnabled) libraryFilePolicy.assertWritable(file.libraryId, file.readOnly);
+      if (dto.autoEnabled || activateAfterCheck) libraryFilePolicy.assertWritable(file.libraryId, file.readOnly);
       const existing = await this.repository.get(user.id, bookId);
       const candidates = await this.repository.candidates(bookId);
       if (!candidates.some((candidate) => candidate.sourceBookId === dto.sourceBookId))
@@ -104,13 +104,14 @@ export class BookFollowService {
       const pending = target?.autoEnabled && target.statusOverride === null && !dto.resetBaseline ? target.availableChapters : 0;
       const canAuto = shouldScheduleFollow(target?.sourceStatus ?? 'unknown', override, true, pending);
       if (dto.autoEnabled && !canAuto) throw new BadRequestException('仅明确连载中的书籍可开启自动追更');
-      if (dto.autoEnabled) await this.policy.assertEnabled('fanqie');
+      if (dto.autoEnabled || activateAfterCheck) await this.policy.assertEnabled('fanqie');
       const saved = await this.repository.save(
         user.id,
         bookId,
         {
           fileId: dto.fileId,
           sourceBookId: dto.sourceBookId,
+          ...(activateAfterCheck === undefined ? {} : { activateAfterCheck }),
           statusOverride: override,
           autoEnabled:
             !libraryFilePolicy.isReadOnly(file.libraryId, file.readOnly) &&

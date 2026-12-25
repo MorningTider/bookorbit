@@ -59,6 +59,28 @@ export class AudiobookService {
     return (await this.loadManifestContext(bookId, user)).manifest;
   }
 
+  async getChapterNavigation(bookId: number, user: RequestUser, includePosition: boolean) {
+    const context = await this.loadManifestContext(bookId, user);
+    const row = includePosition ? await this.repo.findPlaybackState(user.id, bookId) : null;
+    const { manifest } = context;
+    if (!context.hasCompleteDurations && manifest.assets.length > 1) {
+      // A missing duration shifts all later track boundaries on the web reader's timeline.
+      return { manifest: { ...manifest, chapters: [] }, playback: null };
+    }
+    if (!manifest.chapters.length && context.hasCompleteDurations) {
+      let startMs = 0;
+      manifest.chapters = context.layout.tracks.map((file, sequence) => {
+        const asset = manifest.assets[sequence];
+        const title = basename(file.absolutePath).replace(/\.[^.]+$/, '');
+        const endMs = startMs + asset.durationMs!;
+        const chapter = { id: asset.assetId, title, sequence, assetId: asset.assetId, startMs, endMs, assetOffsetMs: 0 };
+        startMs = endMs;
+        return chapter;
+      });
+    }
+    return { manifest, playback: row ? this.playbackState(context, row) : null };
+  }
+
   async getAsset(bookId: number, assetId: string, user: RequestUser) {
     await this.bookService.verifyBookAccess(bookId, user);
     const row = await this.repo.findAsset(bookId, this.publicIdFromAssetId(assetId));

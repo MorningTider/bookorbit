@@ -31,6 +31,10 @@ describe.skipIf(!databaseUrl)('BookSourceJobRepository PostgreSQL integration', 
     await pool.query(migration);
     await pool.query(await readFile(new URL('../../db/migrations/0126_book-source-active-index.sql', import.meta.url), 'utf8'));
     await pool.query(await readFile(new URL('../../db/migrations/0127_import_duplicate_review.sql', import.meta.url), 'utf8'));
+    const autoFollow = await readFile(new URL('../../db/migrations/0185_follow_discovery_listening.sql', import.meta.url), 'utf8');
+    const jobChange = autoFollow.split('--> statement-breakpoint').find((line) => line.includes('ALTER TABLE "book_source_jobs"'));
+    if (!jobChange) throw new Error('Download job schema fixture not found');
+    await pool.query(jobChange);
     const uploadMigration = await readFile(new URL('../../db/migrations/0091_add_read_aloud_and_podcasts.sql', import.meta.url), 'utf8');
     const uploadTable = uploadMigration.match(/CREATE TABLE "upload_sessions" \([\s\S]*?\n\);/);
     if (!uploadTable) throw new Error('Upload session schema fixture not found');
@@ -66,6 +70,15 @@ describe.skipIf(!databaseUrl)('BookSourceJobRepository PostgreSQL integration', 
     await expect(repository.owned(a.id, 8)).rejects.toThrow('不存在');
     expect(await repository.list(8)).toEqual([]);
     await expect(repository.cancel(a.id, 8)).rejects.toThrow('不存在');
+  });
+  it('stores a follow opt-in through a retry and keeps default downloads separate by owner', async () => {
+    const id = '7290175791344651298';
+    const job = await repository.enqueue(7, 3, undefined, id, undefined, undefined, true);
+    expect(job.autoFollow).toBe(true);
+    expect((await repository.enqueue(8, 3, undefined, id)).autoFollow).toBe(false);
+    await expect(repository.enqueue(8, 3, undefined, id, undefined, undefined, true)).rejects.toThrow('已有下载任务');
+    await repository.cancel(job.id, 7);
+    expect((await repository.retry(job.id, 7)).autoFollow).toBe(true);
   });
   it('keeps equal book IDs from different sources separate and accepts the maximum namespaced identity', async () => {
     const [fanqie, qidian, rule] = await Promise.all([

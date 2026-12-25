@@ -32,6 +32,7 @@ export class BookSourceController {
   @Post('libraries/:id/sources/fanqie')
   @HttpCode(202)
   acquire(@Param('id', ParseIntPipe) id: number, @Body() dto: AcquireTomatoDto, @CurrentUser() user: RequestUser) {
+    if (dto.autoFollow) return this.jobs.enqueue(id, dto.folderId, dto.bookId, user, dto.importResolution, true);
     return dto.importResolution
       ? this.jobs.enqueue(id, dto.folderId, dto.bookId, user, dto.importResolution)
       : this.jobs.enqueue(id, dto.folderId, dto.bookId, user);

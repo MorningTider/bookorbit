@@ -21,13 +21,15 @@ export interface BookSourceAliasHint {
 export interface BookSourceAliasHints {
   hints: BookSourceAliasHint[];
 }
-export interface FanqieAcquisitionRequest {
+export interface ChapterAcquisitionRequest {
   bookId: string;
   folderId?: number;
   importResolution?: ImportResolution;
 }
 
-export type ChapterAcquisitionRequest = FanqieAcquisitionRequest;
+export interface FanqieAcquisitionRequest extends ChapterAcquisitionRequest {
+  autoFollow?: boolean;
+}
 
 export interface BookSourceStatus {
   github?: { enabled: boolean; configured: boolean; repositoryCount: number };
@@ -45,6 +47,7 @@ export interface BookSourceJobProgress {
   title?: string;
 }
 export interface BookSourceJob {
+  autoFollow?: boolean;
   id: number;
   libraryId: number;
   sourceBookId: string;

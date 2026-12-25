@@ -1,3 +1,4 @@
+import { RecoveryArchiveModule } from '../file-recovery/recovery-archive.module';
 import { PathModule } from '../path/path.module';
 import { Module } from '@nestjs/common';
 
@@ -26,6 +27,7 @@ import { BookMergeService } from './book-merge.service';
 
 @Module({
   imports: [
+    RecoveryArchiveModule,
     PathModule,
     BookModule,
     BookConsolidationModule,

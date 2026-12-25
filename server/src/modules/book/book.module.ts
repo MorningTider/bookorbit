@@ -1,3 +1,4 @@
+import { RecoveryArchiveModule } from '../file-recovery/recovery-archive.module';
 import { PathModule } from '../path/path.module';
 import { Module, forwardRef } from '@nestjs/common';
 import { SelfWriteRegistryModule } from '../../common/self-write-registry.module';
@@ -45,6 +46,7 @@ import { ReadingProgressService } from './reading-progress.service';
 
 @Module({
   imports: [
+    RecoveryArchiveModule,
     PathModule,
     forwardRef(() => LibraryModule),
     AudiobookChaptersModule,

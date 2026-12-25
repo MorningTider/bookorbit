@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ReadingSubscribeButton from '@/features/reading-subscriptions/ReadingSubscribeButton.vue'
 import { formatNumber } from '@/i18n/formatters'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronLeft, Pencil } from '@lucide/vue'
@@ -491,6 +492,7 @@ defineOptions({ name: 'SeriesDetailView' })
               <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                 <div class="min-w-0">
                   <h1 class="text-xl font-bold text-foreground">{{ seriesInfo.name }}</h1>
+                  <ReadingSubscribeButton v-if="seriesId" kind="series" :target-id="seriesId" />
                   <div class="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                     <span data-testid="series-unit-count">{{ seriesCountLabel }}</span>
                     <span v-if="visibleSeriesAuthors.length > 0">

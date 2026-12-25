@@ -12,6 +12,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RequestUser } from '../../common/types/request-user';
 import { AbsCatalogRepository } from './abs-catalog.repository';
 import { AudiobookService } from '../audiobook/audiobook.service';
+import { ReadingSessionService } from '../reading-session/reading-session.service';
+import { AbsMediaService } from './abs-media.service';
+import { absBasePath } from './abs-media.config';
+import { checkAudioTracks } from './abs-audio-check';
+import { AbsListeningRepository } from './abs-listening.repository';
 import { AbsCatalogService } from './abs-catalog.service';
 import { AbsPlayDto, AbsProgressDto, AbsSyncDto } from './abs-playback.dto';
 import { AbsPlaybackService } from './abs-playback.service';
@@ -70,15 +75,21 @@ async function fixture() {
   const catalog = {
     item: vi.fn().mockResolvedValue({ id: String(bookId), libraryId: '4', media: { metadata: { title: 'Moon' }, coverPath: '/api/items/91/cover' } }),
   };
+  const reading = { save: vi.fn().mockResolvedValue(undefined) };
+  const listening = { preference: vi.fn().mockResolvedValue(undefined), remember: vi.fn().mockResolvedValue(undefined) };
+  const media = { manifest: audio.getManifest, options: { basePath: '', transcodeEnabled: false } };
   const module = await Test.createTestingModule({
     providers: [
       AbsPlaybackService,
       { provide: AudiobookService, useValue: audio },
       { provide: AbsCatalogService, useValue: catalog },
       { provide: AbsCatalogRepository, useValue: {} },
+      { provide: ReadingSessionService, useValue: reading },
+      { provide: AbsListeningRepository, useValue: listening },
+      { provide: AbsMediaService, useValue: media },
     ],
   }).compile();
-  return { service: module.get(AbsPlaybackService), audio, manifest, progress };
+  return { service: module.get(AbsPlaybackService), audio, manifest, progress, reading, listening, media };
 }
 
 afterEach(() => {
@@ -108,6 +119,18 @@ describe('ABS direct playback', () => {
     expect(session.audioTracks).toEqual(item.media.tracks);
     expect(session.deviceInfo).not.toHaveProperty('token');
     await expect(service.play(bookId, listener, { forceTranscode: true })).rejects.toBeInstanceOf(UnsupportedMediaTypeException);
+  });
+
+  it('falls back to direct play for a Musiver transcode request only when all source MIME types are supported', async () => {
+    const { service } = await fixture();
+    const request = { forceTranscode: true, forceDirectPlay: false, supportedMimeTypes: ['audio/mpeg', 'audio/mp4', 'audio/m4b'] };
+    const session = await service.play(bookId, listener, request);
+    expect(session.transcoded).toBe(false);
+    expect(session.audioTracks[1].contentUrl).toBe('/api/items/91/file/105');
+    await expect(service.play(bookId, listener, { ...request, supportedMimeTypes: ['audio/mpeg'] })).rejects.toBeInstanceOf(
+      UnsupportedMediaTypeException,
+    );
+    await expect(service.play(bookId, listener, { ...request, supportedMimeTypes: [] })).rejects.toBeInstanceOf(UnsupportedMediaTypeException);
   });
 
   it('uses per-track chapters when the source has no chapter table', async () => {
@@ -191,6 +214,48 @@ describe('ABS direct playback', () => {
 });
 
 describe('ABS position validation', () => {
+  it('allows opaque subpaths and chooses progressive MP3 only for opted-in sessions', async () => {
+    const { service, media } = await fixture();
+    media.options.basePath = absBasePath('/books/api/v1/abs/');
+    expect(() => absBasePath('//external.invalid')).toThrow();
+    expect(() => absBasePath('/books/../admin')).toThrow();
+    const direct = await service.play(bookId, listener, { forceDirectPlay: true });
+    expect(direct.audioTracks[0]!.contentUrl).toBe('/books/api/v1/abs/api/items/91/file/103');
+    media.options.transcodeEnabled = true;
+    const mixed = await service.play(bookId, listener, { supportedMimeTypes: ['audio/mpeg'] });
+    expect(mixed.audioTracks[1]!.contentUrl).toBe(`/books/api/v1/abs/api/session/${mixed.id}/track/2`);
+    expect((await service.play(bookId, listener, { forceDirectPlay: true, supportedMimeTypes: ['audio/mpeg'] })).transcoded).toBe(false);
+  });
+
+  it('does not discard native progress when earlier durations cannot be read', async () => {
+    const { service, manifest, audio } = await fixture();
+    await service.updateProgress(bookId, listener, { currentTime: 15 });
+    manifest.assets[0]!.durationMs = null;
+    expect(await service.item(bookId, listener, true)).toMatchObject({ resumeUnavailable: true, userMediaProgress: null });
+    const session = await service.play(bookId, listener, {});
+    expect(session.resumeUnavailable).toBe(true);
+    await service.sync(session.id, listener, { currentTime: 1 }, true);
+    expect(audio.putPlaybackState).toHaveBeenCalledTimes(1);
+    await expect(service.updateProgress(bookId, listener, { currentTime: 0 })).rejects.toBeInstanceOf(ConflictException);
+    expect(await service.progress(bookId, listener)).toMatchObject({ resumeUnavailable: true });
+    manifest.assets[0]!.durationMs = 10125;
+    expect(await service.progress(bookId, listener)).toMatchObject({ currentTime: 15 });
+  });
+
+  it('finds missing episodes and duplicate numbers within each disc without changing playback order', () => {
+    const manifest = book();
+    const names = ['CD1/第10集.m4b', 'CD1/第2集.m4b', 'CD1/第2集 副本.m4b', 'CD2/第4集.m4b'];
+    const files = names.map((path, id) => ({ path, id }));
+    manifest.assets = files.map((row) => ({ ...manifest.assets[0]!, fileId: row.id }));
+    const report = checkAudioTracks(manifest, files, { sort: 'natural', limit: 1 });
+    expect(report).toMatchObject({
+      orderMatchesNatural: false,
+      missingRanges: [{ from: 3, to: 9 }],
+      duplicateCount: 1,
+      tracks: [{ episode: 2, naturalIndex: 1 }],
+    });
+    expect(checkAudioTracks(manifest, files, { sort: 'playback', limit: 1 }).tracks[0]?.episode).toBe(10);
+  });
   it('round trips seeks near all asset boundaries, clamping only within native rounding tolerance', () => {
     const timeline = playbackTimeline(book());
     for (const time of [0, 0.001, 10.124, 10.125, 10.126, 29.999, 30]) {

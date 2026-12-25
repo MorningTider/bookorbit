@@ -8,6 +8,9 @@ import { Button } from '@/components/ui/button'
 import ImportReviewDialog from '@/features/import-review/ImportReviewDialog.vue'
 import ImportReviewQueue from '@/features/import-review/ImportReviewQueue.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import SourceFilterBar from './components/SourceFilterBar.vue'
+import SourceHealthCheck from './components/SourceHealthCheck.vue'
+import SourceCatalogPreview from './components/SourceCatalogPreview.vue'
 import SourceBookPreview from './SourceBookPreview.vue'
 import SourceBookTitle from './components/SourceBookTitle.vue'
 import ChapterRuleManager from './ChapterRuleManager.vue'
@@ -24,6 +27,17 @@ function taskSource(source?: string) {
   return source === 'qidian' ? t('chapterSources.qidian') : !source || source === 'fanqie' ? t('chapterSources.fanqie') : source
 }
 const {
+  filters,
+  resetFilters,
+  author,
+  searchAuthor,
+  backToResults,
+  hasCandidates,
+  canAutoFollow,
+  autoFollow,
+  moreOffset,
+  continued,
+  moreFanqie,
   canRemove,
   checkImported,
   checkingImports,
@@ -135,6 +149,7 @@ const customSourceChoices = computed(() => customSources.value.map((item) => ({ 
       }}</span>
       <span v-if="githubEnabled" class="rounded-full bg-muted px-3 py-1 text-xs">GitHub</span>
     </div>
+    <SourceHealthCheck v-if="canAcquire" />
     <p v-if="!configured && canAcquire" role="status" class="text-sm text-muted-foreground">{{ t('chapterSources.downloaderUnavailable') }}</p>
     <p v-if="!fanqieEnabled" role="status" class="text-sm text-muted-foreground">{{ t('chapterSources.enableProvider') }}</p>
     <label v-if="canAcquire" class="flex flex-wrap items-center gap-2 text-sm">
@@ -204,8 +219,33 @@ const customSourceChoices = computed(() => customSources.value.map((item) => ({ 
         {{ t('chapterSources.results') }}
         <span v-if="results.length + githubResults.length" class="text-muted-foreground">({{ results.length + githubResults.length }})</span>
       </h2>
+      <div v-if="author" class="flex flex-wrap items-center gap-2 text-sm">
+        <strong>{{ t('sourceDiscovery.works', { name: author }) }}</strong>
+        <span class="text-muted-foreground">{{ t('sourceDiscovery.authorHint') }}</span>
+        <Button variant="link" type="button" :disabled="isSearching" @click="backToResults">{{ t('sourceDiscovery.back') }}</Button>
+      </div>
+      <SourceFilterBar
+        v-if="hasSearched"
+        v-model="filters"
+        :sources="enabledSources"
+        :github="githubEnabled"
+        :can-check="!!libraryId && !checkingImports && !importCheckError"
+        @reset="resetFilters"
+      />
+      <p v-if="hasCandidates && !isSearching && !checkingImports && !results.length && !githubResults.length" class="text-sm text-muted-foreground">
+        {{ t('sourceDiscovery.noMatches') }}
+      </p>
       <p
-        v-if="hasSearched && !isSearching && !results.length && !githubResults.length && !providerErrors.length && !aliasHints.length && !error"
+        v-if="
+          hasSearched &&
+          !isSearching &&
+          !hasCandidates &&
+          !results.length &&
+          !githubResults.length &&
+          !providerErrors.length &&
+          !aliasHints.length &&
+          !error
+        "
         class="text-sm text-muted-foreground"
       >
         {{ t('chapterSources.noResults') }}
@@ -228,7 +268,22 @@ const customSourceChoices = computed(() => customSources.value.map((item) => ({ 
             :query="searchedTitle"
             :featured="book.provider === 'fanqie' && book.providerId === featuredId"
             :library-match="existingMatch(book)"
+            :show-author-action="true"
+            @author="searchAuthor"
           />
+          <SourceCatalogPreview v-if="canAcquire" :book="book" />
+          <label v-if="book.provider === 'fanqie' && canAutoFollow && book.fanqie?.status !== 'completed'" class="flex items-start gap-2 text-sm">
+            <input
+              v-model="autoFollow[book.providerId]"
+              type="checkbox"
+              class="mt-1 accent-primary"
+              :disabled="pendingId !== null || !canDownload(book)"
+            />
+            <span
+              >{{ t('sourceDiscovery.autoFollow')
+              }}<span class="block text-xs text-muted-foreground">{{ t('sourceDiscovery.followHint') }}</span></span
+            >
+          </label>
           <Button v-if="canAcquire" :disabled="!canDownload(book) || !libraryId || pendingId !== null || checkingImports" @click="acquire(book)">{{
             t(book.provider === 'qidian' ? 'chapterSources.acquirePublic' : 'chapterSources.acquire')
           }}</Button>
@@ -238,6 +293,10 @@ const customSourceChoices = computed(() => customSources.value.map((item) => ({ 
             <span class="rounded-full bg-muted px-2 py-1">GitHub · {{ book.repositoryLabel }}</span
             ><span>{{ book.format.toUpperCase() }} · {{ fileSize(book.sizeBytes) }}</span>
           </div>
+          <RouterLink v-if="existingMatch(book)" :to="'/book/' + existingMatch(book)?.bookId" class="text-sm font-medium text-primary hover:underline"
+            >{{ t(existingMatch(book)?.exact ? 'importReview.inLibrary' : 'importReview.possiblyInLibrary') }} ·
+            {{ existingMatch(book)?.libraryName }}</RouterLink
+          >
           <SourceBookTitle :book="book" class="font-medium" />
           <p class="break-all text-xs text-muted-foreground">{{ book.repository }} / {{ book.path }}</p>
           <Button v-if="canAcquire" :disabled="!canDownloadGithub(book) || pendingId !== null" @click="acquireGithub(book)">{{
@@ -245,6 +304,15 @@ const customSourceChoices = computed(() => customSources.value.map((item) => ({ 
           }}</Button>
         </li>
       </ul>
+      <Button
+        v-if="moreOffset && (filters.provider === 'all' || filters.provider === 'fanqie')"
+        type="button"
+        variant="outline"
+        :disabled="isSearching"
+        @click="moreFanqie"
+        >{{ t('sourceDiscovery.more') }}</Button
+      >
+      <p v-else-if="continued && !moreOffset" class="text-sm text-muted-foreground">{{ t('sourceDiscovery.end') }}</p>
       <Button v-if="githubPaged" type="button" variant="outline" :disabled="isSearching" @click="firstGithub">{{
         t('githubSources.firstResults')
       }}</Button>
@@ -355,6 +423,7 @@ const customSourceChoices = computed(() => customSources.value.map((item) => ({ 
                   </p>
                   <p v-else-if="job.status === 'completed'" class="text-xs text-muted-foreground">100%</p>
                 </div>
+                <p v-if="job.autoFollow" class="mt-1 text-xs text-muted-foreground">{{ t('sourceDiscovery.followRequested') }}</p>
                 <p v-if="job.error" class="mt-2 max-w-sm break-words text-destructive">
                   {{ job.source === 'github' ? githubSourceError(job.error) : job.error }}
                 </p>

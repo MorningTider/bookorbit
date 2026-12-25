@@ -8,7 +8,6 @@ import { RuleChapterSource } from './rule-chapter-source';
 import type { BookSourceStatus, BookSourceJobProgress, ImportResolution } from '@bookorbit/types';
 import { BadRequestException, Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { Readable } from 'node:stream';
 import { bookSourceConfig } from '../../config/config';
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -101,14 +100,15 @@ export class BookSourceService {
     await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
     folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
     const adapter = new RuleChapterSource(await this.rules.get(key!));
-    const file = await this.chapters.download(adapter, bookId!, signal, onProgress);
-    signal.throwIfAborted();
-    await beforeImport?.(file.title);
-    await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
-    folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
-    return this.upload.upload(libraryId, folderId, this.validator.sanitizeFilename(`${file.title}.epub`), Readable.from([file.content]), user, {
-      ...(importResolution ? { resolution: importResolution } : {}),
-      origin: { provider: adapter.key, id: bookId! },
+    return this.chapters.withDownload(adapter, bookId!, signal, onProgress, async (path, title) => {
+      signal.throwIfAborted();
+      await beforeImport?.(title);
+      await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
+      folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
+      return this.upload.upload(libraryId, folderId, this.validator.sanitizeFilename(`${title}.epub`), createReadStream(path), user, {
+        ...(importResolution ? { resolution: importResolution } : {}),
+        origin: { provider: adapter.key, id: bookId! },
+      });
     });
   }
 
@@ -126,14 +126,15 @@ export class BookSourceService {
     qidianBookId(bookId);
     await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
     folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
-    const file = await this.chapters.download(this.qidian, bookId, signal, onProgress);
-    signal.throwIfAborted();
-    await beforeImport?.(file.title);
-    await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
-    folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
-    return this.upload.upload(libraryId, folderId, this.validator.sanitizeFilename(`${file.title}.epub`), Readable.from([file.content]), user, {
-      ...(importResolution ? { resolution: importResolution } : {}),
-      origin: { provider: 'qidian', id: bookId },
+    return this.chapters.withDownload(this.qidian, bookId, signal, onProgress, async (path, title) => {
+      signal.throwIfAborted();
+      await beforeImport?.(title);
+      await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
+      folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
+      return this.upload.upload(libraryId, folderId, this.validator.sanitizeFilename(`${title}.epub`), createReadStream(path), user, {
+        ...(importResolution ? { resolution: importResolution } : {}),
+        origin: { provider: 'qidian', id: bookId },
+      });
     });
   }
 
@@ -146,6 +147,7 @@ export class BookSourceService {
     beforeImport?: (title: string) => Promise<void>,
     onProgress?: (progress: BookSourceJobProgress) => void,
     importResolution?: ImportResolution,
+    autoFollow = false,
   ) {
     await this.downloadPolicy.assertEnabled('fanqie');
     tomatoBookId(bookId);
@@ -154,37 +156,41 @@ export class BookSourceService {
     const startedAt = Date.now();
     this.logger.log(`[book_source.acquire] [start] userId=${user.id} libraryId=${libraryId} bookId=${bookId} - acquisition started`);
     try {
-      const file = await this.tomato.download(bookId, signal, onProgress);
-      signal.throwIfAborted();
-      await beforeImport?.(file.title);
-      await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
-      folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
-      const result = await this.upload.upload(
-        libraryId,
-        folderId,
-        this.validator.sanitizeFilename(`${file.title}.epub`),
-        Readable.from([file.content]),
-        user,
-        { ...(importResolution ? { resolution: importResolution } : {}), origin: { provider: 'fanqie', id: bookId } },
-      );
-      if (this.follows) {
-        try {
-          await this.follows.afterImport(result.bookId, bookId, user);
-        } catch (error) {
-          this.logger.warn(
-            `[book_follow.initialize] [fail] bookId=${result.bookId} userId=${user.id} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - book imported but initial catalogue check was not queued`,
-          );
-        }
-      }
+      const result = await this.tomato.withDownload(bookId, signal, onProgress, async (path, title) => {
+        signal.throwIfAborted();
+        await beforeImport?.(title);
+        await this.libraries.verifyAccessLevel(user, libraryId, 'editor');
+        folderId = resolveSourceFolder(await this.libraries.findOne(libraryId), folderId);
+        return this.upload.upload(libraryId, folderId, this.validator.sanitizeFilename(`${title}.epub`), createReadStream(path), user, {
+          ...(importResolution ? { resolution: importResolution } : {}),
+          origin: { provider: 'fanqie', id: bookId },
+        });
+      });
+      const initialized = await this.initializeFollow(result.bookId, bookId, user, autoFollow);
       this.logger.log(
         `[book_source.acquire] [end] userId=${user.id} libraryId=${libraryId} bookId=${bookId} durationMs=${Date.now() - startedAt} importedBookId=${result.bookId} - acquisition imported`,
       );
-      return result;
+      return autoFollow && !initialized ? { ...result, followFailed: true } : result;
     } catch (error) {
       this.logger.warn(
         `[book_source.acquire] [fail] userId=${user.id} libraryId=${libraryId} bookId=${bookId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - acquisition failed`,
       );
       throw error;
+    }
+  }
+
+  async initializeFollow(bookId: number, sourceBookId: string, user: RequestUser, autoFollow: boolean) {
+    if (!this.follows) return false;
+    const startedAt = Date.now();
+    try {
+      if (autoFollow) await this.follows.afterImport(bookId, sourceBookId, user, true);
+      else await this.follows.afterImport(bookId, sourceBookId, user);
+      return true;
+    } catch (error) {
+      this.logger.warn(
+        `[book_follow.initialize] [fail] bookId=${bookId} userId=${user.id} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - book imported but initial catalogue check was not queued`,
+      );
+      return false;
     }
   }
 }

@@ -42,6 +42,15 @@ export function systemNotificationCopy(
   const titleOnly = (key: string): SystemNotificationCopy => ({ title: t(`${KEY}.${key}`), message: notification.message })
 
   switch (notification.type) {
+    case NotificationType.ReadingSubscription:
+    case NotificationType.ReadingSubscriptionFailure: {
+      const kind = text(meta, 'kind')
+      if (!kind || !['newBooks', 'updates', 'completions', 'failures', 'digest'].includes(kind)) return null
+      const copy = titleOnly(`readingSubscriptions.${kind}`)
+      if (kind === 'digest' && ['added', 'updates', 'completions', 'failures'].every((key) => count(meta, key) !== null))
+        copy.message = t('notifications.readingSubscriptions.summary', meta)
+      return copy
+    }
     case NotificationType.ScanCompleted:
       return scanCompleted(meta, t)
     case NotificationType.ScanFailed:

@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { DB } from '../../db/db.module';
 import * as schema from '../../db/schema';
 import { BookFollowRepository } from './book-follow.repository';
@@ -25,8 +26,34 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
       'CREATE TABLE users(id integer PRIMARY KEY, username text NOT NULL); CREATE TABLE books(id integer PRIMARY KEY); CREATE TABLE book_files(id integer PRIMARY KEY); CREATE TABLE tags(id serial PRIMARY KEY, name varchar(200) NOT NULL UNIQUE); CREATE TABLE book_tags(book_id integer NOT NULL, tag_id integer NOT NULL, PRIMARY KEY(book_id,tag_id))',
     );
     await pool.query("INSERT INTO books VALUES(10); INSERT INTO tags(name) VALUES('手动标签'); INSERT INTO book_tags SELECT 10,id FROM tags");
-    await pool.query(await readFile(new URL('../../db/migrations/0138_book_follow.sql', import.meta.url), 'utf8'));
+    await pool.query(await readFile(join(__dirname, '../../db/migrations/0138_book_follow.sql'), 'utf8'));
+    await pool.query(`
+      INSERT INTO users VALUES(1,'one'),(2,'two');
+      INSERT INTO book_files VALUES(20);
+      INSERT INTO book_follows(user_id,book_id,file_id,provider,source_book_id,source_status,auto_enabled,next_check_at,chapters,review_reason) VALUES
+        (1,10,20,'fanqie','1234567890123456','ongoing',true,'2026-01-01 12:00:00+00','[{"id":"old"}]',null),
+        (2,10,20,'fanqie','1234567890123456','ongoing',false,null,'[{"id":"paused"}]','chapter-changed');
+      INSERT INTO book_follow_jobs(follow_id,user_id,book_id,operation,status,error) VALUES(2,2,10,'automatic','needs-you','chapter-changed');
+    `);
+    const extension = await readFile(join(__dirname, '../../db/migrations/0185_follow_discovery_listening.sql'), 'utf8');
+    for (const statement of extension.split('--> statement-breakpoint')) {
+      if (/\b(?:TABLE|ON) "book_follow(?:s|_jobs)"/.test(statement)) await pool.query(statement);
+    }
     expect((await pool.query('SELECT origin FROM book_tags')).rows[0].origin).toBe('manual');
+    const migrated = (await pool.query('SELECT * FROM book_follows ORDER BY user_id')).rows;
+    expect(migrated).toMatchObject([
+      {
+        auto_enabled: true,
+        interval_hours: 6,
+        activate_after_check: false,
+        next_check_at: new Date('2026-01-01T12:00:00Z'),
+        chapters: [{ id: 'old' }],
+      },
+      { auto_enabled: false, interval_hours: 6, next_check_at: null, review_reason: 'chapter-changed', chapters: [{ id: 'paused' }] },
+    ]);
+    expect((await pool.query('SELECT * FROM book_follow_jobs')).rows).toMatchObject([
+      { user_id: 2, status: 'needs-you', error: 'chapter-changed', result: null, ended_at: null, first_added_href: null },
+    ]);
     const module = await Test.createTestingModule({
       providers: [
         BookFollowRepository,

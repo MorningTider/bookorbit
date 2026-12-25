@@ -105,6 +105,10 @@ import { AccountActivityModule } from './modules/account-activity/account-activi
 import { SharedReadingInsightsModule } from './modules/shared-reading-insights/shared-reading-insights.module';
 import { BookDuplicatesModule } from './modules/book-duplicates/book-duplicates.module';
 import { BookGenerationModule } from './modules/book-generation/book-generation.module';
+import { ReadingSubscriptionsModule } from './modules/reading-subscriptions/reading-subscriptions.module';
+import { ReadingBridgeModule } from './modules/reading-bridge/reading-bridge.module';
+import { LibraryCareModule } from './modules/library-care/library-care.module';
+import { FileRecoveryModule } from './modules/file-recovery/file-recovery.module';
 import { MaintenanceModule } from './modules/maintenance/maintenance.module';
 import { BookLinkModule } from './modules/book-link/book-link.module';
 import { BookMergeModule } from './modules/book-merge/book-merge.module';
@@ -245,6 +249,10 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     AccountActivityModule,
     SharedReadingInsightsModule,
     BookDuplicatesModule,
+    ReadingSubscriptionsModule,
+    ReadingBridgeModule,
+    LibraryCareModule,
+    FileRecoveryModule,
     MaintenanceModule,
     BookMoveModule,
     BookMergeModule,

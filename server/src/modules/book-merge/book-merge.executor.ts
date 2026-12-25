@@ -1,6 +1,4 @@
-import { libraryIdsOf } from './book-merge.planner';
-import { PathService } from '../path/path.service';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { stat, unlink } from 'fs/promises';
 import { dirname } from 'path';
 
@@ -14,8 +12,10 @@ import type { BookMergeJobMove } from '../../db/schema';
 import { BookConsolidationService, type ConsolidateResult, type FileRowUpdate } from '../book-consolidation/book-consolidation.service';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
 import type { BookCoverSlotRow } from '../book-cover-store/book-cover-store.repository';
+import { RecoveryArchiveService } from '../file-recovery/recovery-archive.service';
 import { FileRenameService } from '../file-write/file-rename.service';
-import type { MergeExecutionPlan, MergeStep } from './book-merge.planner';
+import { PathService } from '../path/path.service';
+import { libraryIdsOf, type MergeExecutionPlan, type MergeStep } from './book-merge.planner';
 import { BookMergeRepository, type MergeJobRow } from './book-merge.repository';
 
 const MERGE_EVENT = 'book_merge';
@@ -98,6 +98,7 @@ export class BookMergeExecutor {
     private readonly selfWrites: SelfWriteRegistry,
     private readonly coverStore: BookCoverStore,
     private readonly fileRename: FileRenameService,
+    @Optional() private readonly recovery?: RecoveryArchiveService,
   ) {}
 
   async run(job: MergeJobRow, plan: MergeExecutionPlan, onProgress: (change: MergeProgress) => void): Promise<MergeRunResult> {
@@ -177,6 +178,12 @@ export class BookMergeExecutor {
         }));
         await this.repository.updateJob(job.id, { plan: { ...(job.plan as object), coverSlots: storedSlots } });
 
+        // Using a source's folder as the destination can move the kept book's own files.
+        await this.recovery?.save(
+          job.requestedByUserId,
+          'merge',
+          step.moves.map((move) => move.from),
+        );
         const stats = await this.moveFiles(job.id, step, journal, onBytes, (bytes) => {
           bytesDone += bytes;
         });

@@ -42,6 +42,7 @@ describe('EmailTransportService', () => {
     service.buildTransporter({
       host: 'smtp.test.com',
       port: 465,
+      timeoutMs: 10_000,
       auth: false,
       ssl: false,
       startTls: false,
@@ -52,6 +53,10 @@ describe('EmailTransportService', () => {
       expect.objectContaining({
         port: 465,
         secure: true,
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 10_000,
+        dnsTimeout: 10_000,
       }),
     );
   });

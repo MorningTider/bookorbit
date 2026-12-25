@@ -32,6 +32,7 @@ export class BookSourceJobRepository {
     sourceBookId: string,
     importResolution?: ImportResolution,
     sourceFile?: GithubSourceFile,
+    autoFollow = false,
   ) {
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(192834, ${userId})`);
@@ -47,7 +48,10 @@ export class BookSourceJobRepository {
           ),
         )
         .limit(1);
-      if (existing) return existing;
+      if (existing) {
+        if (autoFollow && !existing.autoFollow) throw new ConflictException('此书已有下载任务，请在入库后开启追更');
+        return existing;
+      }
       const [{ count }] = await tx
         .select({ count: sql<number>`count(*)::int` })
         .from(jobs)
@@ -60,6 +64,7 @@ export class BookSourceJobRepository {
           libraryId,
           folderId,
           sourceBookId,
+          autoFollow,
           ...(importResolution ? { importResolution } : {}),
           ...(sourceFile ? { sourceFile, title: sourceFile.title.slice(0, 200) } : {}),
         })
@@ -171,7 +176,19 @@ export class BookSourceJobRepository {
 
   async reconcileReviews() {
     const reviews = schema.bookImportReviews;
-    await this.db
+    const reviewed = this.db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .innerJoin(reviews, and(eq(jobs.reviewId, reviews.id), eq(jobs.userId, reviews.userId), eq(jobs.libraryId, reviews.libraryId)))
+      .where(
+        and(
+          eq(jobs.status, 'awaiting_choice'),
+          or(inArray(reviews.status, ['completed', 'cancelled', 'expired']), and(eq(reviews.status, 'pending'), lt(reviews.expiresAt, new Date()))),
+        ),
+      )
+      .orderBy(asc(jobs.id))
+      .limit(20);
+    return this.db
       .update(jobs)
       .set({
         status: sql`case when ${reviews.status}='completed' then 'completed' when ${reviews.status}='cancelled' then 'cancelled' else 'failed' end`,
@@ -185,10 +202,28 @@ export class BookSourceJobRepository {
       .where(
         and(
           eq(jobs.status, 'awaiting_choice'),
+          inArray(jobs.id, reviewed),
           eq(jobs.reviewId, reviews.id),
+          eq(jobs.userId, reviews.userId),
+          eq(jobs.libraryId, reviews.libraryId),
           or(inArray(reviews.status, ['completed', 'cancelled', 'expired']), and(eq(reviews.status, 'pending'), lt(reviews.expiresAt, new Date()))),
         ),
-      );
+      )
+      .returning({
+        id: jobs.id,
+        userId: jobs.userId,
+        sourceBookId: jobs.sourceBookId,
+        resultBookId: jobs.resultBookId,
+        status: jobs.status,
+        autoFollow: jobs.autoFollow,
+      });
+  }
+
+  async followWarning(id: number, userId: number) {
+    await this.db
+      .update(jobs)
+      .set({ error: '已入库，自动追更设置失败，请在书籍详情核对' })
+      .where(and(eq(jobs.id, id), eq(jobs.userId, userId), eq(jobs.status, 'completed'), eq(jobs.autoFollow, true)));
   }
 
   async claim(workerId: string) {

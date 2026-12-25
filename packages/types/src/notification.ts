@@ -1,4 +1,6 @@
 export const NotificationType = {
+  ReadingSubscription: "reading_subscription",
+  ReadingSubscriptionFailure: "reading_subscription_failure",
   ScanCompleted: "scan_completed",
   ScanFailed: "scan_failed",
   BooksUnavailable: "books_unavailable",
@@ -63,6 +65,7 @@ export const NotificationSeverity = {
 export type NotificationSeverity = (typeof NotificationSeverity)[keyof typeof NotificationSeverity];
 
 export const NOTIFICATION_CATEGORY_IDS = [
+  "readingSubscriptions",
   "scanning",
   "metadata",
   "bookDock",
@@ -92,6 +95,8 @@ export interface NotificationTypeMeta {
  * what let `bulk_rename_failed` render as a success for as long as it did.
  */
 export const NOTIFICATION_TYPE_META: Record<NotificationType, NotificationTypeMeta> = {
+  [NotificationType.ReadingSubscription]: { category: "readingSubscriptions", severity: "success" },
+  [NotificationType.ReadingSubscriptionFailure]: { category: "readingSubscriptions", severity: "warning" },
   [NotificationType.ScanCompleted]: { category: "scanning", severity: "success" },
   [NotificationType.ScanFailed]: { category: "scanning", severity: "error" },
   [NotificationType.BooksUnavailable]: { category: "scanning", severity: "warning" },

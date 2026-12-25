@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { AuthorDetail } from '@bookorbit/types'
 import AuthorHeader from './AuthorHeader.vue'
+vi.mock('@/features/reading-subscriptions/ReadingSubscribeButton.vue', () => ({ default: { template: '<span/>' } }))
 
 const author: AuthorDetail = {
   id: 7,

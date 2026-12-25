@@ -87,6 +87,20 @@ function liveResponse(runId = 'run-9') {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('preview', () => {
+  it('ignores late previews and abort errors when reopening a move', async () => {
+    const move = useMoveToLibrary()
+    fetchMovePreview.mockRejectedValueOnce(new Error('cancelled'))
+    const aborted = move.loadPreview(SELECTION, 2, 22)
+    move.reset()
+    expect(await aborted).toBeNull()
+    expect(move.previewError.value).toBeNull()
+    fetchMovePreview.mockResolvedValueOnce(makePreview())
+    const late = move.loadPreview(SELECTION, 2, 22)
+    move.reset()
+    expect(await late).toBeNull()
+    expect(move.preview.value).toBeNull()
+  })
+
   it('stores the preview result', async () => {
     const preview = makePreview()
     fetchMovePreview.mockResolvedValue(preview)

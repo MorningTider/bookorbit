@@ -1,9 +1,10 @@
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Permission } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
+import { useAuth } from '@/features/auth/composables/useAuth'
 import { useCommandPalette } from '@/features/command-palette/composables/useCommandPalette'
 import { useLibraryUploadEvents } from '@/features/library/composables/useLibraryUploadEvents'
 import { useNotifications } from '@/features/notifications/composables/useNotifications'
@@ -16,7 +17,8 @@ export function useShellServices() {
   const { t } = useI18n()
   const route = useRoute()
   const { hasPermission, isDemoRestrictedAccount } = usePermissions()
-  const { subscribe: subscribeNotifications } = useNotifications()
+  const { user } = useAuth()
+  const { subscribe: subscribeNotifications, disconnect: disconnectNotifications } = useNotifications()
   const { onLibraryUploadCompleted } = useLibraryUploadEvents()
   const { isOpen, openPalette } = useCommandPalette()
 
@@ -48,7 +50,14 @@ export function useShellServices() {
 
   onMounted(() => {
     window.addEventListener('keydown', handleGlobalKeydown)
-    if (hasPermission(Permission.NotificationAccess) && !isDemoRestrictedAccount.value) subscribeNotifications()
+    watch(
+      () => (hasPermission(Permission.NotificationAccess) && !isDemoRestrictedAccount.value ? user.value?.id : undefined),
+      (userId) => {
+        if (userId) subscribeNotifications(userId)
+        else disconnectNotifications()
+      },
+      { immediate: true, flush: 'sync' },
+    )
   })
 
   onUnmounted(() => {

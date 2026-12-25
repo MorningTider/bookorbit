@@ -25,10 +25,15 @@ import { UploadModule } from '../upload/upload.module';
 import { TomatoRuntimeService } from './tomato-runtime.service';
 import { BookSourceService } from './book-source.service';
 import { BookSourceController } from './book-source.controller';
+import { SourceDiscoveryController } from './source-discovery.controller';
+import { SourceDiscoveryService } from './source-discovery.service';
 import { BookModule } from '../book/book.module';
 import { MetadataModule } from '../metadata/metadata.module';
 import { JobsModule } from '../jobs/jobs.module';
 import { BookFollowController } from './book-follow.controller';
+import { BookFollowCenterController } from './book-follow-center.controller';
+import { BookFollowCenterService } from './book-follow-center.service';
+import { BookFollowCenterRepository } from './book-follow-center.repository';
 import { BookFollowRepository } from './book-follow.repository';
 import { BookFollowService } from './book-follow.service';
 import { BookFollowWorker } from './book-follow-worker.service';
@@ -39,15 +44,19 @@ import { FanqieFollowCatalog } from './fanqie-follow-catalog';
   imports: [ImportReviewModule, LibraryModule, UploadModule, AuthModule, MetadataPreferencesModule, BookModule, MetadataModule, JobsModule],
   controllers: [
     BookSourceController,
+    SourceDiscoveryController,
     ChapterRulesController,
     GithubSourceConfigController,
     GithubSourceSearchController,
     BookFollowController,
+    BookFollowCenterController,
     BookSourceAliasController,
     BookSerializationController,
   ],
   providers: [
     BookFollowRepository,
+    BookFollowCenterRepository,
+    BookFollowCenterService,
     BookFollowService,
     BookFollowWorker,
     BookFollowJobSource,
@@ -61,6 +70,7 @@ import { FanqieFollowCatalog } from './fanqie-follow-catalog';
     QidianChapterSource,
     TomatoRuntimeService,
     BookSourceService,
+    SourceDiscoveryService,
     BookSourceJobRepository,
     BookSourceJobService,
     BookSourceBulkService,

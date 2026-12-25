@@ -1,3 +1,4 @@
+import type { ImportClassificationRule } from "./import-classification";
 import type { RegexMetadataConfig } from "./regex-metadata";
 import type { LibraryLastScan } from "./scanner";
 
@@ -51,6 +52,7 @@ export interface Library {
   autoScanCronExpression?: string | null;
   metadataPrecedence: string[];
   regexMetadata?: RegexMetadataConfig | null;
+  importClassification?: ImportClassificationRule[] | null;
   formatPriority: string[];
   allowedFormats: string[];
   organizationMode: OrganizationMode;

@@ -121,6 +121,40 @@ describe('Fanqie background acquisition', () => {
       ),
     )
   })
+  it('opts into follow only for the selected Fanqie download', async () => {
+    const { model, wrapper } = harness()
+    await model.load()
+    model.autoFollow.value[candidate.providerId] = true
+    await model.acquire(candidate)
+    await model.acquire({ ...candidate, fanqie: { status: 'completed' } })
+    const calls = mocks.api.mock.calls
+      .filter(([url]) => String(url).includes('/sources/fanqie'))
+      .map(([, request]) => JSON.parse(String(request?.body)))
+    expect(calls).toEqual([
+      { bookId: candidate.providerId, folderId: 31, autoFollow: true },
+      { bookId: candidate.providerId, folderId: 31 },
+    ])
+    wrapper.unmount()
+  })
+  it('searches by author, stops repeated continuation pages and returns to the original query', async () => {
+    const { model, wrapper } = harness()
+    await model.load()
+    model.title.value = '测试小说'
+    await model.search()
+    await model.searchAuthor('作者')
+    expect(mocks.search).toHaveBeenLastCalledWith(expect.objectContaining({ author: '作者', sourceBrowse: true }))
+    model.moreOffset.value = 10
+    mocks.api.mockResolvedValueOnce(Response.json({ items: [candidate], nextOffset: 20 }))
+    await model.moreFanqie()
+    expect(model.moreOffset.value).toBe(20)
+    mocks.api.mockResolvedValueOnce(Response.json({ items: [candidate], nextOffset: 30 }))
+    await model.moreFanqie()
+    expect(model.moreOffset.value).toBeNull()
+    expect(model.results.value).toHaveLength(1)
+    await model.backToResults()
+    expect(mocks.search).toHaveBeenLastCalledWith(expect.objectContaining({ title: '测试小说' }))
+    wrapper.unmount()
+  })
   it('uses an exact Fanqie ID for lookup and keeps the original identity for download', async () => {
     const { model, wrapper } = harness()
     await model.load()

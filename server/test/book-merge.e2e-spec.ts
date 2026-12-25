@@ -15,7 +15,7 @@ import { pipeline } from 'stream/promises';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { Logger } from '@nestjs/common';
 
-import type { BookMergeJob, BookMergeJobEvent, BookMergePreviewResponse } from '@bookorbit/types';
+import type { BookMergeJob, BookMergeJobEvent, BookMergePreviewResponse, RecoveryPage } from '@bookorbit/types';
 import { BOOK_LINK_MAX_MEMBERS, Permission } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../src/common/utils/log-sanitize.utils';
@@ -78,7 +78,7 @@ describe('Book merge (e2e)', () => {
       if (entry.kind === 'epub') await createEpubFixture(library.folderPath, rel, { title: entry.title });
       else await createPdfFixture(library.folderPath, rel, entry.title);
     }
-    await triggerAndWaitForLibraryScan(ctx, library.libraryId);
+    await triggerAndWaitForLibraryScan(ctx, library.libraryId, entries.length > 6 ? 105_000 : 45_000);
     const ids: number[] = [];
     for (const entry of entries) ids.push((await locateBookFileByRelPath(ctx, library.libraryId, join(entry.folder, entry.file))).bookId);
     return { library, ids };
@@ -113,6 +113,44 @@ describe('Book merge (e2e)', () => {
     expect(started.status).toBe(202);
     return { preview: previewed.body, job: await waitForJob(token, started.body.jobId!) };
   }
+
+  it.each(['source', 'kept'])(
+    'retains an opted-in merge %s file and restores its bytes without splitting the merged record',
+    async (moving) => {
+      const {
+        library,
+        ids: [targetBookId, sourceId],
+      } = await libraryWithBooks([
+        { folder: 'Primary', file: 'Main.epub', kind: 'epub', title: 'Main' },
+        { folder: 'Scan', file: 'File.pdf', kind: 'pdf', title: 'Scan' },
+      ]);
+      const originalBookId = moving === 'kept' ? targetBookId : sourceId;
+      const destinationBookId = moving === 'kept' ? sourceId : targetBookId;
+      const original = moving === 'kept' ? join(library.folderPath, 'Primary', 'Main.epub') : join(library.folderPath, 'Scan', 'File.pdf');
+      const content = await readFile(original);
+      const url = '/api/v1/maintenance/recovery';
+      const headers = authHeader(ctx.adminToken);
+      const configure = (enabled: boolean) => ctx.app.inject({ method: 'PUT', url: url + '/preferences', headers, payload: { enabled } });
+      expect((await configure(true)).statusCode).toBe(200);
+      try {
+        const { job } = await previewAndMerge(ctx.adminToken, { targetBookId, sourceBookIds: [sourceId], destinationBookId });
+        expect(job.status, JSON.stringify(job)).toBe('done');
+        expect(await exists(original)).toBe(false);
+        const page = await ctx.app.inject({ method: 'GET', url, headers });
+        expect(page.statusCode, page.body).toBe(200);
+        const copies = page.json<RecoveryPage>().items.filter((row) => row.libraryId === library.libraryId);
+        expect(copies).toMatchObject([{ bookId: originalBookId, action: 'merge' }]);
+        const response = await ctx.app.inject({ method: 'POST', url: url + '/' + copies[0].id + '/restore', headers });
+        expect(response.statusCode, response.body).toBe(200);
+        expect(await readFile(original)).toEqual(content);
+        const files = await ctx.db.select().from(schema.bookFiles).where(eq(schema.bookFiles.bookId, targetBookId));
+        expect(files).toHaveLength(2);
+      } finally {
+        await configure(false);
+      }
+    },
+    90000,
+  );
 
   it(
     'keeps the audiobook, sidecar, and reader progress together after the merge rescan',

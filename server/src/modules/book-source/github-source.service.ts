@@ -16,7 +16,7 @@ import { GithubSourceRepository } from './github-source.repository';
 import { DownloadIdleDeadline } from './download-idle-deadline';
 import { assertSourceEpub } from './validate-source-epub';
 
-export function githubJobIdentity(file: GithubSourceFile) {
+export function githubJobIdentity<T extends Pick<GithubSourceFile, 'repository' | 'path' | 'blobSha'>>(file: T) {
   const key = createHash('sha256')
     .update(JSON.stringify([file.repository, file.path, file.blobSha]))
     .digest('hex')
@@ -68,7 +68,11 @@ export class GithubSourceService implements OnModuleDestroy {
   async search(query: string, cursor?: string) {
     if (!(await this.repository.config()).enabled) throw new ConflictException('GitHub source is disabled');
     if (!query.trim()) return { items: [], nextCursor: null };
-    return this.repository.search(query, cursor);
+    const page = await this.repository.search(query, cursor);
+    return {
+      ...page,
+      items: page.items.map((file) => (file.blobSha ? { ...file, originId: githubJobIdentity({ ...file, blobSha: file.blobSha }).slice(7) } : file)),
+    };
   }
   async prepare(entryId: number, blobSha: string | null | undefined) {
     const file = await this.repository.entry(entryId);
@@ -207,7 +211,7 @@ export class GithubSourceService implements OnModuleDestroy {
         throw new BadGatewayException('GitHub file size or blob hash does not match the indexed version');
       onProgress?.({ phase: 'validating', title: file.title, downloadedBytes: received, totalBytes: file.sizeBytes });
       await this.validator.validateContent(path, file.format);
-      if (file.format === 'epub') await assertSourceEpub(path);
+      if (file.format === 'epub') await assertSourceEpub(path, { signal });
       signal.throwIfAborted();
       await this.repository.assertCurrent(file);
       const result = await useFile(path);

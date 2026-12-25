@@ -32,13 +32,13 @@ export class BookSourceWorker implements OnModuleDestroy {
     this.ticking = true;
     const startedAt = Date.now();
     try {
-      await this.repository.reconcileReviews();
       const active = this.active;
       if (active) {
         const job = await this.repository.heartbeat(active.id, this.workerId);
         if (!job || job.cancelRequested) active.controller.abort();
         return;
       }
+      await this.completeReviews();
       if (this.tomato?.isDownloading) return;
       const job = await this.repository.claim(this.workerId);
       if (!job) return;
@@ -74,6 +74,17 @@ export class BookSourceWorker implements OnModuleDestroy {
     return user;
   }
 
+  private async completeReviews() {
+    const resolved = await this.repository.reconcileReviews();
+    for (const job of resolved) {
+      if (!job.autoFollow || job.status !== 'completed' || !job.resultBookId || !/^\d{10,25}$/.test(job.sourceBookId)) continue;
+      const actor = await this.actingUser(job.userId).catch(() => null);
+      if (!actor || !(await this.sources.initializeFollow(job.resultBookId, job.sourceBookId, actor, true))) {
+        await this.repository.followWarning(job.id, job.userId);
+      }
+    }
+  }
+
   private async run(job: Awaited<ReturnType<BookSourceJobRepository['claim']>> & {}, controller: AbortController) {
     const startedAt = Date.now();
     let importing = false;
@@ -104,8 +115,11 @@ export class BookSourceWorker implements OnModuleDestroy {
       ] as const;
       const result = /^github:[a-f0-9]{18}$/.test(job.sourceBookId)
         ? await this.sources.acquireGithub(...args, job.sourceFile ?? undefined)
-        : await acquire(...args);
-      await this.repository.finish(job.id, this.workerId, { status: 'completed', resultBookId: result.bookId, error: null });
+        : job.autoFollow && !job.sourceBookId.includes(':')
+          ? await this.sources.acquireTomato(...args, true)
+          : await acquire(...args);
+      const warning = 'followFailed' in result && result.followFailed ? '已入库，自动追更设置失败，请在书籍详情核对' : null;
+      await this.repository.finish(job.id, this.workerId, { status: 'completed', resultBookId: result.bookId, error: warning });
       this.logger.log(
         `[book_source.job] [end] jobId=${job.id} userId=${job.userId} durationMs=${Date.now() - startedAt} resultBookId=${result.bookId} - background acquisition completed`,
       );

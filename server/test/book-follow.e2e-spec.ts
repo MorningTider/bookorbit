@@ -32,6 +32,10 @@ test(
       vi.restoreAllMocks();
     });
     const library = await createLibraryWithFolder(ctx);
+    const primary = await createUserAndLogin(ctx, {
+      permissions: [Permission.LibraryUpload, Permission.BookRequestAccess, Permission.BookRequestSelfFulfill, Permission.LibraryEditMetadata],
+    });
+    await grantLibraryAccess(ctx, primary.userId, library.libraryId, 'editor');
     const editor = await createUserAndLogin(ctx, {
       permissions: [Permission.LibraryUpload, Permission.BookRequestAccess, Permission.BookRequestSelfFulfill, Permission.LibraryEditMetadata],
     });
@@ -76,17 +80,47 @@ test(
       );
       return (await read(token)).follow!;
     }
-    const tokens = [ctx.adminToken, editor.accessToken];
+    const tokens = [primary.accessToken, editor.accessToken];
+    const center = '/api/v1/book-follows';
+    const getCenter = (token: string, path = '') => ctx.app.inject({ method: 'GET', url: center + path, headers: authHeader(token) });
+    const batch = (token: string, action: string, extra: object = {}) =>
+      ctx.app.inject({ method: 'POST', url: center + '/batch', headers: authHeader(token), payload: { action, bookIds: [bookId], ...extra } });
     for (const token of tokens) {
       await settings(token, false);
       const queued = await ctx.app.inject({ method: 'POST', url: url + '/jobs', headers: authHeader(token), payload: { operation: 'check' } });
       expect(queued.statusCode, queued.body).toBe(202);
       expect(await settle(token, 'completed')).toMatchObject({ chapterCount: 1, autoEnabled: false });
     }
+    const outsider = await createUserAndLogin(ctx, {
+      permissions: [Permission.LibraryUpload, Permission.BookRequestAccess, Permission.BookRequestSelfFulfill, Permission.LibraryEditMetadata],
+    });
+    expect((await getCenter(outsider.accessToken)).json()).toMatchObject({ items: [], total: 0 });
+    expect((await batch(outsider.accessToken, 'enable')).json()).toEqual([{ bookId, outcome: 'unavailable' }]);
+    expect([403, 404]).toContain((await getCenter(outsider.accessToken, `/${bookId}/history`)).statusCode);
+    expect((await batch(primary.accessToken, 'interval', { intervalHours: 0 })).statusCode).toBe(400);
+    expect((await batch(primary.accessToken, 'check', { bookIds: [bookId, bookId] })).statusCode).toBe(400);
+    expect((await batch(primary.accessToken, 'interval', { intervalHours: 3 })).json()).toEqual([{ bookId, outcome: 'accepted' }]);
+    expect((await batch(primary.accessToken, 'enable')).json()).toEqual([{ bookId, outcome: 'accepted' }]);
+    expect((await getCenter(primary.accessToken, '?filter=enabled&page=1')).json()).toMatchObject({
+      total: 1,
+      items: [{ bookId, intervalHours: 3, autoEnabled: true }],
+    });
+    expect((await getCenter(editor.accessToken)).json()).toMatchObject({ total: 1, items: [{ bookId, intervalHours: 6, autoEnabled: false }] });
+    expect((await batch(primary.accessToken, 'pause')).json()).toEqual([{ bookId, outcome: 'accepted' }]);
+    expect((await batch(primary.accessToken, 'check')).json()).toEqual([{ bookId, outcome: 'accepted' }]);
+    await settle(primary.accessToken, 'completed');
+    fetch.mockResolvedValue(catalog(3));
+    expect((await getCenter(primary.accessToken, `/${bookId}/compare`)).json()).toMatchObject({
+      localCount: 1,
+      sourceCount: 3,
+      position: 2,
+      rows: [{ state: 'same' }, { state: 'added' }, { state: 'added' }],
+    });
+    expect((await getCenter(primary.accessToken, `/${bookId}/update`)).statusCode).toBe(404);
     fetch.mockResolvedValue({ ...original, status: 'unknown', statusEvidence: null });
-    await settings(ctx.adminToken, true);
+    await settings(primary.accessToken, true);
     await worker.schedule();
-    const pending = await settle(ctx.adminToken, 'failed');
+    const pending = await settle(primary.accessToken, 'failed');
     expect(pending).toMatchObject({ sourceStatus: 'ongoing', autoEnabled: true, chapterCount: 1 });
     expect(pending.nextCheckAt).toBeTruthy();
     expect(download).not.toHaveBeenCalled();
@@ -98,7 +132,7 @@ test(
       .set({ nextCheckAt: new Date(0) })
       .where(eq(bookFollows.id, pending.id));
     await worker.schedule();
-    expect(await settle(ctx.adminToken, 'completed')).toMatchObject({
+    expect(await settle(primary.accessToken, 'completed')).toMatchObject({
       sourceStatus: 'completed',
       autoEnabled: false,
       nextCheckAt: null,
@@ -111,6 +145,20 @@ test(
         .update(await readFile(path))
         .digest('hex');
     const applied = await hash();
+    expect((await getCenter(primary.accessToken, `/${bookId}/update`)).json()).toMatchObject({ bookId, fileId, href: '102.xhtml', title: '第2章' });
+    const latest = (await getCenter(primary.accessToken, `/${bookId}/history`)).json()[0];
+    expect(latest).toMatchObject({
+      result: 'completed',
+      chapterCountBefore: 1,
+      chapterCountAfter: 3,
+      firstAddedTitle: '第2章',
+      durationMs: expect.any(Number),
+    });
+    expect((await getCenter(primary.accessToken, '?filter=completed')).json()).toMatchObject({
+      total: 1,
+      items: [{ bookId, update: { href: '102.xhtml' } }],
+    });
+    expect((await getCenter(editor.accessToken, `/${bookId}/update`)).statusCode).toBe(404);
     expect((await read(editor.accessToken)).follow?.chapterCount).toBe(1);
     await settings(editor.accessToken, true);
     await worker.schedule();

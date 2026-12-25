@@ -8,6 +8,7 @@ import { createAuthenticatedSocket } from '@/lib/socket'
 import type { AchievementRarity, NotificationItem, NotificationPage } from '@bookorbit/types'
 import { NOTIFICATION_TYPE_META, NotificationType, isProblemSeverity } from '@bookorbit/types'
 import { showAchievementToast } from '@/features/achievements/utils/achievementToast'
+import { closeReadingAlerts, showReadingAlert } from '@/features/reading-subscriptions/desktop'
 
 const PAGE_SIZE = 20
 const ATTENTION_LIMIT = 100
@@ -20,6 +21,7 @@ const total = ref(0)
 const loading = ref(false)
 const socketConnected = ref(true)
 let socket: Socket | null = null
+let session = new AbortController()
 let fetchPromise: Promise<void> | null = null
 let loaded = false
 let offset = 0
@@ -109,16 +111,19 @@ function resolveAchievementToastPayload(item: NotificationItem): { name: string;
 }
 
 function requestNotifications(reset: boolean, markLoading: boolean): Promise<void> {
+  const { signal } = session
   if (fetchPromise) {
-    return reset ? fetchPromise.then(() => requestNotifications(true, markLoading)) : fetchPromise
+    return reset ? fetchPromise.then(() => (signal.aborted ? undefined : requestNotifications(true, markLoading))) : fetchPromise
   }
   if (markLoading) loading.value = true
   if (reset) offset = 0
 
-  fetchPromise = api(`/api/v1/notifications?limit=${PAGE_SIZE}&offset=${offset}`)
+  fetchPromise = api(`/api/v1/notifications?limit=${PAGE_SIZE}&offset=${offset}`, { signal })
     .then(async (res) => {
+      if (signal.aborted) return
       if (res.ok) {
         const data: NotificationPage = await res.json()
+        if (signal.aborted) return
         if (reset) {
           notifications.value = data.items
         } else {
@@ -131,9 +136,10 @@ function requestNotifications(reset: boolean, markLoading: boolean): Promise<voi
       loadFailed.value = !res.ok
     })
     .catch(() => {
-      loadFailed.value = true
+      if (!signal.aborted) loadFailed.value = true
     })
     .finally(() => {
+      if (signal.aborted) return
       if (markLoading) loading.value = false
       fetchPromise = null
     })
@@ -141,12 +147,13 @@ function requestNotifications(reset: boolean, markLoading: boolean): Promise<voi
 }
 
 function requestAttention(): Promise<void> {
+  const { signal } = session
   attentionRequested = true
-  return api(`/api/v1/notifications?needsAttention=true&limit=${ATTENTION_LIMIT}`)
+  return api(`/api/v1/notifications?needsAttention=true&limit=${ATTENTION_LIMIT}`, { signal })
     .then(async (res) => {
       if (res.ok) {
         const data: NotificationPage = await res.json()
-        attention.value = data.items
+        if (!signal.aborted) attention.value = data.items
       }
     })
     .catch(() => {})
@@ -164,6 +171,7 @@ function discardPendingClear() {
 }
 
 function commitClear(): Promise<void> {
+  const { signal } = session
   if (commitPromise) return commitPromise
   const pending = pendingClear.value
   if (!pending) return Promise.resolve()
@@ -173,8 +181,9 @@ function commitClear(): Promise<void> {
   const params = new URLSearchParams({ updatedThrough: pending.through })
   if (pending.scope === 'read') params.set('readOnly', 'true')
 
-  commitPromise = api(`/api/v1/notifications?${params.toString()}`, { method: 'DELETE', keepalive: true })
+  commitPromise = api(`/api/v1/notifications?${params.toString()}`, { method: 'DELETE', keepalive: true, signal })
     .then(async (res) => {
+      if (signal.aborted) return
       if (!res.ok) throw new Error(`Clearing notifications failed with ${res.status}`)
       notifications.value = notifications.value.filter((item) => !isBeingCleared(item))
       attention.value = attention.value.filter((item) => !isBeingCleared(item))
@@ -183,9 +192,10 @@ function commitClear(): Promise<void> {
       await Promise.all([requestNotifications(true, false), requestUnreadCount()])
     })
     .catch(() => {
-      toast.error(i18n.global.t('notifications.clearFailed'))
+      if (!signal.aborted) toast.error(i18n.global.t('notifications.clearFailed'))
     })
     .finally(() => {
+      if (signal.aborted) return
       pendingClear.value = null
       commitPromise = null
     })
@@ -197,17 +207,18 @@ function handlePageHide() {
 }
 
 function requestUnreadCount(): Promise<void> {
-  return api('/api/v1/notifications/unread-count')
+  const { signal } = session
+  return api('/api/v1/notifications/unread-count', { signal })
     .then(async (res) => {
       if (res.ok) {
         const data = await res.json()
-        unreadCount.value = data.count
+        if (!signal.aborted) unreadCount.value = data.count
       }
     })
     .catch(() => {})
 }
 
-function getSocket(): Socket {
+function getSocket(ownerId?: number): Socket {
   if (!socket) {
     socket = createAuthenticatedSocket('/notifications', {
       reconnection: true,
@@ -215,6 +226,10 @@ function getSocket(): Socket {
       reconnectionDelayMax: 10000,
     })
 
+    const connected = socket
+    socket.on('notification:reading-alert', (event: { userId: number; key: string }) => {
+      if (socket === connected && connected.connected) showReadingAlert(ownerId, event)
+    })
     socket.on('notification:new', (item: NotificationItem) => {
       notifications.value = [item, ...notifications.value]
       offset = notifications.value.length
@@ -286,6 +301,7 @@ function getSocket(): Socket {
     })
 
     socket.on('disconnect', () => {
+      closeReadingAlerts()
       socketConnected.value = false
     })
   }
@@ -308,6 +324,28 @@ function formatRelativeTime(dateStr: string): string {
   return formatLocaleRelativeTime(-weeks, 'week', NARROW)
 }
 
+export function resetNotificationSession() {
+  session.abort()
+  session = new AbortController()
+  closeReadingAlerts()
+  discardPendingClear()
+  socket?.disconnect()
+  socket?.off()
+  socket = null
+  socketConnected.value = false
+  fetchPromise = null
+  commitPromise = null
+  loaded = false
+  loading.value = false
+  loadFailed.value = false
+  attentionRequested = false
+  notifications.value = []
+  attention.value = []
+  unreadCount.value = 0
+  total.value = 0
+  offset = 0
+}
+
 export function useNotifications() {
   async function fetchNotifications(reset = false): Promise<void> {
     if (!reset && loaded && !hasMore.value) return
@@ -323,18 +361,21 @@ export function useNotifications() {
   }
 
   async function markAsRead(id: number): Promise<void> {
+    const { signal } = session
     // "Clear read" was aimed at what was read then, so it goes out before anything else becomes read.
     if (pendingClear.value?.scope === 'read') await commitClear()
+    if (signal.aborted) return
     const item = findItem(id)
     if (!item || item.read) return
     setRead(id, true)
     unreadCount.value = Math.max(0, unreadCount.value - 1)
     const revert = () => {
+      if (signal.aborted) return
       setRead(id, false)
       unreadCount.value++
     }
     try {
-      const res = await api(`/api/v1/notifications/${id}/read`, { method: 'PATCH' })
+      const res = await api(`/api/v1/notifications/${id}/read`, { method: 'PATCH', signal })
       if (!res.ok) revert()
     } catch {
       revert()
@@ -342,17 +383,20 @@ export function useNotifications() {
   }
 
   async function markAllAsRead(): Promise<void> {
+    const { signal } = session
     if (pendingClear.value?.scope === 'read') await commitClear()
+    if (signal.aborted) return
     const previousStates = knownItems().map((n) => ({ id: n.id, read: n.read }))
     const previousUnread = unreadCount.value
     knownItems().forEach((n) => (n.read = true))
     unreadCount.value = 0
     const revert = () => {
+      if (signal.aborted) return
       previousStates.forEach((state) => setRead(state.id, state.read))
       unreadCount.value = previousUnread
     }
     try {
-      const res = await api('/api/v1/notifications/read-all', { method: 'PATCH' })
+      const res = await api('/api/v1/notifications/read-all', { method: 'PATCH', signal })
       if (!res.ok) revert()
     } catch {
       revert()
@@ -360,6 +404,7 @@ export function useNotifications() {
   }
 
   async function dismiss(id: number): Promise<void> {
+    const { signal } = session
     const removed = findItem(id)
     if (!removed) return
     const index = notifications.value.findIndex((n) => n.id === id)
@@ -373,6 +418,7 @@ export function useNotifications() {
     if (!removed.read) unreadCount.value = Math.max(0, unreadCount.value - 1)
 
     const revert = () => {
+      if (signal.aborted) return
       if (index !== -1) notifications.value.splice(index, 0, removed)
       if (attentionItem) attention.value.splice(attentionIndex, 0, attentionItem)
       offset = notifications.value.length
@@ -380,7 +426,7 @@ export function useNotifications() {
       if (!removed.read) unreadCount.value++
     }
     try {
-      const res = await api(`/api/v1/notifications/${id}`, { method: 'DELETE' })
+      const res = await api(`/api/v1/notifications/${id}`, { method: 'DELETE', signal })
       if (!res.ok) revert()
     } catch {
       revert()
@@ -388,7 +434,9 @@ export function useNotifications() {
   }
 
   async function requestClear(scope: ClearScope): Promise<void> {
+    const { signal } = session
     await commitClear()
+    if (signal.aborted) return
     const through = knownItems().reduce((newest, n) => (!newest || Date.parse(n.updatedAt) > Date.parse(newest) ? n.updatedAt : newest), '')
     if (!through) return
     pendingClear.value = { scope, through, committing: false }
@@ -401,16 +449,8 @@ export function useNotifications() {
     discardPendingClear()
   }
 
-  function subscribe() {
-    getSocket()
-  }
-
-  function disconnect() {
-    discardPendingClear()
-    if (socket) {
-      socket.disconnect()
-      socket = null
-    }
+  function subscribe(ownerId?: number) {
+    getSocket(ownerId)
   }
 
   return {
@@ -434,7 +474,7 @@ export function useNotifications() {
     requestClear,
     undoClear,
     subscribe,
-    disconnect,
+    disconnect: resetNotificationSession,
     formatRelativeTime,
   }
 }

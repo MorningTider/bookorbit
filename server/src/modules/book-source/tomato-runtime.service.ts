@@ -75,6 +75,15 @@ export class TomatoRuntimeService {
     signal: AbortSignal,
     onProgress?: (progress: BookSourceJobProgress) => void,
   ): Promise<{ content: Buffer; title: string }> {
+    return this.withDownload(bookId, signal, onProgress, async (file, title) => ({ title, content: await readFile(file) }));
+  }
+
+  async withDownload<T>(
+    bookId: string,
+    signal: AbortSignal,
+    onProgress: ((progress: BookSourceJobProgress) => void) | undefined,
+    useFile: (path: string, title: string) => Promise<T>,
+  ): Promise<T> {
     tomatoBookId(bookId);
     if (this.busy) throw new TomatoBusyException();
     this.busy = true;
@@ -196,22 +205,25 @@ export class TomatoRuntimeService {
         await delay(500, undefined, { signal: deadline });
       }
       onProgress?.({ ...progress, phase: 'validating' });
-      assertTomatoComplete(await request('/api/history?limit=1'), bookId);
+      const expectedChapters = assertTomatoComplete(await request('/api/history?limit=1'), bookId);
+      if (progress.totalChapters && expectedChapters !== progress.totalChapters)
+        throw new BadGatewayException('番茄下载目录与实际保存章节数量不符，未入库');
       const files = (await readdir(output)).filter((name) => name.endsWith('.epub'));
       if (files.length !== 1) throw new BadGatewayException('番茄下载未生成唯一 EPUB');
       const file = join(output, files[0]!);
       const stat = await lstat(file);
       if (!stat.isFile() || stat.isSymbolicLink() || stat.size === 0 || stat.size > MAX_BOOK_BYTES)
         throw new BadGatewayException('番茄 EPUB 为空或超过 64 MiB');
-      const bytes = await readFile(file);
-      await assertSourceEpub(bytes);
+      await assertSourceEpub(file, { expectedChapters, signal: deadline });
       deadline.throwIfAborted();
       this.logger.log(
-        `[book_source.tomato_download] [end] bookId=${bookId} durationMs=${Date.now() - startedAt} bytes=${bytes.length} - download completed`,
+        `[book_source.tomato_download] [end] bookId=${bookId} durationMs=${Date.now() - startedAt} bytes=${stat.size} - download completed`,
       );
       complete = true;
-      return { content: bytes, title };
+      idle.dispose();
+      return await useFile(file, title);
     } catch (caught) {
+      if (complete) throw caught;
       const error = idle?.signal.aborted && !signal.aborted ? idle.signal.reason : caught;
       this.logger.warn(
         `[book_source.tomato_download] [fail] bookId=${bookId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - download failed`,
@@ -269,6 +281,16 @@ export class TomatoRuntimeService {
       this.logger.warn(
         `[book_source.cleanup] [fail] durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - staging cleanup failed`,
       );
+    }
+  }
+
+  async binaryHealth() {
+    if (!this.config.tomatoBinaryPath) return 'unconfigured' as const;
+    try {
+      await this.verifyBinary();
+      return 'available' as const;
+    } catch {
+      return 'unavailable' as const;
     }
   }
 

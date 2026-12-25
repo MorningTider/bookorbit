@@ -18,6 +18,8 @@ import { BookMetadataFetchOrchestratorService } from './book-metadata-fetch-orch
 import { BookMetadataFetchPreviewService } from './book-metadata-fetch-preview.service';
 import { BookMetadataFetchQueueRepository } from './book-metadata-fetch-queue.repository';
 import { BookMetadataFetchSessionService } from './book-metadata-fetch-session.service';
+import { ImportClassificationRepository } from './import-classification.repository';
+import { ImportClassificationService } from './import-classification.service';
 import { MetadataFetchJobSource } from './metadata-fetch-job-source';
 
 @Module({
@@ -35,6 +37,8 @@ import { MetadataFetchJobSource } from './metadata-fetch-job-source';
   ],
   controllers: [BookMetadataFetchController],
   providers: [
+    ImportClassificationRepository,
+    ImportClassificationService,
     BookMetadataFetchSessionService,
     BookMetadataFetchQueueRepository,
     BookMetadataFetchEligibilityService,

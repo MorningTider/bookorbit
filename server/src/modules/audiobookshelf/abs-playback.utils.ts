@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { AudiobookManifest, AudiobookPlaybackState } from '@bookorbit/types';
+import type { absListening } from '../../db/schema/abs-listening';
 
 const AUDIO_MIME_TYPES: Record<string, string> = {
   m4b: 'audio/mp4',
@@ -20,7 +21,7 @@ export function playbackTimeline(manifest: AudiobookManifest) {
     const startMs = offset;
     const durationMs = asset.durationMs || (manifest.assets.length === 1 && manifest.totalDurationMs) || null;
     offset = offset !== null && durationMs !== null ? offset + durationMs : null;
-    return { assetId: asset.assetId, startMs, durationMs };
+    return { assetId: asset.assetId, fileId: asset.fileId, startMs, durationMs };
   });
   return { tracks, totalDurationMs: manifest.totalDurationMs, revision: manifest.revision };
 }
@@ -69,11 +70,26 @@ export function mediaProgress(bookId: number, duration: number, currentTime: num
   };
 }
 
-export function playbackProgress(bookId: number, timeline: PlaybackTimeline, state: AudiobookPlaybackState) {
-  return mediaProgress(bookId, timeline.totalDurationMs / 1000, absoluteSeconds(timeline, state), state.completed, Date.parse(state.capturedAt));
+export function playbackProgress(
+  bookId: number,
+  timeline: PlaybackTimeline,
+  state: AudiobookPlaybackState,
+  preference?: typeof absListening.$inferSelect | null,
+) {
+  const unavailable = timeline.tracks.find((track) => track.assetId === state.assetId)?.startMs == null;
+  const progress = mediaProgress(
+    bookId,
+    timeline.totalDurationMs / 1000,
+    unavailable ? 0 : absoluteSeconds(timeline, state),
+    state.completed,
+    Date.parse(state.capturedAt),
+  );
+  progress.hideFromContinueListening = preference?.hidden ?? false;
+  progress.startedAt = preference?.startedAt.getTime() ?? progress.startedAt;
+  return unavailable ? { ...progress, resumeUnavailable: true, progress: state.percentage / 100 } : progress;
 }
 
-export function audioDetails(manifest: AudiobookManifest, timeline: PlaybackTimeline) {
+export function audioDetails(manifest: AudiobookManifest, timeline: PlaybackTimeline, basePath = '') {
   const bookId = String(manifest.book.id);
   const chapters = manifest.chapters.map(({ title, startMs, endMs }, id) => ({ id, title, start: startMs / 1000, end: endMs / 1000 }));
   const byStart = new Map(chapters.map((chapter) => [chapter.start, chapter.title]));
@@ -99,7 +115,7 @@ export function audioDetails(manifest: AudiobookManifest, timeline: PlaybackTime
       startOffset,
       duration,
       title: (timing.startMs !== null && byStart.get(startOffset)) || (manifest.assets.length === 1 ? manifest.book.title : filename),
-      contentUrl: `/api/items/${bookId}/file/${asset.fileId}`,
+      contentUrl: `${basePath}/api/items/${bookId}/file/${asset.fileId}`,
       mimeType: audioMimeType(asset.format),
       metadata,
     };
@@ -115,7 +131,7 @@ export function audioDetails(manifest: AudiobookManifest, timeline: PlaybackTime
     exclude: false,
     chapters: [],
     embeddedCoverArt: null,
-    metaTags: {},
+    metaTags: { tagTitle: track.title, tagAlbum: manifest.book.title, tagArtist: manifest.book.authors.join(', ') },
     addedAt: 0,
     updatedAt: 0,
   }));

@@ -1,4 +1,5 @@
 import { GithubSourceService } from './github-source.service';
+import { Permission } from '@bookorbit/types';
 import { UploadValidatorService } from '../upload/upload-validator.service';
 import { ImportReviewService } from '../import-review/import-review.service';
 import { BookSourceProgress } from './book-source-progress.service';
@@ -54,6 +55,15 @@ describe('chapter acquisition job identity and permissions', () => {
     repository.enqueue.mockResolvedValue(row);
     repository.owned.mockResolvedValue({ ...row, status: 'failed' });
     repository.retry.mockResolvedValue(row);
+  });
+  it('requires metadata editing permission to request auto follow and persists only explicit opt-in', async () => {
+    const jobs = await service();
+    const actor = { ...user, permissions: [Permission.LibraryUpload, Permission.BookRequestSelfFulfill] };
+    await expect(jobs.enqueue(3, 31, '7290175791344651298', actor, undefined, true)).rejects.toThrow(ForbiddenException);
+    expect(repository.enqueue).not.toHaveBeenCalled();
+    actor.permissions.push(Permission.LibraryEditMetadata);
+    await jobs.enqueue(3, 31, '7290175791344651298', actor, undefined, true);
+    expect(repository.enqueue).toHaveBeenCalledExactlyOnceWith(7, 3, 31, '7290175791344651298', undefined, undefined, true);
   });
   it('requires an explicit folder when ebook and audio roots share a library', async () => {
     libraries.findOne.mockResolvedValue({ allowedFormats: [], folders: [{ id: 2 }, { id: 7 }] });

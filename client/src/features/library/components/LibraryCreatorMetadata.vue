@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowDown, ArrowUp, FileCode, FileText, GripVertical, Headphones, RotateCcw } from '@lucide/vue'
-import type { OrganizationMode, RegexMetadataConfig, RegexMetadataReapplyJob } from '@bookorbit/types'
+import LibraryImportClassification from './LibraryImportClassification.vue'
+import type { ImportClassificationRule, OrganizationMode, RegexMetadataConfig, RegexMetadataReapplyJob } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import LibraryRegexReapply from './LibraryRegexReapply.vue'
 import RegexMetadataDialog from './RegexMetadataDialog.vue'
@@ -22,6 +23,8 @@ const PREVIEW_ROWS = 6
 const props = withDefaults(
   defineProps<{
     metadataPrecedence: string[]
+    importClassification?: ImportClassificationRule[]
+    readOnly?: boolean
     regexMetadata?: RegexMetadataConfig | null
     libraryId?: number
     formatPriority: string[]
@@ -39,6 +42,7 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
+  'update:importClassification': [value: ImportClassificationRule[]]
   'update:regexMetadata': [value: RegexMetadataConfig | null]
   'update:regexOpen': [value: boolean]
   'update:metadataPrecedence': [value: string[]]
@@ -46,6 +50,9 @@ const emit = defineEmits<{
   reapply: []
 }>()
 
+function updateClassification(value: ImportClassificationRule[]) {
+  emit('update:importClassification', value)
+}
 const regexOpen = ref(false)
 const showAll = ref(false)
 const dragKey = ref<string | null>(null)
@@ -352,6 +359,7 @@ function sourceHint(source: string) {
         @reapply="reapplyRules"
       />
     </LibraryCreatorCard>
+    <LibraryImportClassification :model-value="importClassification ?? []" :read-only="readOnly" @update:model-value="updateClassification" />
     <RegexMetadataDialog
       v-if="regexOpen"
       :config="regexMetadata ?? null"

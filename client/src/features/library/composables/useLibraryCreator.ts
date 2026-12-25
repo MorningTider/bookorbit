@@ -42,6 +42,7 @@ function blankForm() {
     autoScanCronExpression: null as string | null,
     metadataPrecedence: [...DEFAULT_METADATA_PRECEDENCE],
     regexMetadata: null as Library['regexMetadata'],
+    importClassification: undefined as Library['importClassification'],
     formatPriority: withReadAlongFormatPriority(DEFAULT_FORMAT_PRIORITY),
     allowedFormats: [] as string[],
     organizationMode: 'book_per_folder' as OrganizationMode,
@@ -81,6 +82,7 @@ export function useLibraryCreator() {
   const error = ref<string | null>(null)
   const storedAddedAtSource = ref<AddedAtSource | null>(null)
   /** The path rules the server has, which is what applying them to existing books uses. */
+  let storedClassification: string | undefined
   const storedRegexMetadata = ref<Library['regexMetadata']>(null)
   /** The folders the edited library already reads. The server only refuses overlaps among folders a save adds. */
   const originalFolders = ref<string[]>([])
@@ -188,6 +190,8 @@ export function useLibraryCreator() {
     form.regexMetadata = regexMetadata
       ? { ...(regexMetadata.preset ? { preset: regexMetadata.preset } : {}), rules: regexMetadata.rules.map((rule) => ({ ...rule })) }
       : null
+    form.importClassification = library.importClassification?.map((rule) => ({ ...rule, genres: [...rule.genres], tags: [...rule.tags] }))
+    storedClassification = JSON.stringify(form.importClassification)
     storedRegexMetadata.value = regexMetadata
     const missing = DEFAULT_FORMAT_PRIORITY.filter((f) => !library.formatPriority.includes(f))
     form.formatPriority = withReadAlongFormatPriority([...library.formatPriority, ...missing])
@@ -278,6 +282,8 @@ export function useLibraryCreator() {
     try {
       const payload = {
         ...form,
+        importClassification:
+          mode.value === 'edit' && JSON.stringify(form.importClassification) === storedClassification ? undefined : form.importClassification,
         name: form.name.trim(),
         icon: form.icon!.trim(),
         folders: [...new Set(form.folders.map((path) => path.trim()))],

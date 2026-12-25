@@ -17,6 +17,7 @@ import { apiKeyCredentialOf, type RequestUser } from '../../common/types/request
 import { bookSourceJobs } from '../../db/schema';
 import { LibraryService } from '../library/library.service';
 import { BookSourceJobRepository } from './book-source-job.repository';
+import { requireFollowPermission } from './book-follow.service';
 import { qidianBookId } from './qidian-chapter-source';
 import { tomatoBookId } from './tomato-protocol';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -24,6 +25,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 export function sourceJobResponse(job: typeof bookSourceJobs.$inferSelect, progress?: BookSourceJobProgress): BookSourceJob {
   return {
     id: job.id,
+    ...(job.autoFollow ? { autoFollow: true } : {}),
     libraryId: job.libraryId,
     sourceBookId: job.sourceBookId.includes(':') ? job.sourceBookId.split(':')[1]! : job.sourceBookId,
     ...(job.sourceBookId.includes(':') ? { source: job.sourceBookId.split(':')[0]! } : {}),
@@ -56,12 +58,24 @@ export class BookSourceJobService {
     @Optional() private readonly github?: GithubSourceService,
   ) {}
 
-  async enqueue(libraryId: number, folderId: number | undefined, bookId: string, user: RequestUser, resolution?: ImportResolution) {
+  async enqueue(
+    libraryId: number,
+    folderId: number | undefined,
+    bookId: string,
+    user: RequestUser,
+    resolution?: ImportResolution,
+    autoFollow = false,
+  ) {
     return this.mutate('book_source.enqueue', `userId=${user.id} libraryId=${libraryId}`, async () => {
+      if (autoFollow) requireFollowPermission(user);
       await this.downloadPolicy.assertEnabled('fanqie');
       tomatoBookId(bookId);
       if (!this.config.tomatoBinaryPath) throw new ServiceUnavailableException('番茄下载器未配置');
       folderId = await this.verifyDestination(libraryId, user, 'book.epub', folderId);
+      if (autoFollow) {
+        const choice = resolution ? importResolutionFromDto(resolution) : undefined;
+        return sourceJobResponse(await this.repository.enqueue(user.id, libraryId, folderId, bookId, choice, undefined, true));
+      }
       return sourceJobResponse(
         await (resolution
           ? this.repository.enqueue(user.id, libraryId, folderId, bookId, importResolutionFromDto(resolution))
@@ -160,6 +174,7 @@ export class BookSourceJobService {
     return this.mutate('book_source.retry', `jobId=${id} userId=${user.id}`, async () => {
       const job = await this.owned(id, user);
       if (!user.active) throw new ForbiddenException();
+      if (job.autoFollow) requireFollowPermission(user);
       if (job.sourceBookId.startsWith('qidian:')) await this.downloadPolicy.assertEnabled('qidian');
       else if (!job.sourceBookId.includes(':')) await this.downloadPolicy.assertEnabled('fanqie');
       await this.verifyDestination(job.libraryId, user, job.sourceFile?.filename, job.folderId ?? undefined);

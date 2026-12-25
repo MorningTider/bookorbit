@@ -40,7 +40,7 @@ export function tomatoJobProgress(value: unknown, jobId: number, bookId: string)
   return { phase: 'downloading', completedChapters: Number(completed), totalChapters: Number(total) };
 }
 
-export function assertTomatoComplete(value: unknown, bookId: string): void {
+export function assertTomatoComplete(value: unknown, bookId: string): number {
   const records = objectItems(value);
   const record = records.find((item) => item.book_id === bookId);
   if (
@@ -52,6 +52,7 @@ export function assertTomatoComplete(value: unknown, bookId: string): void {
   ) {
     throw new BadGatewayException('番茄下载缺章或完整性无法确认，未入库');
   }
+  return Number(record.selected_chapters);
 }
 
 function objectItems(value: unknown): Record<string, unknown>[] {

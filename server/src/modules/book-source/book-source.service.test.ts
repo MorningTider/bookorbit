@@ -30,7 +30,15 @@ async function service() {
       { provide: LibraryService, useValue: { verifyAccessLevel, findOne: vi.fn().mockResolvedValue({ folders: [{ id: 4 }] }) } },
       { provide: UploadService, useValue: { upload } },
       { provide: UploadValidatorService, useValue: { sanitizeFilename: (name: string) => name } },
-      { provide: TomatoRuntimeService, useValue: { download } },
+      {
+        provide: TomatoRuntimeService,
+        useValue: {
+          withDownload: async (id: string, signal: AbortSignal, progress: unknown, consume: (path: string, title: string) => Promise<unknown>) => {
+            const file = await download(id, signal, progress);
+            return consume(__filename, file.title);
+          },
+        },
+      },
     ],
   }).compile();
   return module.get(BookSourceService);
@@ -41,7 +49,10 @@ describe('Book source acquisition', () => {
     vi.resetAllMocks();
     verifyAccessLevel.mockResolvedValue(undefined);
     download.mockResolvedValue({ content: Buffer.from('validated epub'), title: '测试小说' });
-    upload.mockResolvedValue({ bookId: 11, filename: 'book.epub', format: 'epub', sizeBytes: 14 });
+    upload.mockImplementation((_library, _folder, _filename, stream: import('node:fs').ReadStream) => {
+      stream.destroy();
+      return Promise.resolve({ bookId: 11, filename: 'book.epub', format: 'epub', sizeBytes: 14 });
+    });
   });
   it('checks editor access before starting any download', async () => {
     verifyAccessLevel.mockRejectedValue(new ForbiddenException());

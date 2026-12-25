@@ -1,3 +1,5 @@
+import { RecoveryArchiveService } from '../file-recovery/recovery-archive.service';
+import { Optional } from '@nestjs/common';
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import {
   flattenEpubTocEntries,
@@ -28,6 +30,7 @@ export class EpubTocService {
     private readonly writer: FileWriteService,
     private readonly reviews: ImportReviewService,
     private readonly commits: ImportFileCommitService,
+    @Optional() private readonly recovery?: RecoveryArchiveService,
   ) {}
 
   private async file(bookId: number, fileId: number, user: RequestUser) {
@@ -85,6 +88,7 @@ export class EpubTocService {
         if (JSON.stringify(normalize(checked.toc?.children ?? [])) !== JSON.stringify(normalize(grouped))) {
           throw new BadRequestException('Prepared EPUB directory did not match the preview');
         }
+        await this.recovery?.save(user.id, 'toc', [file.absolutePath], { before: input.expectedSha256, after: await fullFileSha256(staged) });
         await this.commits.replace({ bookId, fileId, expectedSha256: input.expectedSha256, incoming: staged, format: 'epub' }, user);
       }
       this.logger.log(

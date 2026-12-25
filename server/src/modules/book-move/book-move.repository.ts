@@ -1,3 +1,4 @@
+import { AuditAction, AuditResource } from '@bookorbit/types';
 import type { PatternTokenMetadata } from '../../common/utils/pattern-tokens.utils';
 import { patternSeriesMemberships } from '../../db/book-pattern-series';
 import { bumpKoreaderHashRevisions, deleteBooksWithHashInvalidation } from '../../db/book-file-hash-history';
@@ -82,6 +83,7 @@ export interface BookFileMoveUpdate {
 }
 
 export interface ApplyBookMoveInput {
+  movedBy?: number | null;
   bookId: number;
   targetLibraryId: number;
   targetFolderId: number;
@@ -359,7 +361,7 @@ export class BookMoveRepository {
   async applyBookMove(input: ApplyBookMoveInput): Promise<{ moved: boolean; mergedBookId: number | null }> {
     return this.db.transaction(async (tx) => {
       const [current] = await tx
-        .select({ id: books.id, libraryId: books.libraryId, status: books.status })
+        .select({ id: books.id, libraryId: books.libraryId, folderId: books.libraryFolderId, status: books.status })
         .from(books)
         .where(eq(books.id, input.bookId))
         .for('update')
@@ -415,6 +417,17 @@ export class BookMoveRepository {
       await reselectPrimaryFile(tx, input.bookId, input.targetLibraryId);
       await bumpKoreaderHashRevisions(tx, [current.libraryId, input.targetLibraryId]);
 
+      if (input.movedBy && !mergedBookId) {
+        await tx.insert(schema.auditLog).values({
+          userId: input.movedBy,
+          actorUsername: sql`(select ${users.username} from ${users} where ${users.id}=${input.movedBy})`,
+          resource: AuditResource.Book,
+          resourceId: input.bookId,
+          action: AuditAction.BookBulkMoveLibrary,
+          description: `Moved book #${input.bookId} from folder #${current.folderId} to folder #${input.targetFolderId}`,
+          meta: { moveSourceFolderId: current.folderId, moveTargetFolderId: input.targetFolderId },
+        });
+      }
       return { moved: true, mergedBookId };
     });
   }

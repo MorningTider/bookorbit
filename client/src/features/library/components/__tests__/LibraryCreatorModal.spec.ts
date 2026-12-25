@@ -10,7 +10,7 @@ import LibraryCreatorScanner from '../LibraryCreatorScanner.vue'
 
 const apiMock = vi.hoisted(() => vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>())
 
-vi.mock('@/lib/api', () => ({ api: apiMock }))
+vi.mock('@/lib/api', () => ({ api: apiMock, setOnAuthFailure: vi.fn<typeof import('@/lib/api').setOnAuthFailure>() }))
 
 /** The editor reads the viewport to decide between the section rail and the drill-in list. */
 function stubViewport(wide: boolean) {

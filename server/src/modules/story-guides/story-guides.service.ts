@@ -48,6 +48,7 @@ import { guideBody } from './print/guide-body';
 import { guideCounts, modelNamesOf, StoryGuideCountsMemo } from './story-guide-counts';
 import { StoryGuideEstimator } from './story-guide-estimator.service';
 import { StoryGuidesRepository, type StoryGuideBookFile, type StoryGuideListFilter } from './story-guides.repository';
+import { withReadingSource } from './reading-source';
 import { isFresh, StoryTextService, storyTextRefusal } from './story-text.service';
 import { isStoryTextFormat, type StoryTextFile } from './story-text.types';
 import { STORY_GUIDE_LANGUAGES, UNDETERMINED_LANGUAGE } from './text/story-language';
@@ -154,6 +155,29 @@ export class StoryGuidesService {
     const file = await this.pickFile(bookId, fileId);
     const status = await this.statusFor(file, user, null);
     return { status, etag: etagOf(status) };
+  }
+
+  private async readingFile(bookId: number, fileId: number, user: RequestUser) {
+    refuseApiKey(user);
+    const file = await this.books.verifyFileAccess(fileId, user);
+    if (file.bookId !== bookId || !isContentBookFile(file) || !['epub', 'kepub'].includes(file.format ?? '')) {
+      throw new NotFoundException('EPUB not found');
+    }
+    const source = await this.repository.readingFile(bookId, fileId);
+    if (!source || source.format !== file.format || source.absolutePath !== file.absolutePath || source.fileHash !== file.fileHash)
+      throw new NotFoundException('EPUB not found');
+    return { source, root: file.libraryFolderPath };
+  }
+
+  async readingSections(bookId: number, fileId: number, user: RequestUser) {
+    const { source, root } = await this.readingFile(bookId, fileId, user);
+    const { result, version, mtime } = await withReadingSource(source, root, (absolutePath) => this.texts.read({ ...source, absolutePath }));
+    return { sections: result.book.sections, story: result.sections, format: source.format!, mtime, version };
+  }
+
+  async readingVersion(bookId: number, fileId: number, user: RequestUser) {
+    const { source, root } = await this.readingFile(bookId, fileId, user);
+    return (await withReadingSource(source, root, () => Promise.resolve())).version;
   }
 
   async build(bookId: number, fileId: number | undefined, kind: AiJobKind, user: RequestUser): Promise<StoryGuideBuildResult> {

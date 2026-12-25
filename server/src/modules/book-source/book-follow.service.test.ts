@@ -11,7 +11,7 @@ import { JobChangesService } from '../jobs/job-changes.service';
 
 describe('manual follow status metadata synchronization', () => {
   const sourceBookId = '1234567890123456';
-  const repository = { get: vi.fn(), candidates: vi.fn(), files: vi.fn(), latest: vi.fn(), save: vi.fn() };
+  const repository = { get: vi.fn(), candidates: vi.fn(), files: vi.fn(), latest: vi.fn(), save: vi.fn(), enqueue: vi.fn() };
   const books = { verifyBookAccess: vi.fn(), verifyFileAccess: vi.fn() };
   const metadata = { synchronizeSerializationTags: vi.fn() };
   const policy = { enabled: vi.fn(), assertEnabled: vi.fn() };
@@ -39,6 +39,19 @@ describe('manual follow status metadata synchronization', () => {
       ],
     }).compile();
     service = module.get(BookFollowService);
+  });
+  it('does not overwrite an existing subscription on import', async () => {
+    await service.afterImport(10, sourceBookId, user, true);
+    expect(repository.save).not.toHaveBeenCalled();
+    expect(repository.enqueue).not.toHaveBeenCalled();
+  });
+  it.each([true, false])('defers activation after import until the baseline check (requested=%s)', async (requested) => {
+    repository.get.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    repository.files.mockResolvedValue([{ id: 20 }]);
+    repository.enqueue.mockResolvedValue({ id: 5, status: 'queued' });
+    await service.afterImport(10, sourceBookId, user, requested);
+    expect(repository.save).toHaveBeenCalledWith(1, 10, expect.objectContaining({ activateAfterCheck: requested, autoEnabled: false }), undefined);
+    expect(repository.enqueue).toHaveBeenCalledWith(expect.objectContaining({ fileId: 20 }), 'check');
   });
   it.each([
     { override: 'completed' as const, expected: 'completed' },

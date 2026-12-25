@@ -97,6 +97,28 @@ describe('book follow worker orchestration', () => {
     await worker.tick();
     await vi.waitFor(() => expect(repo.finish).toHaveBeenCalled());
   }
+  it.each(['ongoing', 'completed', 'unknown'])('activates import opt-in only after a valid ongoing check (%s)', async (status) => {
+    repo.target.mockResolvedValue({ ...follow, autoEnabled: false, sourceStatus: 'unknown', activateAfterCheck: true, intervalHours: 3 });
+    catalogs.fetch.mockResolvedValue({ status, restrictedChapters: 0, chapters });
+    const start = Date.now();
+    await run();
+    expect(repo.patch).toHaveBeenCalledWith(
+      2,
+      1,
+      expect.objectContaining({
+        autoEnabled: status === 'ongoing',
+        activateAfterCheck: false,
+        nextCheckAt: status === 'ongoing' ? expect.any(Date) : null,
+      }),
+      expect.any(Object),
+    );
+    if (status === 'ongoing') {
+      const next = repo.patch.mock.calls.find((call) => call[2].autoEnabled)?.[2].nextCheckAt;
+      expect(next.getTime()).toBeGreaterThanOrEqual(start + 3 * 3600000);
+      expect(next.getTime()).toBeLessThanOrEqual(Date.now() + 3 * 3600000);
+    }
+    expect(tomato.download).not.toHaveBeenCalled();
+  });
   it('bounds progress writes and waits for the active write before validating', async () => {
     let finishWrite!: () => void;
     repo.progress.mockImplementation(

@@ -48,7 +48,7 @@ export class NotificationService {
     private readonly gateway: NotificationGateway,
   ) {}
 
-  async notify(payload: NotifyPayload): Promise<void> {
+  async notify(payload: NotifyPayload, channels?: { inApp: boolean; desktopKey?: string }): Promise<void> {
     const event = 'notification.notify';
     const scopeLabel = this.formatScope(payload.scope);
     this.logger.log(`[${event}] [start] type=${payload.type} ${scopeLabel} - notification dispatch started`);
@@ -83,7 +83,8 @@ export class NotificationService {
         meta: payload.meta ?? null,
         groupKey,
       }));
-      const persisted = await this.repo.insertOrCollapse(rows);
+      const persisted = channels?.inApp === false ? [] : await this.repo.insertOrCollapse(rows);
+      if (channels?.desktopKey) for (const userId of eligibleUserIds) this.gateway.emitReadingAlert(userId, channels.desktopKey);
       let insertedCount = 0;
       let collapsedCount = 0;
 

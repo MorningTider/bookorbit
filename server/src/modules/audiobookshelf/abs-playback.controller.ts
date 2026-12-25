@@ -8,6 +8,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Query,
@@ -24,7 +25,17 @@ import type { RequestUser } from '../../common/types/request-user';
 import { contentDispositionHeader } from '../../common/utils/content-disposition.utils';
 import { sendFileResponse } from '../../common/utils/file-range-response.utils';
 import { AbsCatalogParams, AbsCatalogQuery } from './abs-catalog.dto';
-import { AbsLegacyTrackParams, AbsPlayDto, AbsProgressDto, AbsSyncDto, AbsTrackParams } from './abs-playback.dto';
+import {
+  AbsLegacyTrackParams,
+  AbsPlayDto,
+  AbsProgressDto,
+  AbsSyncDto,
+  AbsTrackParams,
+  AbsBookmarkDto,
+  AbsBookmarkParams,
+  AbsSessionsQuery,
+} from './abs-playback.dto';
+import { AbsListeningService } from './abs-listening.service';
 import { AbsPlaybackService } from './abs-playback.service';
 import { audioMimeType } from './abs-playback.utils';
 import { AbsGuard } from './abs.guard';
@@ -44,11 +55,61 @@ function sendTrack(reply: FastifyReply, asset: Awaited<ReturnType<AbsPlaybackSer
 @UseGuards(AbsGuard)
 @Controller('abs/api')
 export class AbsPlaybackController {
-  constructor(private readonly playback: AbsPlaybackService) {}
+  constructor(
+    private readonly playback: AbsPlaybackService,
+    private readonly listening: AbsListeningService,
+  ) {}
 
   @Get('items/:id')
-  item(@Param() params: AbsCatalogParams, @Query() query: AbsCatalogQuery, @CurrentUser() user: RequestUser) {
-    return this.playback.item(params.id, user, query.include?.split(',').includes('progress') ?? false);
+  async item(@Param() params: AbsCatalogParams, @Query() query: AbsCatalogQuery, @CurrentUser() user: RequestUser) {
+    const include = query.include?.split(',') ?? [];
+    const item = await this.playback.item(params.id, user, include.includes('progress'));
+    if (include.includes('bookmarks')) return { ...item, userBookmarks: await this.listening.bookmarks(user, params.id) };
+    return item;
+  }
+
+  @Get('items/:id/audio-check')
+  check(@Param() params: AbsCatalogParams, @Query() query: AbsCatalogQuery, @CurrentUser() user: RequestUser) {
+    return this.playback.check(params.id, user, query);
+  }
+
+  @Get('session/:id/track/:index')
+  @RouteConfig({ compress: false })
+  async sessionTrack(
+    @Param('id') id: string,
+    @Param('index', ParseIntPipe) index: number,
+    @CurrentUser() user: RequestUser,
+    @Headers() headers: FastifyRequest['headers'],
+    @Res() reply: FastifyReply,
+  ) {
+    sendTrack(reply, await this.playback.sessionTrack(id, index, user), headers);
+  }
+
+  @Get('me/listening-stats')
+  stats(@CurrentUser() user: RequestUser) {
+    return this.listening.stats(user);
+  }
+
+  @Get('sessions')
+  sessions(@Query() query: AbsSessionsQuery, @CurrentUser() user: RequestUser) {
+    return this.listening.sessions(query, user);
+  }
+
+  @Post('me/item/:id/bookmark')
+  @HttpCode(HttpStatus.OK)
+  bookmark(@Param() params: AbsCatalogParams, @Body() dto: AbsBookmarkDto, @CurrentUser() user: RequestUser) {
+    return this.listening.create(params.id, dto, user);
+  }
+
+  @Patch('me/item/:id/bookmark')
+  updateBookmark(@Param() params: AbsCatalogParams, @Body() dto: AbsBookmarkDto, @CurrentUser() user: RequestUser) {
+    return this.listening.update(params.id, dto, user);
+  }
+
+  @Delete('me/item/:id/bookmark/:time')
+  @HttpCode(HttpStatus.OK)
+  deleteBookmark(@Param() params: AbsBookmarkParams, @CurrentUser() user: RequestUser) {
+    return this.listening.remove(params.id, params.time, user);
   }
 
   @Get('items/:id/file/:fileId')

@@ -1,3 +1,4 @@
+import { RecoveryArchiveModule } from '../file-recovery/recovery-archive.module';
 import { PathModule } from '../path/path.module';
 import { Module, forwardRef } from '@nestjs/common';
 
@@ -19,6 +20,7 @@ import { BookMoveService } from './book-move.service';
 
 @Module({
   imports: [
+    RecoveryArchiveModule,
     PathModule,
     BookModule,
     BulkRunsModule,

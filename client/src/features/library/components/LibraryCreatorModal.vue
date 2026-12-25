@@ -285,6 +285,8 @@ const sectionProps = computed(() => ({
     replacedRegexMetadata: replacedRegexMetadata.value,
   },
   metadata: {
+    importClassification: form.importClassification ?? [],
+    readOnly: form.readOnly,
     metadataPrecedence: form.metadataPrecedence,
     regexMetadata: form.regexMetadata ?? null,
     libraryId: creator.editingLibraryId.value ?? undefined,
@@ -495,6 +497,7 @@ const sectionListeners = {
   recompute: handleRecomputeAddedAt,
   reapply: handleReapplyRegexMetadata,
   check: handleCheckFolders,
+  'update:importClassification': (value: Library['importClassification']) => (form.importClassification = value),
   'update:regexMetadata': (value: Library['regexMetadata']) => (form.regexMetadata = value),
   'update:replacedRegexMetadata': (value: Library['regexMetadata']) => (replacedRegexMetadata.value = value),
   'update:metadataPrecedence': (value: string[]) => (form.metadataPrecedence = value),

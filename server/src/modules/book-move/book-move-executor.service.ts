@@ -1,3 +1,5 @@
+import { RecoveryArchiveService } from '../file-recovery/recovery-archive.service';
+import { Optional } from '@nestjs/common';
 import { PathService } from '../path/path.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { dirname, relative } from 'path';
@@ -60,6 +62,7 @@ export class BookMoveExecutorService {
     private readonly selfWriteRegistry: SelfWriteRegistry,
     private readonly coverStore: BookCoverStore,
     private readonly consolidation: BookConsolidationService,
+    @Optional() private readonly recovery?: RecoveryArchiveService,
   ) {}
 
   async execute(input: ExecuteMoveInput): Promise<ExecuteMoveResult> {
@@ -92,6 +95,12 @@ export class BookMoveExecutorService {
           [target.libraryId],
         ),
       );
+      if (input.mergeDuplicateBookId)
+        await this.recovery?.save(
+          input.userId,
+          'merge',
+          plan.files.map((file) => file.from),
+        );
       for (const file of plan.files) {
         if (!(await pathExists(file.from))) {
           await this.rollback(completed, plan.bookId);
@@ -124,6 +133,7 @@ export class BookMoveExecutorService {
       }));
 
       const applied = await this.moveRepo.applyBookMove({
+        movedBy: input.userId,
         bookId: plan.bookId,
         targetLibraryId: target.libraryId,
         targetFolderId: target.folderId,

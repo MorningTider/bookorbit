@@ -18,6 +18,16 @@ export class ChapterDownloadService {
   constructor(@Inject(bookSourceConfig.KEY) private readonly config: ConfigType<typeof bookSourceConfig>) {}
 
   async download(adapter: ChapterSourceAdapter, bookId: string, signal: AbortSignal, onProgress?: (progress: BookSourceJobProgress) => void) {
+    return this.withDownload(adapter, bookId, signal, onProgress, async (file, title) => ({ title, content: await readFile(file) }));
+  }
+
+  async withDownload<T>(
+    adapter: ChapterSourceAdapter,
+    bookId: string,
+    signal: AbortSignal,
+    onProgress: ((progress: BookSourceJobProgress) => void) | undefined,
+    useFile: (path: string, title: string) => Promise<T>,
+  ): Promise<T> {
     const startedAt = Date.now();
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(this.config.timeoutMs)]);
     this.logger.log(`[book_source.chapters] [start] provider=${adapter.key} bookId=${bookId} - chapter acquisition started`);
@@ -58,14 +68,14 @@ export class ChapterDownloadService {
         description: `来自${adapter.key}的公开免费章节选集，共${catalog.chapters.length}章，未包含${catalog.excludedChapters}章。不是完整作品。`,
         signal: deadline,
       });
-      if ((await stat(epub)).size > 64 * 1024 * 1024) throw new BadGatewayException('EPUB超过64 MiB限制');
-      const content = await readFile(epub);
-      await assertSourceEpub(content);
+      const size = (await stat(epub)).size;
+      if (size > 64 * 1024 * 1024) throw new BadGatewayException('EPUB超过64 MiB限制');
+      await assertSourceEpub(epub, { expectedChapters: catalog.chapters.length, signal: deadline });
       deadline.throwIfAborted();
       this.logger.log(
-        `[book_source.chapters] [end] provider=${adapter.key} bookId=${bookId} durationMs=${Date.now() - startedAt} chapters=${catalog.chapters.length} bytes=${content.length} - chapter acquisition completed`,
+        `[book_source.chapters] [end] provider=${adapter.key} bookId=${bookId} durationMs=${Date.now() - startedAt} chapters=${catalog.chapters.length} bytes=${size} - chapter acquisition completed`,
       );
-      return { title, content };
+      return await useFile(epub, title);
     } catch (error) {
       this.logger.warn(
         `[book_source.chapters] [fail] provider=${adapter.key} bookId=${bookId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - chapter acquisition failed`,

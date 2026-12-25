@@ -10,8 +10,8 @@ import { BookSourceJobRepository } from './book-source-job.repository';
 import { BookSourceWorker } from './book-source-worker.service';
 import { TomatoBusyException } from './tomato-runtime.service';
 
-const repository = { reconcileReviews: vi.fn(), claim: vi.fn(), heartbeat: vi.fn(), beginImport: vi.fn(), finish: vi.fn() };
-const sources = { acquireQidian: vi.fn(), acquireTomato: vi.fn(), acquireRuleChapters: vi.fn(), acquireGithub: vi.fn() };
+const repository = { reconcileReviews: vi.fn(), followWarning: vi.fn(), claim: vi.fn(), heartbeat: vi.fn(), beginImport: vi.fn(), finish: vi.fn() };
+const sources = { acquireQidian: vi.fn(), acquireTomato: vi.fn(), acquireRuleChapters: vi.fn(), acquireGithub: vi.fn(), initializeFollow: vi.fn() };
 const auth = { findActingUser: vi.fn() };
 const job = { id: 1, userId: 7, libraryId: 3, folderId: null, sourceBookId: '7290175791344651298' };
 const user = { id: 7, active: true, isSuperuser: false, permissions: [Permission.LibraryUpload, Permission.BookRequestSelfFulfill] };
@@ -31,10 +31,43 @@ async function worker(progress = new BookSourceProgress()) {
 describe('BookSourceWorker durable orchestration', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    repository.reconcileReviews.mockResolvedValue([]);
     repository.claim.mockResolvedValueOnce(job).mockResolvedValue(null);
     repository.heartbeat.mockResolvedValue({ ...job, cancelRequested: false });
     repository.beginImport.mockResolvedValue(true);
     auth.findActingUser.mockResolvedValue({ ...user });
+  });
+  it('preserves automatic follow through the queue and warns separately after a successful import', async () => {
+    repository.claim.mockReset().mockResolvedValueOnce({ ...job, autoFollow: true });
+    sources.acquireTomato.mockResolvedValue({ bookId: 12, followFailed: true });
+    const instance = await worker();
+    await instance.tick();
+    await vi.waitFor(() =>
+      expect(repository.finish).toHaveBeenCalledWith(1, expect.any(String), {
+        status: 'completed',
+        resultBookId: 12,
+        error: expect.stringContaining('追更'),
+      }),
+    );
+    expect(sources.acquireTomato.mock.calls[0]?.[8]).toBe(true);
+    await instance.onModuleDestroy();
+  });
+  it('initializes only explicitly requested completed imports after duplicate review, respecting revoked access', async () => {
+    const row = { ...job, autoFollow: true, resultBookId: 12, status: 'completed' };
+    repository.claim.mockReset().mockResolvedValue(null);
+    repository.reconcileReviews.mockResolvedValue([
+      row,
+      { ...row, status: 'cancelled' },
+      { ...row, autoFollow: false },
+      { ...row, userId: 91, id: 3 },
+    ]);
+    auth.findActingUser.mockResolvedValueOnce({ ...user }).mockResolvedValue(null);
+    sources.initializeFollow.mockResolvedValue(true);
+    const instance = await worker();
+    await instance.tick();
+    expect(sources.initializeFollow).toHaveBeenCalledExactlyOnceWith(12, job.sourceBookId, user, true);
+    expect(repository.followWarning).toHaveBeenCalledExactlyOnceWith(3, 91);
+    await instance.onModuleDestroy();
   });
   it('waits in the queue when serial updates temporarily occupy the downloader', async () => {
     sources.acquireTomato.mockRejectedValue(new TomatoBusyException());
@@ -218,6 +251,7 @@ describe('BookSourceWorker durable orchestration', () => {
 
 it('publishes real worker progress only to the owner and clears it after completion', async () => {
   vi.resetAllMocks();
+  repository.reconcileReviews.mockResolvedValue([]);
   auth.findActingUser.mockResolvedValue({ ...user });
   repository.claim.mockReset().mockResolvedValueOnce(job).mockResolvedValue(null);
   const progress = new BookSourceProgress();

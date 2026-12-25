@@ -22,7 +22,15 @@ import { MetadataExtractionService } from '../metadata/metadata-extraction.servi
 import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
 import { atomicFileReplacement } from './atomic-file-replacement';
 
-type FileReplacement = { bookId: number; fileId: number; expectedSha256: string; incoming: string; format: string; reviewId?: string };
+type FileReplacement = {
+  bookId: number;
+  fileId: number;
+  expectedSha256: string;
+  incoming: string;
+  format: string;
+  reviewId?: string;
+  expectedLocation?: { absolutePath: string; libraryId: number; folderId: number; root: string };
+};
 
 @Injectable()
 export class ImportFileCommitService {
@@ -55,6 +63,16 @@ export class ImportFileCommitService {
       .where(and(eq(bookFiles.id, input.fileId), eq(bookFiles.bookId, input.bookId)))
       .limit(1);
     if (!target) throw new NotFoundException('Replacement target no longer exists');
+    const location = input.expectedLocation;
+    if (
+      location &&
+      (target.file.absolutePath !== location.absolutePath ||
+        target.file.libraryFolderId !== location.folderId ||
+        target.libraryId !== location.libraryId ||
+        target.root !== location.root)
+    ) {
+      throw new ConflictException('The original file location changed. Review the recovery target again.');
+    }
     using _write = await this.fileWrites.beginFileWrites([target.file.absolutePath], [target.libraryId]);
     if (target.file.format !== input.format) throw new ConflictException('Only a file of the same format can be replaced');
     await this.paths.assertWithinRoot(target.file.absolutePath, target.root);

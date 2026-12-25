@@ -263,6 +263,7 @@ interface ProcessedFileResult {
 
 interface UpsertBookResult extends BookEntry {
   created: boolean;
+  partialTransferMatch?: boolean;
 }
 
 /** A candidate whose book and files are registered, waiting for its files to be read. */
@@ -2418,7 +2419,7 @@ export class ScannerService implements OnApplicationBootstrap {
     );
     // If the book was transferred from another library, its files exist globally
     // but not in our local maps - we need global lookups even on a "first scan"
-    const skipGlobalLookups = isFirstScan && fileCounts.addedCount > 0;
+    const skipGlobalLookups = book.partialTransferMatch === true || (isFirstScan && fileCounts.addedCount > 0);
     counts.added += fileCounts.addedCount;
     counts.updated += fileCounts.updatedCount;
 
@@ -2932,7 +2933,7 @@ export class ScannerService implements OnApplicationBootstrap {
       if (movedInLibrary) return { ...movedInLibrary, created: false };
 
       const transferred = await this.tryTransferMissingBook(candidate, libraryId, libraryFolderId, bookByFolderPath, counts, hashFile);
-      if (transferred) return { ...transferred, created: false };
+      if (transferred && transferred !== 'partial') return { ...transferred, created: false };
 
       // date added per the library's addedAtSource: 'imported' leaves addedAt unset
       // so the DB defaultNow() (import time) applies; on-disk sources derive it from
@@ -2954,7 +2955,7 @@ export class ScannerService implements OnApplicationBootstrap {
         primaryFileId: book.primaryFileId ?? null,
       };
       bookByFolderPath.set(candidate.folderPath, entry);
-      return { ...entry, created: true };
+      return { ...entry, created: true, partialTransferMatch: transferred === 'partial' };
     }
 
     if (existing.status === 'missing') {
@@ -3124,16 +3125,15 @@ export class ScannerService implements OnApplicationBootstrap {
     return !(await pathsReferToSameEntry(existingPath, candidatePath));
   }
 
-  private async isBookMissingOnDisk(bookId: number): Promise<boolean> {
-    const files = (await this.scannerRepo.findBookFilesByBookId(bookId)).filter((file) => file.role === 'content');
-    if (files.length === 0) return false;
+  private async allPathsMissing(paths: string[]): Promise<boolean> {
+    if (paths.length === 0) return false;
 
-    for (let i = 0; i < files.length; i += MISSING_FILE_STAT_BATCH_SIZE) {
-      const batch = files.slice(i, i + MISSING_FILE_STAT_BATCH_SIZE);
+    for (let i = 0; i < paths.length; i += MISSING_FILE_STAT_BATCH_SIZE) {
+      const batch = paths.slice(i, i + MISSING_FILE_STAT_BATCH_SIZE);
       const missing = await Promise.all(
-        batch.map(async (file) => {
+        batch.map(async (path) => {
           try {
-            const fileStat = await stat(file.absolutePath);
+            const fileStat = await stat(path);
             return !fileStat.isFile();
           } catch (err) {
             const code = (err as NodeJS.ErrnoException).code;
@@ -3173,7 +3173,7 @@ export class ScannerService implements OnApplicationBootstrap {
     bookByFolderPath: Map<string, BookEntry>,
     counts: ScanCounts,
     hashFile: FileHasher,
-  ): Promise<BookEntry | null> {
+  ): Promise<BookEntry | 'partial' | null> {
     const contentFiles = candidate.files.filter((file) => {
       const role = file.role ?? classifyFile(file.absolutePath).role;
       return role === 'content' && file.sizeBytes > 0;
@@ -3211,10 +3211,10 @@ export class ScannerService implements OnApplicationBootstrap {
       }
     }
 
+    const fingerprints: Array<{ file: FileStat; hash: string } | { file: FileStat; error: unknown }> = [];
     if (sourceBookId == null) {
       // Every file is fingerprinted before the one question about all of them. A file that could not
       // be read is still skipped, or stops the scan of this book, only when its turn comes.
-      const fingerprints: Array<{ file: FileStat; hash: string } | { file: FileStat; error: unknown }> = [];
       for (const file of contentFiles) {
         try {
           fingerprints.push({ file, hash: await hashFile(file.absolutePath) });
@@ -3254,7 +3254,28 @@ export class ScannerService implements OnApplicationBootstrap {
       }
     }
 
-    if (sourceBookId == null || !(await this.isBookMissingOnDisk(sourceBookId))) return null;
+    if (sourceBookId == null) return null;
+    const recorded = (await this.scannerRepo.findBookFilesByBookId(sourceBookId)).filter((file) => file.role === 'content');
+    if (!(await this.allPathsMissing(recorded.map((file) => file.absolutePath)))) return null;
+
+    // A shared audio sample must not transfer a different EPUB or its progress. Reject
+    // partial matches here and keep the per-file fallback from claiming the same sample.
+    if (sourceLibraryId !== libraryId && fingerprints.length && (recorded.length > 1 || fingerprints.length > 1)) {
+      if (recorded.length !== fingerprints.length) return 'partial';
+      const remaining = new Map<string, number>();
+      for (const file of recorded) {
+        if (!file.fileHash || file.sizeBytes == null) return 'partial';
+        const key = `${file.fileHash}:${file.sizeBytes}`;
+        remaining.set(key, (remaining.get(key) ?? 0) + 1);
+      }
+      for (const entry of fingerprints) {
+        if ('error' in entry) return 'partial';
+        const key = `${entry.hash}:${entry.file.sizeBytes}`;
+        const count = remaining.get(key);
+        if (!count) return 'partial';
+        remaining.set(key, count - 1);
+      }
+    }
 
     const moved = await this.scannerRepo.moveBookToLibrary(sourceBookId, libraryId, libraryFolderId, candidate.folderPath);
     if (!moved) return null;

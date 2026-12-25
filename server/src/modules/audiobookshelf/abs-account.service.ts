@@ -5,6 +5,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { AbsAuthService } from './abs-auth.service';
 import { AbsCatalogService } from './abs-catalog.service';
 import { AbsPlaybackService } from './abs-playback.service';
+import { AbsListeningService } from './abs-listening.service';
 
 type Login = Awaited<ReturnType<AbsAuthService['login']>>;
 
@@ -14,6 +15,7 @@ export class AbsAccountService {
     @Inject(appConfig.KEY) private readonly app: ConfigType<typeof appConfig>,
     private readonly catalog: AbsCatalogService,
     private readonly playback: AbsPlaybackService,
+    private readonly listening: AbsListeningService,
     private readonly auth: AbsAuthService,
   ) {}
 
@@ -28,7 +30,11 @@ export class AbsAccountService {
   }
 
   async account(user: RequestUser, tokens: Partial<Login['tokens']>) {
-    const [libraries, mediaProgress] = await Promise.all([this.catalog.libraries(user), this.playback.recent(user)]);
+    const [libraries, mediaProgress, bookmarks] = await Promise.all([
+      this.catalog.libraries(user),
+      this.playback.recent(user),
+      this.listening.bookmarks(user),
+    ]);
     return {
       id: String(user.id),
       username: user.username,
@@ -38,7 +44,7 @@ export class AbsAccountService {
       ...tokens,
       mediaProgress,
       seriesHideFromContinueListening: [],
-      bookmarks: [],
+      bookmarks,
       permissions: {
         download: false,
         update: false,
@@ -54,7 +60,7 @@ export class AbsAccountService {
         sendToEReader: false,
         expandSeries: false,
         createEReader: false,
-        createBookmark: false,
+        createBookmark: true,
         play: true,
       },
       librariesAccessible: libraries.map((l) => l.id),

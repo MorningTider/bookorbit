@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ReadingSubscribeButton from '@/features/reading-subscriptions/ReadingSubscribeButton.vue'
 import { formatDate, formatNumber } from '@/i18n/formatters'
 import type { AuthorDetail, MetadataCandidateCacheInfo } from '@bookorbit/types'
 import { MoreHorizontal, Pencil, RefreshCcw, Trash2, UserRoundSearch, UsersRound, X } from '@lucide/vue'
@@ -146,6 +147,7 @@ watch(resolvedBio, () => {
             <div class="min-w-0">
               <h1 class="truncate text-2xl font-semibold tracking-tight text-foreground">{{ author.name }}</h1>
               <p v-if="author.sortName && author.sortName !== author.name" class="text-sm text-muted-foreground">{{ author.sortName }}</p>
+              <ReadingSubscribeButton kind="author" :target-id="author.id" />
             </div>
 
             <DropdownMenu v-if="showMenu">

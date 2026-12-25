@@ -1,3 +1,4 @@
+import { ImportClassificationService } from './import-classification.service';
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
 import type { BookMetadataFetchReason } from '@bookorbit/types';
 import { MetadataProviderKey, NotificationType, Permission, parseSeriesIndex } from '@bookorbit/types';
@@ -82,6 +83,7 @@ export class BookMetadataFetchOrchestratorService implements OnApplicationBootst
     @Optional() private readonly audiobookChapters?: AudiobookChaptersService,
     @Optional() private readonly providerIdStore?: ProviderIdStore,
     @Optional() private readonly jobChanges?: JobChangesService,
+    @Optional() private readonly classification?: ImportClassificationService,
   ) {}
 
   async onApplicationBootstrap() {
@@ -105,6 +107,7 @@ export class BookMetadataFetchOrchestratorService implements OnApplicationBootst
   }
 
   async scheduleImportedBooksIfEligible(libraryId: number, bookIds: readonly number[]): Promise<number> {
+    await this.classification?.applyToImports(libraryId, bookIds);
     const config = await this.configService.getEffectiveConfig(libraryId);
     if (!config.enabled || !config.triggerOnImport) return 0;
 

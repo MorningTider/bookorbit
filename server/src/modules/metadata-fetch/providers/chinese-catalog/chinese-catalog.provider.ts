@@ -115,21 +115,22 @@ class ChineseCatalogProvider implements MetadataProvider {
   ) {}
 
   async search(params: MetadataSearchParams): Promise<MetadataCandidate[]> {
-    if (!(await this.config.getConfig())[this.key].enabled || !params.title?.trim()) return [];
+    const keyword = params.title?.trim() || (this.key === 'qidian' && params.sourceBrowse ? params.author?.trim() : undefined);
+    if (!(await this.config.getConfig())[this.key].enabled || !keyword) return [];
     const startedAt = Date.now();
     this.logger.log(`[metadata.chinese_catalog] [start] provider=${this.key} - catalog search started`);
     try {
       const catalog = CATALOGS[this.key];
       const url = new URL(
         this.key === 'baiduBaike'
-          ? `/item/${encodeURIComponent(params.title.trim())}`
+          ? `/item/${encodeURIComponent(keyword)}`
           : this.key === 'qidian'
-            ? `/so/${encodeURIComponent(params.title.trim())}.html`
+            ? `/so/${encodeURIComponent(keyword)}.html`
             : '/api/search/result',
         this.key === 'qimao' ? 'https://api-www.qimao.com' : catalog.origin,
       );
       if (this.key === 'qimao') {
-        url.searchParams.set('keyword', params.title.trim());
+        url.searchParams.set('keyword', keyword);
         url.searchParams.set('page', '1');
       }
       const signal = params.signal ? AbortSignal.any([params.signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000);

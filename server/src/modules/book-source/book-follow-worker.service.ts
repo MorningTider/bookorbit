@@ -194,7 +194,7 @@ export class BookFollowWorker implements OnModuleDestroy {
         !follow.reviewReason &&
         effectiveSerializationStatus(catalog.status, follow.statusOverride) === 'completed'
       ) {
-        await patch({ ...status, reviewReason: null, autoEnabled: false, nextCheckAt: null });
+        await patch({ ...status, reviewReason: null, autoEnabled: false, activateAfterCheck: false, nextCheckAt: null });
         await this.repository.finish(job.id, this.workerId, 'completed');
         return;
       }
@@ -233,8 +233,20 @@ export class BookFollowWorker implements OnModuleDestroy {
       if (comparison.state === 'needs-review') throw new ConflictException([comparison.reason, comparison.position].filter(Boolean).join(':'));
       const completed = effectiveSerializationStatus(catalog.status, follow.statusOverride) === 'completed';
       const checkOnly = !comparison.added.length || job.operation === 'check';
+      const activate =
+        follow.activateAfterCheck &&
+        catalog.status === 'ongoing' &&
+        !follow.statusOverride &&
+        !libraryFilePolicy.isReadOnly(file.libraryId, file.readOnly);
       await patch({
         ...status,
+        ...(follow.activateAfterCheck
+          ? {
+              activateAfterCheck: false,
+              autoEnabled: activate,
+              nextCheckAt: activate ? new Date(Date.now() + (comparison.added.length ? 0 : follow.intervalHours * 3600000)) : null,
+            }
+          : {}),
         availableChapters: comparison.added.length,
         ...(checkOnly ? { reviewReason: null } : {}),
         ...(completed && !comparison.added.length ? { autoEnabled: false, nextCheckAt: null } : {}),

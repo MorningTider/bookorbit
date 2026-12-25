@@ -186,6 +186,7 @@ export class LibraryService {
       watch: dto.watch ?? false,
       autoScanCronExpression: dto.autoScanCronExpression ?? null,
       regexMetadata,
+      importClassification: dto.importClassification ?? null,
       // The providers know books: asked for an issue, they answer with a book of a similar name.
       bookMetadataFetchConfig: isMagazinesRegexMetadata(regexMetadata) ? { enabled: false } : null,
       metadataPrecedence: dto.metadataPrecedence ?? [...LIBRARY_METADATA_PRECEDENCE_DEFAULT],

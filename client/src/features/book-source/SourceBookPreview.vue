@@ -7,7 +7,14 @@ import { useFanqiePreview } from './composables/useFanqiePreview'
 import { BookOpen, Star, BookOpenText } from '@lucide/vue'
 import SourceBookTitle from './components/SourceBookTitle.vue'
 import { toDisplayCoverUrl } from '@/features/book/lib/metadata-fetch'
-const props = defineProps<{ book: MetadataCandidate; libraryMatch?: ImportDuplicateMatch; query?: string; featured?: boolean }>()
+const props = defineProps<{
+  book: MetadataCandidate
+  libraryMatch?: ImportDuplicateMatch
+  query?: string
+  featured?: boolean
+  showAuthorAction?: boolean
+}>()
+const emit = defineEmits<{ author: [name: string] }>()
 const { t, locale } = useI18n()
 const { sourceId, info, match, genres, description, synopsis, canLoad, loading, failed, loadMore } = useFanqiePreview(props)
 function numberLabel(value: number) {
@@ -62,7 +69,19 @@ function onCoverError() {
         <p v-if="match && match.heading !== book.title" class="break-words text-sm text-muted-foreground">
           {{ t('chapterSources.webTitle', { title: book.title }) }}
         </p>
-        <p class="break-words text-sm font-medium">{{ book.authors?.join('、') || t('chapterSources.unknownAuthor') }}</p>
+        <div v-if="showAuthorAction && book.authors?.length" class="flex flex-wrap gap-2 text-sm font-medium">
+          <button
+            v-for="name in book.authors"
+            :key="name"
+            type="button"
+            class="break-words text-primary hover:underline"
+            :title="t('sourceDiscovery.author')"
+            @click="emit('author', name)"
+          >
+            {{ name }}
+          </button>
+        </div>
+        <p v-else class="break-words text-sm font-medium">{{ book.authors?.join('、') || t('chapterSources.unknownAuthor') }}</p>
         <p v-if="sourceId" class="break-all text-xs tabular-nums text-muted-foreground">{{ t('bookFollow.source') }} {{ sourceId }}</p>
       </div>
     </div>

@@ -20,6 +20,7 @@ describe('NotificationService', () => {
     findUserSettings: ReturnType<typeof vi.fn>;
   };
   let gateway: {
+    emitReadingAlert: ReturnType<typeof vi.fn>;
     emitNew: ReturnType<typeof vi.fn>;
     emitUpdated: ReturnType<typeof vi.fn>;
     emitRefresh: ReturnType<typeof vi.fn>;
@@ -46,6 +47,7 @@ describe('NotificationService', () => {
       findUserSettings: vi.fn(),
     };
     gateway = {
+      emitReadingAlert: vi.fn(),
       emitNew: vi.fn(),
       emitUpdated: vi.fn(),
       emitRefresh: vi.fn(),
@@ -56,6 +58,15 @@ describe('NotificationService', () => {
       emitCleared: vi.fn(),
     };
     service = new NotificationService(repo as never, gateway as never);
+  });
+  it('sends a desktop-only signal without storing a duplicate and honors muted accounts', async () => {
+    repo.findUserSettings.mockResolvedValue(new Map([[8, { notificationPreferences: { readingSubscriptions: 'off' } }]]));
+    await service.notify(
+      { scope: { kind: 'users', userIds: [7, 8] }, type: NotificationType.ReadingSubscription, title: 'New chapters' },
+      { inApp: false, desktopKey: 'job:45' },
+    );
+    expect(gateway.emitReadingAlert).toHaveBeenCalledExactlyOnceWith(7, 'job:45');
+    expect(repo.insertOrCollapse).not.toHaveBeenCalled();
   });
 
   function makeInserted(userId: number, overrides?: Partial<{ id: number; type: string; title: string; count: number }>) {

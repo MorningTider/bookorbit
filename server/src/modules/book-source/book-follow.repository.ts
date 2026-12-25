@@ -17,6 +17,11 @@ import {
 import { afterPosition, keysetOrder, microseconds, type KeysetColumns } from '../jobs/job-keyset';
 import type { SourceCountQuery, SourceListQuery } from '../jobs/job-source';
 
+const nextInterval = sql`now() + ${follows.intervalHours} * interval '1 hour'`;
+const subscription = sql`${follows.id} = ${jobs.followId} and ${follows.userId} = ${jobs.userId} and ${follows.bookId} = ${jobs.bookId}`;
+const mappedCount = sql`(select jsonb_array_length(${follows.chapters}) from ${follows} where ${subscription})`;
+const subscriptionStatus = sql`(select ${follows.sourceStatus} from ${follows} where ${subscription})`;
+
 @Injectable()
 export class BookFollowRepository {
   constructor(@Inject(DB) private readonly db: NodePgDatabase<typeof schema>) {}
@@ -81,7 +86,7 @@ export class BookFollowRepository {
   async save(
     userId: number,
     bookId: number,
-    input: Pick<typeof follows.$inferInsert, 'fileId' | 'sourceBookId' | 'autoEnabled' | 'statusOverride'>,
+    input: Pick<typeof follows.$inferInsert, 'fileId' | 'sourceBookId' | 'autoEnabled' | 'statusOverride' | 'activateAfterCheck'>,
     resetBaseline = false,
   ) {
     return this.db.transaction(async (tx) => {
@@ -97,11 +102,13 @@ export class BookFollowRepository {
         .from(follows)
         .where(and(eq(follows.bookId, bookId), eq(follows.userId, userId)))
         .limit(1);
+      if (existing && input.activateAfterCheck !== undefined) throw new ConflictException('此书已配置追更');
       const review = followReviewDetail(existing?.reviewReason);
       const keepMapping = !!existing?.chapters.length && review?.reason !== 'file-changed' && review?.reason !== 'missing-baseline';
       const differentTarget = existing && (existing.fileId !== input.fileId || existing.sourceBookId !== input.sourceBookId);
       const changed = (resetBaseline && !keepMapping) || differentTarget;
       const values = {
+        activateAfterCheck: false,
         ...input,
         updatedAt: sql`clock_timestamp()`,
         nextCheckAt: input.autoEnabled ? (!changed && existing?.autoEnabled && existing.nextCheckAt ? existing.nextCheckAt : sql`now()`) : null,
@@ -152,7 +159,7 @@ export class BookFollowRepository {
   }
 
   async rescheduleDue(follow: Awaited<ReturnType<BookFollowRepository['due']>>[number], action: 'disable' | 'busy' | 'defer') {
-    const nextCheckAt = action === 'busy' ? sql`now() + interval '5 minutes'` : sql`now() + interval '6 hours'`;
+    const nextCheckAt = action === 'busy' ? sql`now() + interval '5 minutes'` : nextInterval;
     await this.db
       .update(follows)
       .set({ updatedAt: new Date(), ...(action === 'disable' ? { autoEnabled: false, nextCheckAt: null } : { nextCheckAt }) })
@@ -180,7 +187,7 @@ export class BookFollowRepository {
         if (!follow.scheduleVersion) throw new ConflictException('追更排期已变化');
         const [reserved] = await tx
           .update(follows)
-          .set({ nextCheckAt: sql`now() + interval '6 hours'` })
+          .set({ nextCheckAt: nextInterval })
           .where(and(this.stillDue(follow.id, follow.userId, follow.scheduleVersion), eq(follows.bookId, follow.bookId)))
           .returning({ id: follows.id });
         if (!reserved) throw new ConflictException('追更排期已变化');
@@ -243,6 +250,10 @@ export class BookFollowRepository {
         .update(jobs)
         .set({
           status: sql`case when ${jobs.phase} = 'committing' then 'needs-you' when ${jobs.cancelRequested} then 'cancelled' else 'failed' end`,
+          result: sql`case when ${jobs.phase} = 'committing' then 'needs-you' when ${jobs.cancelRequested} then 'cancelled' else 'failed' end`,
+          endedAt: sql`clock_timestamp()`,
+          chapterCountAfter: mappedCount,
+          sourceStatus: subscriptionStatus,
           error: sql`case when ${jobs.phase} = 'committing' then ${interrupted} when ${jobs.cancelRequested} then null else '追更任务在写入原书前中断，未修改原书' end`,
           updatedAt: new Date(),
           workerId: null,
@@ -270,7 +281,16 @@ export class BookFollowRepository {
       if (!queued) return null;
       const [row] = await tx
         .update(jobs)
-        .set({ status: 'running', workerId, updatedAt: new Date(), leaseUntil: sql`now() + interval '60 seconds'` })
+        .set({
+          status: 'running',
+          workerId,
+          updatedAt: new Date(),
+          leaseUntil: sql`now() + interval '60 seconds'`,
+          startedAt: sql`coalesce(${jobs.startedAt},clock_timestamp())`,
+          chapterCountBefore: sql`coalesce(${jobs.chapterCountBefore},${mappedCount})`,
+          previousStatus: sql`coalesce(${jobs.previousStatus},${subscriptionStatus})`,
+          fileId: sql`(select ${follows.fileId} from ${follows} where ${subscription})`,
+        })
         .where(eq(jobs.id, queued.id))
         .returning();
       return row!;
@@ -304,7 +324,7 @@ export class BookFollowRepository {
   async beginCommit(id: number, workerId: string) {
     const [row] = await this.db
       .update(jobs)
-      .set({ phase: 'committing', updatedAt: new Date() })
+      .set({ phase: 'committing', chapterCountBefore: mappedCount, updatedAt: new Date() })
       .where(
         and(
           eq(jobs.id, id),
@@ -323,6 +343,8 @@ export class BookFollowRepository {
       .update(jobs)
       .set({
         status: sql`case when ${jobs.cancelRequested} then 'cancelled' else 'queued' end`,
+        result: sql`case when ${jobs.cancelRequested} then 'cancelled' else null end`,
+        endedAt: sql`case when ${jobs.cancelRequested} then clock_timestamp() else null end`,
         phase: 'checking',
         workerId: null,
         leaseUntil: null,
@@ -337,7 +359,24 @@ export class BookFollowRepository {
     await this.db.transaction(async (tx) => {
       const [finished] = await tx
         .update(jobs)
-        .set({ status, error, workerId: null, leaseUntil: null, updatedAt: new Date() })
+        .set({
+          status,
+          result: status,
+          error,
+          workerId: null,
+          leaseUntil: null,
+          updatedAt: new Date(),
+          endedAt: sql`clock_timestamp()`,
+          chapterCountAfter: mappedCount,
+          sourceStatus: subscriptionStatus,
+          availableChapters: sql`(select ${follows.availableChapters} from ${follows} where ${subscription})`,
+          ...(status === 'completed'
+            ? {
+                firstAddedHref: sql`case when ${jobs.phase}='committing' then (select ${follows.chapters}->${jobs.chapterCountBefore}->>'href' from ${follows} where ${subscription}) end`,
+                firstAddedTitle: sql`case when ${jobs.phase}='committing' then (select ${follows.chapters}->${jobs.chapterCountBefore}->>'title' from ${follows} where ${subscription}) end`,
+              }
+            : {}),
+        })
         .where(and(eq(jobs.id, id), eq(jobs.workerId, workerId), eq(jobs.status, 'running'), sql`${jobs.leaseUntil} > now()`))
         .returning({ userId: jobs.userId, followId: jobs.followId, operation: jobs.operation });
       if (finished?.operation === 'automatic' && status === 'failed') {
@@ -359,7 +398,13 @@ export class BookFollowRepository {
       if (finished && status === 'needs-you') {
         await tx
           .update(follows)
-          .set({ reviewReason: error?.slice(0, 100) ?? null, autoEnabled: false, nextCheckAt: null, updatedAt: new Date() })
+          .set({
+            reviewReason: error?.slice(0, 100) ?? null,
+            autoEnabled: false,
+            activateAfterCheck: false,
+            nextCheckAt: null,
+            updatedAt: new Date(),
+          })
           .where(and(eq(follows.id, finished.followId), eq(follows.userId, finished.userId)));
       }
       if (finished && (status === 'completed' || status === 'needs-you')) {
@@ -378,6 +423,8 @@ export class BookFollowRepository {
         cancelRequested: true,
         updatedAt: new Date(),
         status: sql`case when ${jobs.status} = 'queued' then 'cancelled' else ${jobs.status} end`,
+        result: sql`case when ${jobs.status}='queued' then 'cancelled' else ${jobs.result} end`,
+        endedAt: sql`case when ${jobs.status}='queued' then clock_timestamp() else ${jobs.endedAt} end`,
       })
       .where(and(eq(jobs.id, id), eq(jobs.userId, userId), inArray(jobs.status, ['queued', 'running']), sql`${jobs.phase} <> 'committing'`))
       .returning();

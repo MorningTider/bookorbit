@@ -1,4 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
+import { absMediaConfig } from './abs-media.config';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
@@ -37,7 +39,7 @@ function libraryDto(row: Library) {
   };
 }
 
-function itemDto(row: Book) {
+function itemDto(row: Book, basePath: string) {
   const id = String(row.id);
   const title = row.title || id;
   const addedAt = row.addedAt.getTime();
@@ -83,7 +85,7 @@ function itemDto(row: Book) {
         explicit: false,
         abridged: row.abridged ?? false,
       },
-      coverPath: row.coverSource ? `/api/items/${id}/cover` : null,
+      coverPath: row.coverSource ? `${basePath}/api/items/${id}/cover` : null,
       tags: row.tags,
       numTracks: row.audio.numTracks,
       numAudioFiles: row.audio.numFiles,
@@ -115,8 +117,8 @@ function authorDto(row: Author) {
   };
 }
 
-function searchResult(row: Book, term: string) {
-  const libraryItem = itemDto(row);
+function searchResult(row: Book, term: string, basePath: string) {
+  const libraryItem = itemDto(row, basePath);
   const values = {
     title: row.title,
     subtitle: row.subtitle,
@@ -133,6 +135,7 @@ export class AbsCatalogService {
   constructor(
     private readonly repo: AbsCatalogRepository,
     private readonly books: BookService,
+    @Inject(absMediaConfig.KEY) private readonly media: ConfigType<typeof absMediaConfig>,
   ) {}
 
   async libraries(user: RequestUser) {
@@ -163,7 +166,7 @@ export class AbsCatalogService {
 
   private async itemMap(scope: Scope, ids: number[]) {
     const rows = ids.length ? await this.repo.byIds(scope, [...new Set(ids)]) : [];
-    return new Map(rows.map((row) => [row.id, itemDto(row)]));
+    return new Map(rows.map((row) => [row.id, itemDto(row, this.media.basePath)]));
   }
 
   async item(bookId: number, user: RequestUser) {
@@ -185,7 +188,7 @@ export class AbsCatalogService {
     const filter = catalogFilter(query.filter);
     const { total, rows } = await this.repo.items(scope, page, filter, query.q?.trim());
     const results = rows.map((row) => {
-      const item = itemDto(row);
+      const item = itemDto(row, this.media.basePath);
       return filter.seriesId ? seriesItem(item, String(filter.seriesId)) : item;
     });
     return { ...page, results, total };
@@ -213,7 +216,7 @@ export class AbsCatalogService {
           items: books.map((book) => seriesItem(book, id)),
         }))
       : undefined;
-    return { ...author, libraryItems: items.rows.map(itemDto), series };
+    return { ...author, libraryItems: items.rows.map((row) => itemDto(row, this.media.basePath)), series };
   }
 
   private async seriesPage(scope: Scope, page: CatalogPage, filter: CatalogFilter, term?: string, seriesId?: number) {
@@ -260,7 +263,7 @@ export class AbsCatalogService {
       this.repo.tagNames(scope, page, term),
     ]);
     return {
-      book: items.rows.map((row) => searchResult(row, term)),
+      book: items.rows.map((row) => searchResult(row, term, this.media.basePath)),
       authors: authors.map(authorDto),
       series: series.results,
       tags: tags.map((t) => t.name),

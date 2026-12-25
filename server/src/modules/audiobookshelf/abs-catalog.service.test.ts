@@ -50,7 +50,7 @@ async function setup() {
       {
         provide: AbsCatalogService,
         inject: [AbsCatalogRepository, BookService],
-        useFactory: (db: AbsCatalogRepository, service: BookService) => new AbsCatalogService(db, service),
+        useFactory: (db: AbsCatalogRepository, service: BookService) => new AbsCatalogService(db, service, { basePath: '', transcodeEnabled: false }),
       },
     ],
   }).compile();

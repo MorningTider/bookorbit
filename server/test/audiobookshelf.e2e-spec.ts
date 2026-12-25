@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { eq } from 'drizzle-orm';
+import { bookFiles } from '../src/db/schema';
 import { readFile } from 'node:fs/promises';
 import type { AudiobookManifest, AudiobookPlaybackState } from '@bookorbit/types';
 
@@ -32,6 +36,11 @@ describe('Audiobookshelf client compatibility (e2e)', { timeout: 60_000 }, () =>
   let readerToken: string;
 
   beforeAll(async () => {
+    const fromTest = createRequire(__filename);
+    vi.stubEnv('FFMPEG_PATH', (fromTest('@ffmpeg-installer/ffmpeg') as { path: string }).path);
+    vi.stubEnv('FFPROBE_PATH', (fromTest('@ffprobe-installer/ffprobe') as { path: string }).path);
+    vi.stubEnv('ABS_TRANSCODE_ENABLED', '1');
+    vi.stubEnv('ABS_PUBLIC_BASE_PATH', '');
     ctx = await createAuthorizationMatrixE2EContext();
     fixture = await seedAbsLibrary(ctx);
     await createBookCoverArtifacts(ctx, fixture.bookId, { medium: 'audio', coverContent: Buffer.from('audio-cover') });
@@ -44,6 +53,7 @@ describe('Audiobookshelf client compatibility (e2e)', { timeout: 60_000 }, () =>
 
   afterAll(async () => {
     if (ctx) await closeAuthorizationMatrixE2EContext(ctx);
+    vi.unstubAllEnvs();
   });
 
   function get(path: string, token?: string, headers: Record<string, string> = {}) {
@@ -89,7 +99,7 @@ describe('Audiobookshelf client compatibility (e2e)', { timeout: 60_000 }, () =>
   }
 
   it('rejects anonymous requests on every protected compatibility endpoint', async () => {
-    const inventory = await readFile(new URL('./e2e/authorization-matrix/route-inventory/routes-custom.json', import.meta.url), 'utf8');
+    const inventory = await readFile(join(__dirname, 'e2e/authorization-matrix/route-inventory/routes-custom.json'), 'utf8');
     const routes: { httpMethod: 'GET' | 'POST' | 'PATCH' | 'DELETE'; path: string; useGuards: string[] }[] = JSON.parse(inventory);
     const protectedRoutes = routes.filter(
       (route) =>
@@ -108,6 +118,7 @@ describe('Audiobookshelf client compatibility (e2e)', { timeout: 60_000 }, () =>
     const { username, password } = fixture.reader;
     expect((await get('/status')).json()).toMatchObject({ isInit: true, authMethods: ['local'] });
     expect((await get('/ping')).json()).toMatchObject({ success: true });
+    expect((await get('/api/playlists')).statusCode).toBe(401);
     expect((await post('/login', undefined, { username, password: 'invalid' })).statusCode).toBe(401);
     const needsPassword = await createUserAndLogin(ctx, { isDefaultPassword: true });
     expect((await post('/login', undefined, { username: needsPassword.username, password: needsPassword.password })).statusCode).toBe(403);
@@ -120,6 +131,7 @@ describe('Audiobookshelf client compatibility (e2e)', { timeout: 60_000 }, () =>
     expect(response.statusCode).toBe(200);
     expect(response.headers['set-cookie']).toBeUndefined();
     const { user } = response.json<{ user: { accessToken: string; refreshToken: string } }>();
+    expect((await get('/api/playlists', user.accessToken)).json()).toEqual({ playlists: [] });
     expect(user.refreshToken).toBeTruthy();
     expect((await post('/api/authorize', user.accessToken)).json()).toMatchObject({
       user: { username },
@@ -298,5 +310,121 @@ describe('Audiobookshelf client compatibility (e2e)', { timeout: 60_000 }, () =>
     expect(await readNativeState(peer)).toMatchObject({ positionMs: 6000, percentage: 20 });
     expect((await get(progress, first)).json()).toMatchObject({ currentTime: 13 });
     expect((await get(progress, other)).json()).toMatchObject({ currentTime: 6 });
+  });
+
+  it('preserves the pause position when a player echoes its track offset while switching titles', async () => {
+    const { id } = await play(readerToken);
+    const session = '/api/session/' + id;
+    const send = (event: string, currentTime: number, timeListened: number) =>
+      post(session + '/' + event, readerToken, { currentTime, duration: 30, timeListened });
+    expect((await send('sync', 12, 0)).statusCode).toBe(200);
+    expect((await send('sync', 22.238, 2.874)).statusCode).toBe(200);
+    expect((await send('close', 12, 0)).statusCode).toBe(200);
+    expect((await get(progress, readerToken)).json()).toMatchObject({ currentTime: 22.238 });
+    expect(await readNativeState(fixture.reader)).toMatchObject({ positionMs: 10238 });
+  });
+
+  it('protects later progress, permits intentional rewinds, and hides only the requested shelf entry', async () => {
+    const patch = (payload: object) => ctx.app.inject({ method: 'PATCH', url: base + progress, headers: authHeader(readerToken), payload });
+    const saved = await patch({ currentTime: 20 });
+    expect(saved.statusCode).toBe(200);
+    const lastUpdate = saved.json<{ lastUpdate: number }>().lastUpdate;
+    expect((await patch({ lastUpdate: lastUpdate - 1, currentTime: 2 })).statusCode).toBe(409);
+    expect((await get(progress, readerToken)).json()).toMatchObject({ currentTime: 20 });
+    expect((await patch({ lastUpdate, currentTime: 4 })).json()).toMatchObject({ currentTime: 4 });
+    const hidden = await patch({ hideFromContinueListening: true });
+    expect(hidden.json()).toMatchObject({ currentTime: 4, hideFromContinueListening: true });
+    const fresh = await login(fixture.reader);
+    expect((await get('/api/me', fresh)).json()).toMatchObject({ mediaProgress: [{ hideFromContinueListening: true, currentTime: 4 }] });
+    expect((await get(library + '/personalized', fresh)).json()).toMatchObject([{ entities: [] }]);
+    expect((await patch({ hideFromContinueListening: false })).statusCode).toBe(200);
+    expect((await get(library + '/personalized', fresh)).json()).toMatchObject([{ entities: [{ id: String(fixture.bookId) }] }]);
+  });
+
+  it('shares personal bookmarks with the native reader and prevents cross-account writes', async () => {
+    const bookmarkPath = `/api/me/item/${fixture.bookId}/bookmark`;
+    const peer = await login(fixture.peer);
+    const mark = { time: 15.125, title: '转折' };
+    const created = await post(bookmarkPath, readerToken, mark);
+    expect(created.statusCode).toBe(200);
+    expect(created.json()).toMatchObject(mark);
+    expect((await get('/api/me', readerToken)).json()).toMatchObject({ bookmarks: [mark], permissions: { createBookmark: true } });
+    expect((await get('/api/me', peer)).json()).toMatchObject({ bookmarks: [] });
+    const update = (token: string) =>
+      ctx.app.inject({ method: 'PATCH', url: base + bookmarkPath, headers: authHeader(token), payload: { time: mark.time, title: '归来' } });
+    expect((await update(peer)).statusCode).toBe(404);
+    expect((await update(readerToken)).statusCode).toBe(200);
+    const nativeMarks = () => ctx.app.inject({ method: 'GET', url: native + '/bookmarks', headers: authHeader(fixture.reader.accessToken) });
+    expect((await nativeMarks()).json()).toMatchObject([{ title: '归来', positionMs: 15125 }]);
+    const remove = (token: string) => ctx.app.inject({ method: 'DELETE', url: base + bookmarkPath + '/' + mark.time, headers: authHeader(token) });
+    expect((await remove(peer)).statusCode).toBe(404);
+    expect((await remove(readerToken)).statusCode).toBe(200);
+    expect((await nativeMarks()).json()).toEqual([]);
+  });
+
+  it('accounts for active listening time once, across checkpoints and close', async () => {
+    const { id } = await play(readerToken);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 40000);
+    try {
+      expect((await post(`/api/session/${id}/sync`, readerToken, { currentTime: 6, timeListened: 30 })).statusCode).toBe(200);
+      clock.mockReturnValue(now + 60000);
+      expect((await post(`/api/session/${id}/close`, readerToken, { currentTime: 14, timeListened: 12 })).statusCode).toBe(200);
+    } finally {
+      clock.mockRestore();
+    }
+    const result = await get('/api/me/listening-stats', readerToken);
+    expect(result.statusCode).toBe(200);
+    expect(result.json()).toMatchObject({
+      totalTime: 42,
+      items: { [fixture.bookId]: { timeListening: 42 } },
+      recentSessions: [{ timeListening: 42 }],
+    });
+    expect((await get('/api/me/listening-stats', await login(fixture.peer))).json()).toMatchObject({ totalTime: 0 });
+    const sessions = '/api/sessions?itemsPerPage=50&user=' + fixture.reader.userId;
+    expect((await get(sessions, readerToken)).json()).toMatchObject({
+      total: 1,
+      numPages: 1,
+      itemsPerPage: 50,
+      sessions: [{ timeListening: 42, libraryItemId: String(fixture.bookId) }],
+    });
+    expect((await get(sessions + '&page=1', readerToken)).json()).toMatchObject({ total: 1, sessions: [] });
+    expect((await get(sessions, await login(fixture.peer))).statusCode).toBe(404);
+  });
+
+  it('transcodes only on demand and serves authorized ranges without changing the original', async () => {
+    const file = fixture.tracks[0]!;
+    const original = await readFile(file.absolutePath);
+    const response = await post(item + '/play', readerToken, { forceTranscode: true, supportedMimeTypes: ['audio/mpeg'] });
+    expect(response.statusCode).toBe(200);
+    const session = response.json<{ id: string; audioTracks: { contentUrl: string }[] }>();
+    const url = session.audioTracks[0]!.contentUrl;
+    expect(url).toBe(`/api/session/${session.id}/track/1`);
+    expect((await get(url, await login(fixture.peer))).statusCode).toBe(404);
+    const chunk = await get(url, readerToken, { range: 'bytes=0-31' });
+    expect(chunk.statusCode).toBe(206);
+    expect(chunk.headers['content-type']).toContain('audio/mpeg');
+    expect(chunk.rawPayload.subarray(0, 3).toString()).toBe('ID3');
+    expect((await get(url, readerToken, { range: 'bytes=0-31' })).rawPayload).toEqual(chunk.rawPayload);
+    expect(await readFile(file.absolutePath)).toEqual(original);
+    expect((await post(`/api/session/${session.id}/close`, readerToken)).statusCode).toBe(200);
+    expect((await get(url, readerToken)).statusCode).toBe(404);
+  });
+
+  it('probes missing durations before resuming and reports natural order without exposing parent paths', async () => {
+    const file = fixture.tracks[0]!;
+    await ctx.db.update(bookFiles).set({ durationSeconds: null }).where(eq(bookFiles.id, file.id));
+    try {
+      const report = await get(item + '/audio-check?sort=natural&limit=1', readerToken);
+      expect(report.statusCode).toBe(200);
+      expect(report.body).not.toContain(fixture.folderPath);
+      expect(report.json()).toMatchObject({ total: 2, missingDurationCount: 0, tracks: [{ filename: '1.m4b', episode: 1, index: 1 }] });
+      const detail = await get(item + '?include=progress', readerToken);
+      expect(detail.statusCode).toBe(200);
+      const start = detail.json<{ media: { tracks: { startOffset: number }[] } }>().media.tracks[1]!.startOffset;
+      expect(start).toBeCloseTo(12, 0);
+    } finally {
+      await ctx.db.update(bookFiles).set({ durationSeconds: 12 }).where(eq(bookFiles.id, file.id));
+    }
   });
 });

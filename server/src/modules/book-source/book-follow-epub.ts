@@ -190,6 +190,17 @@ export async function followEpubTitle(path: string) {
   return epub.$('metadata').find('dc\\:title,title').first().text().trim();
 }
 
+/** For a visual comparison only. Never use an unverified TOC to assign chapter identities. */
+export async function previewFollowTitles(path: string) {
+  const epub = await open(path);
+  const items = [...epub.manifest.values()];
+  const nav = items.find((item) => item.properties?.split(/\s+/).includes('nav')) ?? items.find((item) => item.type === 'application/x-dtbncx+xml');
+  if (!nav) throw new ConflictException('原书没有可对照的导航目录');
+  const $ = load((await epub.read(nav.path)).toString('utf8'), { xml: true });
+  const links = nav.type === 'application/x-dtbncx+xml' ? $('navMap navPoint > navLabel') : $('nav[epub\\:type="toc"] a');
+  return links.toArray().map((node) => $(node).text().trim().slice(0, 300));
+}
+
 export async function appendFollowEpub(
   original: string,
   incoming: string,

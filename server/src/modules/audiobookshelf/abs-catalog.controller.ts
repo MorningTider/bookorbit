@@ -25,6 +25,11 @@ export class AbsCatalogController {
     return { libraries: await this.catalog.libraries(user) };
   }
 
+  @Get('playlists')
+  playlists() {
+    return { playlists: [] };
+  }
+
   @Get('libraries/:id')
   library(@Param() params: AbsCatalogParams, @CurrentUser() user: RequestUser, @Query() query: AbsCatalogQuery) {
     return this.catalog.library(params.id, user, query);

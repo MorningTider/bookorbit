@@ -10,6 +10,7 @@ import { buildContentFilterClauses } from '../../common/utils/content-filter-sql
 import { seriesIndexOrderBy } from '../../common/utils/series-index-sql.utils';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
+import { absListening } from '../../db/schema/abs-listening';
 import {
   audiobookProgress,
   authors,
@@ -216,18 +217,32 @@ export class AbsCatalogRepository {
         percentage: audiobookProgress.percentage,
         positionSeconds: audiobookProgress.positionSeconds,
         capturedAt: audiobookProgress.capturedAt,
+        hidden: absListening.hidden,
+        startedAt: absListening.startedAt,
       })
       .from(audiobookProgress)
       .innerJoin(books, eq(books.id, audiobookProgress.bookId))
+      .leftJoin(absListening, and(eq(absListening.bookId, books.id), eq(absListening.userId, user.id)))
       .where(
         and(
           eq(audiobookProgress.userId, user.id),
+          libraryId === undefined ? undefined : sql`${absListening.hidden} is not true`,
           scope.visible,
           libraryId === undefined ? undefined : and(gt(audiobookProgress.percentage, 0), lt(audiobookProgress.percentage, 100)),
         ),
       )
       .orderBy(desc(audiobookProgress.updatedAt), desc(books.id))
       .limit(limit);
+  }
+
+  async audioTracks(bookId: number, user: RequestUser) {
+    const scope = await this.scope(user);
+    return this.db
+      .select({ id: bookFiles.id, path: bookFiles.absolutePath })
+      .from(books)
+      .innerJoin(bookFiles, eq(bookFiles.bookId, books.id))
+      .where(and(eq(books.id, bookId), eq(bookFiles.role, 'content'), inArray(bookFiles.format, [...AUDIO_FORMAT_LIST]), scope.visible))
+      .limit(20_001);
   }
 
   async asset(bookId: number, fileId: number, user: RequestUser) {

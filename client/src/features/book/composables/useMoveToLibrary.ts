@@ -103,22 +103,27 @@ export function useMoveToLibrary() {
     targetFolderId: number,
   ): Promise<BookMovePreviewResult | null> {
     previewController?.abort()
-    previewController = new AbortController()
+    const controller = new AbortController()
+    previewController = controller
 
     previewLoading.value = true
     previewError.value = null
     overrides.value = new Map()
 
     try {
-      const result = await bookMoveApi.fetchMovePreview(selection, targetLibraryId, targetFolderId, previewController.signal)
+      const result = await bookMoveApi.fetchMovePreview(selection, targetLibraryId, targetFolderId, controller.signal)
+      if (controller.signal.aborted) return null
       preview.value = result
       return result
     } catch (error) {
-      if (previewController.signal.aborted) return null
+      if (controller.signal.aborted) return null
       previewError.value = error instanceof Error ? error.message : i18n.global.t('customUi.fallbackErrors.failedToPrepareTheMove')
       return null
     } finally {
-      previewLoading.value = false
+      if (previewController === controller) {
+        previewController = null
+        previewLoading.value = false
+      }
     }
   }
 

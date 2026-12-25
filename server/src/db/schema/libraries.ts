@@ -15,7 +15,13 @@ import {
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { FieldPreferenceOverrides, BookMetadataFetchConfigOverride, AddedAtSource, RegexMetadataConfig } from '@bookorbit/types';
+import {
+  FieldPreferenceOverrides,
+  BookMetadataFetchConfigOverride,
+  AddedAtSource,
+  RegexMetadataConfig,
+  ImportClassificationRule,
+} from '@bookorbit/types';
 
 export const libraries = pgTable(
   'libraries',
@@ -36,6 +42,7 @@ export const libraries = pgTable(
       .notNull()
       .default(['folderStructure', 'embedded', 'nfoFile', 'opfFile', 'sidecar']),
     regexMetadata: jsonb('regex_metadata').$type<RegexMetadataConfig>(),
+    importClassification: jsonb('import_classification').$type<ImportClassificationRule[]>(),
     formatPriority: jsonb('format_priority')
       .$type<string[]>()
       .notNull()

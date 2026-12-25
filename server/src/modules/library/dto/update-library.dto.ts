@@ -1,6 +1,7 @@
+import { ImportClassificationRuleDto } from './import-classification.dto';
 import { RegexMetadataConfigDto } from './regex-metadata.dto';
 import { Type } from 'class-transformer';
-import { IsObject, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsObject, ValidateNested } from 'class-validator';
 import {
   ArrayMinSize,
   IsArray,
@@ -87,6 +88,14 @@ export class UpdateLibraryDto {
   @ValidateNested()
   @Type(() => RegexMetadataConfigDto)
   regexMetadata?: RegexMetadataConfigDto | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => ImportClassificationRuleDto)
+  importClassification?: ImportClassificationRuleDto[] | null;
 
   @IsOptionalNotNull()
   @IsArray()

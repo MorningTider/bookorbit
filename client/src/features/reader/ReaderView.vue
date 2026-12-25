@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { isFollowHref } from '@/features/book-source/composables/follow-update-route'
+import { followLabels } from '@/features/book-source/my-follows-labels'
 import { useLocalStorage } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
@@ -249,6 +251,7 @@ function toggleHelpModal() {
 async function startTrackedReading() {
   const query = { ...route.query }
   delete query.mode
+  delete query.followHref
   await router.replace({ name: 'reader', params: route.params, query })
   await nextTick()
   await progress.save()
@@ -1022,6 +1025,7 @@ onMounted(async () => {
     shouldApplyStyles.value = false
   }
 
+  const followHref = isPeekMode.value && isFollowHref(route.query.followHref) ? route.query.followHref : null
   const deepLinkCfi = typeof route.query.cfi === 'string' ? route.query.cfi : null
   const hadProgress = progress.percentage.value > 0
   const resumeTarget = resolveReaderResumeTarget(deepLinkCfi ? undefined : route.query.checkpoint, progress.cfi.value, progress.percentage.value)
@@ -1051,18 +1055,18 @@ onMounted(async () => {
   marksDrawn.value = true
   void hydrateSidebarLocationMeta()
 
-  if (deepLinkCfi) {
+  if (followHref || deepLinkCfi) {
     try {
-      await goTo(deepLinkCfi)
+      await goTo(followHref ?? deepLinkCfi!)
     } catch {
-      toast.error(t('reader.toast.linkedHighlightError'))
+      toast.error(followHref ? followLabels.readingError : t('reader.toast.linkedHighlightError'))
     }
   }
 
   initialNavigationPending.value = error.value !== null
 
   const resumedPercentage = resumeTarget.checkpointPercentage ?? (hadProgress ? progress.percentage.value : null)
-  if (resumedPercentage !== null) {
+  if (resumedPercentage !== null && !followHref) {
     const pct = Math.round(resumedPercentage)
     const label = chapterTitle.value || t('reader.chapterNumber', { number: sectionIndex.value + 1 })
     toast.info(t('reader.toast.resumed', { pct, label }), { duration: 2500 })

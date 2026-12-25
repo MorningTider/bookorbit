@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatDateTime } from '@/i18n/formatters'
 import type { useBookFollow } from '../composables/useBookFollow'
+import { followLabels } from '../my-follows-labels'
 
 const props = defineProps<{ state: ReturnType<typeof useBookFollow>; editable: boolean }>()
 const { t } = useI18n()
@@ -52,7 +53,10 @@ const statusOverrideChoices = computed(() => [
 
 <template>
   <section v-if="visible" class="rounded-xl border border-border bg-card p-4 text-card-foreground">
-    <h3 class="font-semibold">{{ t('bookFollow.title') }}</h3>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h3 class="font-semibold">{{ t('bookFollow.title') }}</h3>
+      <RouterLink to="/my-follows" class="text-sm text-primary hover:underline">{{ followLabels.title }}</RouterLink>
+    </div>
     <p class="mt-2 text-sm text-muted-foreground">{{ t('bookFollow.description') }}</p>
     <p v-if="response?.readOnly" class="mt-2 text-sm text-muted-foreground">{{ t('library.readOnly.reason') }}</p>
     <p v-if="!response?.downloadEnabled" class="mt-2 text-sm text-muted-foreground">{{ t('bookFollow.disabledSource') }}</p>

@@ -2,12 +2,55 @@ import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsNumber, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { AbsCatalogParams } from './abs-catalog.dto';
 
+export class AbsSessionsQuery {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  user?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100000)
+  page?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  itemsPerPage?: number;
+}
+
 export class AbsTrackParams extends AbsCatalogParams {
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(2147483647)
   fileId: number;
+}
+
+export class AbsBookmarkDto {
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  @Max(2_147_483_647)
+  time: number;
+
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(500)
+  title: string;
+}
+
+export class AbsBookmarkParams extends AbsCatalogParams {
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  @Max(2_147_483_647)
+  time: number;
 }
 
 export class AbsLegacyTrackParams extends AbsCatalogParams {

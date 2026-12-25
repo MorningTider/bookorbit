@@ -66,6 +66,16 @@ describe('SystemMailService', () => {
   it('reports configured when a system provider exists', async () => {
     await expect(service.isConfigured()).resolves.toBe(true);
   });
+  it('delivers the digest as plain text to a single mailbox', async () => {
+    await service.sendReadingDigest('reader@example.com', 'Daily totals');
+    expect(transport.buildTransporter).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 10_000 }));
+    expect(transporter.sendMail).toHaveBeenCalledWith({
+      to: { address: 'reader@example.com', name: '' },
+      from: { address: provider.fromAddress, name: provider.fromName },
+      subject: 'BookOrbit 订阅日报',
+      text: 'Daily totals',
+    });
+  });
 
   it('reports not configured when no system provider exists', async () => {
     repo.findSystemProvider.mockResolvedValue([]);

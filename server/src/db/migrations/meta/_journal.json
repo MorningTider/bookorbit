@@ -1100,6 +1100,34 @@
       "when": 1797133593096,
       "tag": "0184_add_magazines",
       "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1798207651969,
+      "tag": "0185_follow_discovery_listening",
+      "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1798209212164,
+      "tag": "0186_reading_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1798209601396,
+      "tag": "0187_import_classification",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1798210996141,
+      "tag": "0188_file_recovery",
+      "breakpoints": true
     }
   ]
 }

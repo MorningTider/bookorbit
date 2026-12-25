@@ -103,13 +103,21 @@ const globalStubs = {
   },
 }
 
-function mountSheet(props: { selectedCount?: number; currentLibraryId?: number | null; selectionPayload?: BookSelectionPayload } = {}) {
+function mountSheet(
+  props: {
+    correction?: { source: string; libraryId: number; folderId: number }
+    selectedCount?: number
+    currentLibraryId?: number | null
+    selectionPayload?: BookSelectionPayload
+  } = {},
+) {
   return mount(MoveToLibrarySheet, {
     props: {
       open: true,
       selectionPayload: props.selectionPayload ?? { bookIds: [1, 2, 3, 4] },
       selectedCount: props.selectedCount ?? 4,
       currentLibraryId: props.currentLibraryId ?? 1,
+      correction: props.correction,
     },
     global: globalStubs,
   })
@@ -147,6 +155,34 @@ describe('destination list', () => {
     // The icon sits inside the field via padding, so the field owns the only border.
     expect(input.attributes('class')).toContain('ps-9')
     expect(input.element.parentElement?.className).not.toContain('border')
+  })
+
+  it('requires explicit confirmation for a care correction even when preview has no warnings', async () => {
+    const view = mountSheet({ correction: { source: 'Old.epub', libraryId: 2, folderId: 22 } })
+    await flushPromises()
+    await buttonByText(view, 'Continue').trigger('click')
+    await flushPromises()
+    expect(fetchMovePreviewMock).toHaveBeenCalled()
+    expect(executeMoveMock).not.toHaveBeenCalled()
+    expect(view.text()).toContain('Old.epub')
+    expect(view.text()).toContain('/lib2')
+  })
+
+  it('keeps the selected folder fixed while checking a correction', async () => {
+    const target = makeLibrary()
+    target.folders!.push({ ...target.folders![0], id: 23, path: '/lib3' })
+    librariesRef.value = [target, makeLibrary({ id: 3, name: 'Other' })]
+    let resolve!: (preview: BookMovePreviewResult) => void
+    fetchMovePreviewMock.mockReturnValueOnce(new Promise((done) => (resolve = done)))
+    const view = mountSheet({ correction: { source: 'Old.epub', libraryId: 2, folderId: 22 } })
+    await flushPromises()
+    await buttonByText(view, 'Continue').trigger('click')
+    expect(buttonByText(view, '/lib3').attributes('disabled')).toBeDefined()
+    expect(buttonByText(view, 'Other').attributes('disabled')).toBeDefined()
+    await view.setProps({ open: false })
+    resolve(makePreview())
+    await flushPromises()
+    expect(executeMoveMock).not.toHaveBeenCalled()
   })
 
   it('disables the library the books already live in', async () => {

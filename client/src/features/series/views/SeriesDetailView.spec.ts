@@ -58,6 +58,7 @@ vi.mock('vue-router', async (importOriginal) => {
 vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: () => true }),
 }))
+vi.mock('@/features/reading-subscriptions/ReadingSubscribeButton.vue', () => ({ default: { template: '<span/>' } }))
 
 vi.mock('@/features/library/composables/useLibraryPermissions', () => ({
   useLibraryPermissions: () => ({

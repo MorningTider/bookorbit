@@ -27,6 +27,7 @@ import { resetCollections } from '@/features/collection/composables/useCollectio
 import { resetBrowseCounts } from '@/composables/useBrowseCounts'
 import { resetBookRequestSummary } from '@/features/book-requests/composables/useBookRequestSummary'
 import { clearReleaseSearchCache } from '@/features/book-requests/composables/useReleasePicker'
+import { resetNotificationSession } from '@/features/notifications/composables/useNotifications'
 
 const SESSION_REFRESH_INTERVAL_MS = 5 * 60 * 1000
 
@@ -68,6 +69,7 @@ if (typeof document !== 'undefined') {
 }
 
 function clearAuth() {
+  resetNotificationSession()
   cancelPendingThemeSync()
   cancelPendingDisplaySettingsSync()
   cancelPendingLocaleSync()
@@ -97,13 +99,18 @@ setOnAuthFailure(() => {
   router.push(needsSetup.value ? '/setup' : '/login')
 })
 
+function setCurrentUser(next: AuthUser) {
+  if (user.value && user.value.id !== next.id) resetNotificationSession()
+  user.value = next
+}
+
 async function me(): Promise<void> {
   const res = await api('/api/v1/auth/me')
   if (!res.ok)
     throw isServerUnavailableStatus(res.status)
       ? new NetworkError(`me answered ${res.status}`)
       : new Error(i18n.global.t('customUi.runtimeMessages.failedToLoadUser'))
-  user.value = await res.json()
+  setCurrentUser(await res.json())
 }
 
 async function hydratePreferences(options: { refreshUser?: boolean } = {}): Promise<void> {
@@ -179,7 +186,7 @@ export function useAuth() {
 
     const data: AuthResponse = await res.json()
     setAccessToken(data.accessToken)
-    user.value = data.user
+    setCurrentUser(data.user)
     await hydratePreferences({ refreshUser: true })
     startSessionRefresh()
 
@@ -216,7 +223,7 @@ export function useAuth() {
 
     const data: AuthResponse = await res.json()
     setAccessToken(data.accessToken)
-    user.value = data.user
+    setCurrentUser(data.user)
     await hydratePreferences()
     startSessionRefresh()
 
@@ -264,7 +271,7 @@ export function useAuth() {
 
     const data: AuthResponse = await res.json()
     setAccessToken(data.accessToken)
-    user.value = data.user
+    setCurrentUser(data.user)
     await hydratePreferences()
     startSessionRefresh()
     router.push('/')

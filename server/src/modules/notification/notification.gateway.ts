@@ -62,6 +62,9 @@ export class NotificationGateway implements OnGatewayInit, OnGatewayConnection, 
   emitNew(userId: number, notification: NotificationItem): void {
     this.server?.to(`user:${userId}`).emit('notification:new', notification);
   }
+  emitReadingAlert(userId: number, key: string): void {
+    this.server?.to(`user:${userId}`).emit('notification:reading-alert', { userId, key });
+  }
 
   /**
    * A collapsed occurrence. Separate from emitNew because the row was already unread and already

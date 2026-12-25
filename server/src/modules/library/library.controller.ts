@@ -1,5 +1,20 @@
 import { RegexMetadataPreviewDto, RegexMetadataValidationDto } from './dto/regex-metadata.dto';
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Res } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 
 import { Permission, AuditAction, AuditResource } from '@bookorbit/types';
@@ -108,7 +123,8 @@ export class LibraryController {
     getResourceId: (_, res: unknown) => (res as { id?: number })?.id,
     description: (_, res: unknown) => `Created library '${(res as { name?: string })?.name ?? 'unknown'}'`,
   })
-  create(@Body() dto: CreateLibraryDto) {
+  create(@Body() dto: CreateLibraryDto, @CurrentUser() user: RequestUser) {
+    this.assertClassificationSettings(dto, user);
     return this.libraryService.create(dto);
   }
 
@@ -120,8 +136,17 @@ export class LibraryController {
     getResourceId: (req) => parseInt(req.params['id'] as string, 10),
     description: (req) => `Updated library #${req.params['id']}`,
   })
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateLibraryDto) {
+  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateLibraryDto, @CurrentUser() user: RequestUser) {
+    this.assertClassificationSettings(dto, user);
     return this.libraryService.update(id, dto);
+  }
+
+  private assertClassificationSettings(dto: CreateLibraryDto | UpdateLibraryDto, user: RequestUser) {
+    if (dto.importClassification === undefined) return;
+    if (!user.isSuperuser && !user.permissions.includes(Permission.LibraryEditMetadata))
+      throw new ForbiddenException('Editing automatic classification requires metadata editing permission');
+    if (dto.importClassification?.some((rule) => !rule.genres.length && !rule.tags.length && !rule.series))
+      throw new BadRequestException('Each rule needs a genre, tag or series');
   }
 
   @Delete(':id')

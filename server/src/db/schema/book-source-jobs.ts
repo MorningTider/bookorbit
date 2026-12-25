@@ -21,6 +21,7 @@ export const bookSourceJobs = pgTable(
     title: varchar('title', { length: 200 }).notNull().default(''),
     status: varchar('status', { length: 20 }).notNull().default('queued'),
     cancelRequested: boolean('cancel_requested').notNull().default(false),
+    autoFollow: boolean('auto_follow').notNull().default(false),
     retryable: boolean('retryable').notNull().default(true),
     attempts: integer('attempts').notNull().default(0),
     resultBookId: integer('result_book_id').references(() => books.id, { onDelete: 'set null' }),

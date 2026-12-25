@@ -4,6 +4,7 @@ import { useRoute, type RouteLocationNormalizedLoaded, type RouteLocationRaw } f
 import {
   Activity,
   BarChart3,
+  BookOpenCheck,
   BookPlus,
   Highlighter,
   History,
@@ -219,6 +220,14 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     }),
     isActive: (route) => routeNameStartsWith(route, 'tools-'),
     permission: ['manage_libraries', 'library_delete_books', 'library_merge_books', 'library_edit_metadata'],
+  },
+  {
+    id: 'my-follows',
+    labelKey: 'components.sidebar.myFollows',
+    icon: BookOpenCheck,
+    zone: 'reading',
+    to: { name: 'my-follows' },
+    isActive: (route) => routeNameStartsWith(route, 'my-follows'),
   },
   {
     id: 'jobs',

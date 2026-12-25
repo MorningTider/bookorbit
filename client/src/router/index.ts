@@ -750,6 +750,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { titleRow: true, title: (to) => fallbackById('titles.tag', numericParam(to, 'id')) },
       },
       {
+        path: '/my-follows',
+        name: 'my-follows',
+        component: () => import('@/features/book-source/MyFollowsView.vue'),
+        meta: { titleRow: true, title: () => t('components.sidebar.myFollows') },
+      },
+      {
         path: '/jobs',
         component: () => import('@/features/jobs/views/JobsAreaView.vue'),
         meta: { titleRow: true, requiredPermission: [...JOBS_VIEW_PERMISSIONS] },
@@ -782,6 +788,12 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/features/tools/views/ToolsView.vue'),
         children: [
           { path: '', redirect: { name: 'tools-entity-manager' } },
+          {
+            path: 'library-care',
+            name: 'tools-library-care',
+            component: () => import('@/features/tools/library-care/LibraryCareView.vue'),
+            meta: { requiredPermission: Permission.ManageLibraries, title: () => t('components.sidebar.libraryCare') },
+          },
           {
             path: 'entity-manager',
             name: 'tools-entity-manager',

@@ -19,6 +19,7 @@ const sections = computed<ToolSection[]>(() => {
   const result: ToolSection[] = []
 
   if (hasPermission('manage_libraries')) {
+    result.push({ label: t('components.sidebar.libraryCare'), routeName: 'tools-library-care' })
     result.push({ label: t('tools.header.entityManager'), routeName: 'tools-entity-manager' })
     result.push({ label: t('tools.header.bulkRename'), routeName: 'tools-bulk-rename' })
   }

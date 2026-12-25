@@ -28,6 +28,16 @@ function mockFail() {
   return Promise.resolve({ ok: false, json: () => Promise.resolve({}) })
 }
 
+function pendingResponse() {
+  let resolve!: (response: Response) => void
+  let reject!: (error: Error) => void
+  const promise = new Promise<Response>((onResponse, onError) => {
+    resolve = onResponse
+    reject = onError
+  })
+  return { promise, resolve, reject }
+}
+
 function makeNotification(overrides: Partial<NotificationItem> = {}): NotificationItem {
   return {
     id: 1,
@@ -221,7 +231,7 @@ describe('useNotifications', () => {
       const { fetchNotifications } = useNotifications()
       mockApi.mockReturnValueOnce(mockOk({ items: [], total: 0 }))
       await fetchNotifications(true)
-      expect(mockApi).toHaveBeenCalledWith('/api/v1/notifications?limit=20&offset=0')
+      expect(mockApi).toHaveBeenCalledWith('/api/v1/notifications?limit=20&offset=0', { signal: expect.any(AbortSignal) })
     })
 
     it('populates notifications and total on success', async () => {
@@ -303,7 +313,7 @@ describe('useNotifications', () => {
       mockApi.mockReturnValueOnce(mockOk())
       await markAsRead(7)
 
-      expect(mockApi).toHaveBeenCalledWith('/api/v1/notifications/7/read', { method: 'PATCH' })
+      expect(mockApi).toHaveBeenCalledWith('/api/v1/notifications/7/read', { method: 'PATCH', signal: expect.any(AbortSignal) })
     })
 
     it('optimistically sets notification.read to true', async () => {
@@ -344,7 +354,7 @@ describe('useNotifications', () => {
       mockApi.mockReturnValueOnce(mockOk())
       await markAllAsRead()
 
-      expect(mockApi).toHaveBeenCalledWith('/api/v1/notifications/read-all', { method: 'PATCH' })
+      expect(mockApi).toHaveBeenCalledWith('/api/v1/notifications/read-all', { method: 'PATCH', signal: expect.any(AbortSignal) })
     })
 
     it('sets all notifications.read to true and unreadCount to 0', async () => {
@@ -403,7 +413,7 @@ describe('useNotifications', () => {
       mockApi.mockReturnValueOnce(mockOk())
       await dismiss(3)
 
-      expect(mockApi).toHaveBeenCalledWith('/api/v1/notifications/3', { method: 'DELETE' })
+      expect(mockApi).toHaveBeenCalledWith('/api/v1/notifications/3', { method: 'DELETE', signal: expect.any(AbortSignal) })
     })
 
     it('removes notification from list and decrements total', async () => {
@@ -484,6 +494,7 @@ describe('useNotifications', () => {
       expect(mockApi).toHaveBeenNthCalledWith(1, `/api/v1/notifications?updatedThrough=${encodeURIComponent(newer)}`, {
         method: 'DELETE',
         keepalive: true,
+        signal: expect.any(AbortSignal),
       })
       expect(notifications.value).toEqual([])
     })
@@ -512,7 +523,7 @@ describe('useNotifications', () => {
       await markAsRead(2)
 
       expect(mockApi.mock.calls[0]?.[0]).toBe(`/api/v1/notifications?updatedThrough=${encodeURIComponent(older)}&readOnly=true`)
-      expect(mockApi).toHaveBeenLastCalledWith('/api/v1/notifications/2/read', { method: 'PATCH' })
+      expect(mockApi).toHaveBeenLastCalledWith('/api/v1/notifications/2/read', { method: 'PATCH', signal: expect.any(AbortSignal) })
     })
 
     it('shows the items again when the server refuses', async () => {
@@ -549,7 +560,7 @@ describe('useNotifications', () => {
         [loadedProblem, problem(40, '2025-12-01T00:00:00.000Z')],
       )
 
-      expect(mockApi).toHaveBeenLastCalledWith('/api/v1/notifications?needsAttention=true&limit=100')
+      expect(mockApi).toHaveBeenLastCalledWith('/api/v1/notifications?needsAttention=true&limit=100', { signal: expect.any(AbortSignal) })
       expect(needsYou.value.map((n) => n.id)).toEqual([3, 40])
       expect(others.value.map((n) => n.id)).toEqual([2, 1])
     })
@@ -571,7 +582,7 @@ describe('useNotifications', () => {
 
       await dismiss(40)
 
-      expect(mockApi).toHaveBeenLastCalledWith('/api/v1/notifications/40', { method: 'DELETE' })
+      expect(mockApi).toHaveBeenLastCalledWith('/api/v1/notifications/40', { method: 'DELETE', signal: expect.any(AbortSignal) })
       expect(needsYou.value).toEqual([])
     })
   })
@@ -608,6 +619,60 @@ describe('useNotifications', () => {
       subscribe()
       disconnect()
       expect(socketDisconnect).toHaveBeenCalled()
+      expect(mockSocket.off).toHaveBeenCalled()
+    })
+
+    it('drops outstanding requests, late responses and old undo timers when the viewer changes', async () => {
+      const useNotifications = await loadModule()
+      vi.useFakeTimers()
+      try {
+        const feed = useNotifications()
+        mockApi.mockReset()
+        mockApi.mockReturnValueOnce(mockOk({ items: [makeNotification({ id: 7 })], total: 1 }))
+        await feed.fetchNotifications(true)
+        await feed.requestClear('all')
+        const previous = pendingResponse()
+        mockApi.mockReturnValue(previous.promise)
+        const loading = Promise.all([feed.fetchNotifications(true), feed.fetchNotifications(true), feed.fetchAttention(), feed.fetchUnreadCount()])
+        const first = mockApi.mock.calls[1]?.[1] as RequestInit
+        feed.disconnect()
+        expect(first.signal?.aborted).toBe(true)
+        expect(feed.pendingClear.value).toBeNull()
+        expect(feed.notifications.value).toEqual([])
+        expect(feed.loading.value).toBe(false)
+        mockApi.mockReturnValueOnce(mockOk({ items: [makeNotification({ id: 12 })], total: 1 }))
+        await feed.fetchNotifications(true)
+        previous.resolve({
+          ok: true,
+          json: async () => ({ items: [makeNotification({ id: 7, type: NotificationType.ReadingSubscriptionFailure })], count: 99, total: 99 }),
+        } as Response)
+        await loading
+        await vi.advanceTimersByTimeAsync(9000)
+        expect(feed.notifications.value.map((n) => n.id)).toEqual([12])
+        expect(feed.needsYou.value).toEqual([])
+        expect(feed.unreadCount.value).toBe(0)
+        expect(feed.total.value).toBe(1)
+        expect(mockApi).toHaveBeenCalledTimes(5)
+      } finally {
+        mockApi.mockReset()
+        vi.useRealTimers()
+      }
+    })
+
+    it('does not reinstate a dismissed notification from the previous viewer after a failed write', async () => {
+      const useNotifications = await loadModule()
+      const feed = useNotifications()
+      mockApi.mockReturnValueOnce(mockOk({ items: [makeNotification({ id: 7 })], total: 1 }))
+      await feed.fetchNotifications(true)
+      const pending = pendingResponse()
+      mockApi.mockReturnValueOnce(pending.promise)
+      const result = feed.dismiss(7)
+      feed.disconnect()
+      pending.reject(new Error('cancelled'))
+      await result
+      expect(feed.notifications.value).toEqual([])
+      expect(feed.total.value).toBe(0)
+      expect(feed.unreadCount.value).toBe(0)
     })
 
     it('subscribe is idempotent (socket created only once)', async () => {
@@ -616,6 +681,45 @@ describe('useNotifications', () => {
       subscribe()
       subscribe()
       expect(mockIo).toHaveBeenCalledTimes(1)
+    })
+
+    it('only shows desktop alerts for the socket owner and closes them on network disconnect', async () => {
+      const useNotifications = await loadModule()
+      const feed = useNotifications()
+      const show = vi.fn<(...args: unknown[]) => void>()
+      const close = vi.fn<() => void>()
+      vi.useFakeTimers()
+      vi.stubGlobal(
+        'Notification',
+        class {
+          static permission = 'granted'
+          constructor() {
+            show()
+          }
+          close = close
+        },
+      )
+      try {
+        feed.subscribe(12)
+        mockSocket.connected = true
+        const alert = mockSocket.on.mock.calls.find(([event]) => event === 'notification:reading-alert')?.[1] as (event: {
+          userId: number
+          key: string
+        }) => void
+        alert({ userId: 4, key: 'book:11' })
+        expect(show).not.toHaveBeenCalled()
+        alert({ userId: 12, key: 'book:12' })
+        expect(show).toHaveBeenCalledOnce()
+        const disconnect = mockSocket.on.mock.calls.filter(([event]) => event === 'disconnect').at(-1)?.[1] as () => void
+        disconnect()
+        expect(close).toHaveBeenCalledOnce()
+        feed.disconnect()
+        alert({ userId: 12, key: 'book:13' })
+        expect(show).toHaveBeenCalledOnce()
+      } finally {
+        vi.unstubAllGlobals()
+        vi.useRealTimers()
+      }
     })
   })
 
@@ -706,7 +810,7 @@ describe('useNotifications', () => {
       mockApi.mockReturnValueOnce(mockOk({ items: [], total: 30 }))
       await fetchNotifications()
 
-      expect(mockApi).toHaveBeenLastCalledWith('/api/v1/notifications?limit=20&offset=21')
+      expect(mockApi).toHaveBeenLastCalledWith('/api/v1/notifications?limit=20&offset=21', { signal: expect.any(AbortSignal) })
     })
 
     it('refreshes the page and unread count after retention cleanup', async () => {

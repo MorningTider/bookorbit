@@ -26,6 +26,24 @@ describe('downloaded EPUB validation', () => {
   it('accepts a complete reading order', async () => {
     await expect(assertSourceEpub(await epub())).resolves.toBeUndefined();
   });
+  it('rejects empty chapters, mismatched counts and repeated bodies before import', async () => {
+    await expect(
+      assertSourceEpub(await epub({ 'OEBPS/chapter.xhtml': '<body><h1>第一章</h1><p hidden>未加载</p></body>' }), { expectedChapters: 1 }),
+    ).rejects.toThrow('空章');
+    await expect(assertSourceEpub(await epub(), { expectedChapters: 2 })).rejects.toThrow('数量不符');
+    const body = '内容'.repeat(80);
+    await expect(
+      assertSourceEpub(
+        await epub({
+          'OEBPS/content.opf':
+            '<package><manifest><item id="a" href="chapter.xhtml"/><item id="b" href="next.xhtml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>',
+          'OEBPS/chapter.xhtml': '<body><h1>第一章</h1><p>' + body + '</p></body>',
+          'OEBPS/next.xhtml': '<body><h1>第二章</h1><p>' + body + '</p></body>',
+        }),
+        { expectedChapters: 2 },
+      ),
+    ).rejects.toThrow('正文完全重复');
+  });
   it('rejects an HTML error page masquerading as EPUB', async () => {
     await expect(assertSourceEpub(Buffer.from('<html>访问受限</html>'))).rejects.toThrow('有效的 EPUB');
   });

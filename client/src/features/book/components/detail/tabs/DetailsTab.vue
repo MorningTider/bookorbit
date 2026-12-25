@@ -108,6 +108,7 @@ import StorygraphBookSyncGridItem from '@/features/storygraph/components/Storygr
 import BookEditionsCard, { type EditionProgress } from '@/features/book/components/detail/details/BookEditionsCard.vue'
 import HeroReadingProgress from '@/features/book/components/detail/details/HeroReadingProgress.vue'
 import BookReadingActivityCard from '@/features/book/components/detail/details/BookReadingActivityCard.vue'
+import ReadingBridgeCard from '@/features/reading-bridge/ReadingBridgeCard.vue'
 import ReadAloudSyncMeter from '@/features/book/components/detail/details/ReadAloudSyncMeter.vue'
 import StoryGuideCard from '@/features/story-guide/components/StoryGuideCard.vue'
 import BookMissingFormatRequest from '@/features/book-requests/components/BookMissingFormatRequest.vue'
@@ -2244,6 +2245,7 @@ watch(
         :max-date="todayDateInput"
         :save-dates="saveReadingDates"
       />
+      <ReadingBridgeCard :book="book" />
     </div>
 
     <!-- Detail rail -->

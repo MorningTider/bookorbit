@@ -133,14 +133,33 @@ describe('useAuth', () => {
 
   it('clears user-scoped sidebar caches on logout', async () => {
     const { useAuth } = await import('../useAuth')
+    const { useNotifications } = await import('@/features/notifications/composables/useNotifications')
+    const feed = useNotifications()
+    feed.unreadCount.value = 4
 
     await useAuth().logout()
 
+    expect(feed.unreadCount.value).toBe(0)
     expect(resetLibrariesMock).toHaveBeenCalledTimes(1)
     expect(resetSmartScopesMock).toHaveBeenCalledTimes(1)
     expect(resetCollectionsMock).toHaveBeenCalledTimes(1)
     expect(setAccessTokenMock).toHaveBeenCalledWith(null)
     expect(routerPushMock).toHaveBeenCalledWith('/login')
+  })
+  it('resets the notification feed on a user change but retains it on a same-user refresh', async () => {
+    const { useAuth } = await import('../useAuth')
+    const { useNotifications } = await import('@/features/notifications/composables/useNotifications')
+    const feed = useNotifications()
+    apiMock
+      .mockResolvedValueOnce(Response.json({ id: 1 }))
+      .mockResolvedValueOnce(Response.json({ id: 1 }))
+      .mockResolvedValueOnce(Response.json({ id: 2 }))
+    await useAuth().me()
+    feed.unreadCount.value = 3
+    await useAuth().me()
+    expect(feed.unreadCount.value).toBe(3)
+    await useAuth().me()
+    expect(feed.unreadCount.value).toBe(0)
   })
   it('finishes local sign-out when the server is unavailable', async () => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('network unavailable')))

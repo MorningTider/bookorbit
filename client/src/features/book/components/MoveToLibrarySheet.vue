@@ -21,6 +21,7 @@ const props = defineProps<{
   selectionPayload: BookSelectionPayload
   selectedCount: number
   currentLibraryId?: number | null
+  correction?: { source: string; libraryId: number; folderId?: number }
 }>()
 
 const emit = defineEmits<{
@@ -48,6 +49,7 @@ const filteredLibraries = computed(() => {
 
 const selectedLibrary = computed(() => libraries.value.find((library) => library.id === selectedLibraryId.value) ?? null)
 
+const targetPath = computed(() => selectedLibrary.value?.folders?.find((folder) => folder.id === selectedFolderId.value)?.path)
 const progressStatus = computed(() => {
   if (move.cancelling.value) return t('jobsArea.bulk.cancelling')
   if (move.waiting.value) return t('jobsArea.bulk.waiting')
@@ -69,6 +71,13 @@ watch(
     selectedFolderId.value = null
     movingCount.value = props.selectedCount
     await fetchLibraries()
+    const suggested = props.correction
+    if (!props.open || !suggested?.folderId) return
+    const target = libraries.value.find((library) => library.id === suggested.libraryId)
+    if (target && !target.readOnly && target.folders?.some((folder) => folder.id === suggested.folderId)) {
+      selectLibrary(target)
+      selectFolder(suggested.folderId)
+    }
   },
   { immediate: true },
 )
@@ -97,7 +106,12 @@ async function handleContinue(): Promise<void> {
   if (selectedLibraryId.value === null || selectedFolderId.value === null) return
 
   const result = await move.loadPreview(props.selectionPayload, selectedLibraryId.value, selectedFolderId.value)
-  if (!result) return
+  if (!result || !props.open) return
+  if (props.correction) {
+    move.applyPolicyToAll('skip')
+    move.step.value = 'review'
+    return
+  }
 
   if (result.readyCount === 0 && result.collisionCount === 0) {
     move.step.value = 'review'
@@ -222,7 +236,7 @@ function collisionLabel(kind: string): string {
                   selectedLibraryId === library.id ? 'border-primary ring-1 ring-primary' : 'border-border',
                   isCurrentLibrary(library) ? 'opacity-55 cursor-not-allowed' : 'hover:bg-muted cursor-pointer',
                 ]"
-                :disabled="library.readOnly || isCurrentLibrary(library)"
+                :disabled="library.readOnly || isCurrentLibrary(library) || move.previewLoading.value"
                 :aria-pressed="selectedLibraryId === library.id"
                 @click="selectLibrary(library)"
               >
@@ -256,6 +270,7 @@ function collisionLabel(kind: string): string {
                     class="w-full rounded-md px-2 py-1.5 text-left text-xs transition-colors"
                     :class="selectedFolderId === folder.id ? 'bg-primary/10 font-medium text-foreground' : 'text-muted-foreground hover:bg-muted'"
                     :aria-pressed="selectedFolderId === folder.id"
+                    :disabled="move.previewLoading.value"
                     @click="selectFolder(folder.id)"
                   >
                     <span class="font-mono">{{ folder.path }}</span>
@@ -276,6 +291,12 @@ function collisionLabel(kind: string): string {
 
         <!-- Step 2: review what will change -->
         <template v-else-if="move.step.value === 'review' && move.preview.value">
+          <div v-if="correction" class="space-y-1 rounded-md border border-border p-3 text-sm wrap-anywhere">
+            <p class="font-medium">{{ correction.source }}</p>
+            <p class="flex items-start gap-2 text-muted-foreground">
+              <ArrowRight class="size-4 shrink-0" aria-hidden="true" /><span>{{ selectedLibrary?.name }} · {{ targetPath }}</span>
+            </p>
+          </div>
           <div class="flex flex-wrap gap-1.5">
             <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
               {{ t('book.move.review.ready', { count: move.preview.value.readyCount }) }}
@@ -338,7 +359,7 @@ function collisionLabel(kind: string): string {
           <div v-if="move.preview.value.collisions.length > 0" class="space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">{{ t('book.move.review.collisionsHeading') }}</p>
-              <div class="flex gap-1">
+              <div v-if="!correction" class="flex gap-1">
                 <Button size="sm" :variant="move.jobPolicy.value === 'suggested' ? 'default' : 'outline'" @click="handleSuggestedAll">
                   {{ t('book.move.policy.suggested') }}
                 </Button>

@@ -14,6 +14,7 @@ export interface SmtpConfig {
   ssl: boolean;
   startTls: boolean;
   tlsRejectUnauthorized: boolean;
+  timeoutMs?: number;
 }
 
 @Injectable()
@@ -29,6 +30,9 @@ export class EmailTransportService {
       port: config.port,
       secure,
       requireTLS: requireTls,
+      ...(config.timeoutMs
+        ? { connectionTimeout: config.timeoutMs, greetingTimeout: config.timeoutMs, socketTimeout: config.timeoutMs, dnsTimeout: config.timeoutMs }
+        : {}),
       ...(auth ? { auth } : {}),
       ...(!config.tlsRejectUnauthorized ? { tls: { rejectUnauthorized: false } } : {}),
     };

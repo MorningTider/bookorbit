@@ -1,0 +1,1 @@
+ALTER TABLE "libraries" ADD COLUMN "import_classification" jsonb;

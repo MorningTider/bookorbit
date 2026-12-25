@@ -44,6 +44,7 @@ export interface GithubSourceFile {
   filename: string;
 }
 export interface GithubSourceCandidate extends Omit<GithubSourceFile, "blobSha" | "sizeBytes"> {
+  originId?: string;
   id: number;
   blobSha: string | null;
   sizeBytes: number | null;
