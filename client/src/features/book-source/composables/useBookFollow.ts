@@ -5,6 +5,8 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useI18n } from 'vue-i18n'
 import { sourceErrorMessage } from './source-errors'
 
+const legacyCatalogChange = '下载期间源目录已变化，请重新检查'
+
 export function useBookFollow(bookId: Ref<number>) {
   const { t } = useI18n()
   const { hasPermission } = usePermissions()
@@ -22,11 +24,10 @@ export function useBookFollow(bookId: Ref<number>) {
   let disposed = false
   const active = computed(() => ['queued', 'running'].includes(response.value?.job?.status ?? ''))
   const review = computed(() => followReviewDetail(response.value?.follow?.reviewReason))
-  const keepMapping = computed(
-    () => review.value?.reason === 'chapter-changed' || review.value?.reason === 'catalog-shrank' || review.value?.reason === 'chapter-length',
-  )
+  const keepMapping = computed(() => review.value?.reason !== 'file-changed' && review.value?.reason !== 'missing-baseline')
   const reviewMessage = computed(() => {
     const message = response.value?.job?.error || response.value?.follow?.reviewReason
+    if (message === legacyCatalogChange) return t('bookFollow.catalogChanged')
     const detail = followReviewDetail(message)
     if (!detail) return message
     if (detail.expected) return t('bookFollow.lengthAt', { position: detail.position, expected: detail.expected, actual: detail.actual })
@@ -44,7 +45,18 @@ export function useBookFollow(bookId: Ref<number>) {
       !!data.follow.reviewReason
     )
   })
-  const canAuto = computed(() => (statusOverride.value === 'source' ? response.value?.follow?.sourceStatus : statusOverride.value) === 'ongoing')
+  const savedTarget = computed(() => {
+    const saved = response.value?.follow
+    return saved && saved.sourceBookId === sourceBookId.value && String(saved.fileId) === fileId.value ? saved : null
+  })
+  const canAuto = computed(() => {
+    if (statusOverride.value !== 'source') return statusOverride.value === 'ongoing'
+    const saved = savedTarget.value
+    return (
+      saved?.sourceStatus === 'ongoing' ||
+      (saved?.sourceStatus === 'completed' && saved.autoEnabled && saved.statusOverride === null && saved.availableChapters > 0)
+    )
+  })
   const saveDisabled = computed(
     () =>
       busy.value ||
@@ -54,23 +66,26 @@ export function useBookFollow(bookId: Ref<number>) {
       (canAuto.value && autoEnabled.value && !response.value?.readOnly && !response.value?.downloadEnabled),
   )
   const checkDisabled = computed(() => busy.value || active.value || !fileId.value || !sourceBookId.value || !response.value?.downloadEnabled)
-  const downloadDisabled = computed(() => checkDisabled.value || Boolean(response.value?.readOnly))
+  const downloadDisabled = computed(
+    () =>
+      checkDisabled.value || Boolean(response.value?.readOnly) || !savedTarget.value?.availableChapters || Boolean(savedTarget.value.reviewReason),
+  )
   const autoDisabled = computed(
     () =>
       busy.value || active.value || Boolean(response.value?.readOnly) || (!autoEnabled.value && (!canAuto.value || !response.value?.downloadEnabled)),
   )
   const canResume = computed(() => {
-    const saved = response.value?.follow
+    const saved = savedTarget.value
     return (
-      saved &&
-      (saved.reviewReason === 'chapter-changed' || (review.value?.reason === 'chapter-length' && !review.value.position)) &&
+      saved !== null &&
+      (saved.reviewReason === 'chapter-changed' ||
+        saved.reviewReason === legacyCatalogChange ||
+        (review.value?.reason === 'chapter-length' && !review.value.position)) &&
       !saved.autoEnabled &&
       !autoEnabled.value &&
       canEdit.value &&
       !autoDisabled.value &&
       !checkDisabled.value &&
-      saved.sourceBookId === sourceBookId.value &&
-      String(saved.fileId) === fileId.value &&
       (saved.statusOverride ?? 'source') === statusOverride.value
     )
   })
@@ -116,7 +131,7 @@ export function useBookFollow(bookId: Ref<number>) {
   async function mutate(operation: 'save' | 'check' | 'update' | 'recheck') {
     if (busy.value || active.value || !canEdit.value) return
     if (operation !== 'save' && !response.value?.downloadEnabled) return
-    if (operation === 'update' && response.value?.readOnly) return
+    if (operation === 'update' && downloadDisabled.value) return
     busy.value = true
     error.value = ''
     const id = bookId.value

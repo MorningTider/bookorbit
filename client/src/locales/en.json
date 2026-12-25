@@ -21503,7 +21503,7 @@
     "loadingDetail": "Loading details",
     "retryDetail": "Retry details",
     "moreDetail": "More details",
-    "catalog": "Open on Fanqie",
+    "openOriginal": "Open original book in a new tab",
     "fanqieNames": "Fanqie may list the same book under different titles. Check the author, description and source ID before downloading.",
     "searchCurrentTitle": "Search current title: {title}",
     "bulkReason": {
@@ -22282,7 +22282,11 @@
     "description": "Append categories and subject terms supplied by configured metadata providers or imported files. Existing tags and locked fields are preserved. No text inference is used."
   },
   "bookFollow": {
+    "lastCheck": "Last checked {time}",
+    "nextCheck": "Next automatic check {time}",
     "resume": "Resume automatic updates",
+    "catalogChanged": "The source catalogue changed during the last download. Your book and chapter mapping are intact. Check for updates again.",
+    "finalAuto": "Automatic updates will continue until the final chapters have been added.",
     "scheduledReview": "Automatic updates resumed. The next check will keep your chapter mapping and verify new chapters.",
     "lengthAt": "Entry {position} has {actual} characters. The source reports {expected}. Updates are paused and the original book is unchanged.",
     "conflictAt": "Chapter IDs or order differ starting at entry {position}. Updates are paused. Review the source catalogue.",

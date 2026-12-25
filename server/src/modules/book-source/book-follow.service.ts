@@ -4,7 +4,7 @@ import { apiKeyCredentialOf, type RequestUser } from '../../common/types/request
 import { BookService } from '../book/book.service';
 import { BookFollowRepository } from './book-follow.repository';
 import type { BookFollowSettingsDto } from './dto/book-follow.dto';
-import { effectiveSerializationStatus } from './book-follow-policy';
+import { effectiveSerializationStatus, shouldScheduleFollow } from './book-follow-policy';
 import { DownloadSourcePolicy } from './download-source-policy.service';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { JobChangesService } from '../jobs/job-changes.service';
@@ -72,7 +72,8 @@ export class BookFollowService {
       this.repository.latest(user.id, bookId),
       this.policy.enabled('fanqie'),
     ]);
-    const file = files.length ? await this.books.verifyFileAccess(files[0]!.id, user) : null;
+    const fileId = follow?.fileId ?? files[0]?.id;
+    const file = fileId ? await this.books.verifyFileAccess(fileId, user) : null;
     return {
       readOnly: file ? libraryFilePolicy.isReadOnly(file.libraryId, file.readOnly) : false,
       downloadEnabled,
@@ -98,10 +99,11 @@ export class BookFollowService {
       const candidates = await this.repository.candidates(bookId);
       if (!candidates.some((candidate) => candidate.sourceBookId === dto.sourceBookId))
         throw new BadRequestException('只能关联原下载来源，不能按名称推测');
-      const sourceStatus = existing?.sourceBookId === dto.sourceBookId && existing.fileId === dto.fileId ? existing.sourceStatus : 'unknown';
+      const target = existing?.sourceBookId === dto.sourceBookId && existing.fileId === dto.fileId ? existing : null;
       const override = dto.statusOverride === undefined ? (existing?.statusOverride ?? null) : dto.statusOverride;
-      const effective = effectiveSerializationStatus(sourceStatus, override);
-      if (dto.autoEnabled && effective !== 'ongoing') throw new BadRequestException('仅明确连载中的书籍可开启自动追更');
+      const pending = target?.autoEnabled && target.statusOverride === null && !dto.resetBaseline ? target.availableChapters : 0;
+      const canAuto = shouldScheduleFollow(target?.sourceStatus ?? 'unknown', override, true, pending);
+      if (dto.autoEnabled && !canAuto) throw new BadRequestException('仅明确连载中的书籍可开启自动追更');
       if (dto.autoEnabled) await this.policy.assertEnabled('fanqie');
       const saved = await this.repository.save(
         user.id,
@@ -113,8 +115,8 @@ export class BookFollowService {
           autoEnabled:
             !libraryFilePolicy.isReadOnly(file.libraryId, file.readOnly) &&
             !dto.resetBaseline &&
-            effective === 'ongoing' &&
-            (dto.autoEnabled ?? existing?.autoEnabled ?? false),
+            canAuto &&
+            (dto.autoEnabled ?? target?.autoEnabled ?? false),
         },
         dto.resetBaseline,
       );

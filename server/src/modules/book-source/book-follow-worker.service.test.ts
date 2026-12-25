@@ -39,6 +39,7 @@ describe('book follow worker orchestration', () => {
     patch: vi.fn(),
     finish: vi.fn(),
     due: vi.fn(),
+    rescheduleDue: vi.fn(),
     enqueue: vi.fn(),
     heartbeat: vi.fn(),
     progress: vi.fn(),
@@ -160,18 +161,24 @@ describe('book follow worker orchestration', () => {
   it('tags explicitly completed books and stops a caught-up subscription without downloading or changing files', async () => {
     await run();
     expect(metadata.synchronizeSerializationTags).toHaveBeenCalledWith(10, 'completed');
-    expect(repo.patch).toHaveBeenCalledWith(2, 1, { autoEnabled: false, nextCheckAt: null });
+    expect(repo.patch).toHaveBeenCalledWith(
+      2,
+      1,
+      expect.objectContaining({ autoEnabled: false, nextCheckAt: null }),
+      expect.objectContaining({ id: job.id, workerId: expect.any(String) }),
+    );
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed');
     expect(tomato.download).not.toHaveBeenCalled();
     expect(commits.replace).not.toHaveBeenCalled();
   });
-  it('leaves existing completion tags alone when the source status is unknown', async () => {
+  it('retains an enabled subscription and does not claim completion when the source temporarily loses its status', async () => {
     repo.claim.mockResolvedValue({ ...job, operation: 'automatic' });
     catalogs.fetch.mockResolvedValue({ status: 'unknown', statusEvidence: null, restrictedChapters: 0, chapters });
     await run();
     expect(metadata.synchronizeSerializationTags).not.toHaveBeenCalled();
     expect(tomato.download).not.toHaveBeenCalled();
-    expect(repo.patch).toHaveBeenCalledWith(2, 1, { autoEnabled: false, nextCheckAt: null });
+    expect(repo.patch).not.toHaveBeenCalled();
+    expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'failed', expect.stringContaining('连载状态'));
   });
   it('detects new final chapters during a manual check without prematurely ending the subscription', async () => {
     catalogs.fetch.mockResolvedValue({
@@ -181,8 +188,18 @@ describe('book follow worker orchestration', () => {
       chapters: [...chapters, { id: '102', title: '结局' }],
     });
     await run();
-    expect(repo.patch).toHaveBeenCalledWith(2, 1, expect.objectContaining({ availableChapters: 1, reviewReason: null, sourceStatus: 'completed' }));
-    expect(repo.patch).not.toHaveBeenCalledWith(2, 1, { autoEnabled: false, nextCheckAt: null });
+    expect(repo.patch).toHaveBeenCalledWith(
+      2,
+      1,
+      expect.objectContaining({ availableChapters: 1, reviewReason: null, sourceStatus: 'completed' }),
+      expect.objectContaining({ id: job.id, workerId: expect.any(String) }),
+    );
+    expect(repo.patch).not.toHaveBeenCalledWith(
+      2,
+      1,
+      expect.objectContaining({ autoEnabled: false }),
+      expect.objectContaining({ id: job.id, workerId: expect.any(String) }),
+    );
     expect(tomato.download).not.toHaveBeenCalled();
   });
   it('clears legacy title conflicts on a safe check, leaving user preferences alone', async () => {
@@ -195,7 +212,12 @@ describe('book follow worker orchestration', () => {
       ],
     });
     await run();
-    expect(repo.patch).toHaveBeenCalledWith(2, 1, expect.objectContaining({ availableChapters: 1, reviewReason: null }));
+    expect(repo.patch).toHaveBeenCalledWith(
+      2,
+      1,
+      expect.objectContaining({ availableChapters: 1, reviewReason: null }),
+      expect.objectContaining({ id: job.id, workerId: expect.any(String) }),
+    );
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed');
     expect(tomato.download).not.toHaveBeenCalled();
   });
@@ -204,8 +226,44 @@ describe('book follow worker orchestration', () => {
     catalogs.fetch.mockResolvedValue({ status: 'ongoing', chapters: [{ id: '101', title: '第二章' }] });
     await run();
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed');
-    expect(repo.patch).not.toHaveBeenCalledWith(2, 1, expect.objectContaining({ autoEnabled: false }));
+    expect(repo.patch).not.toHaveBeenCalledWith(
+      2,
+      1,
+      expect.objectContaining({ autoEnabled: false }),
+      expect.objectContaining({ id: job.id, workerId: expect.any(String) }),
+    );
     expect(tomato.download).not.toHaveBeenCalled();
+  });
+  it.each([
+    { label: 'renamed', chapters: [...chapters, { id: '102', title: '修正标题' }], status: 'failed' },
+    { label: 'replaced', chapters: [...chapters, { id: '103', title: '新章' }], status: 'needs-you' },
+    { label: 'removed', chapters, status: 'needs-you' },
+    { label: 'restricted', chapters: [...chapters, { id: '102', title: '新章', restricted: true }], status: 'needs-you' },
+  ])('distinguishes a $label chapter while the reference file was downloading', async (scenario) => {
+    repo.claim.mockResolvedValue({ ...job, operation: 'automatic' });
+    catalogs.fetch
+      .mockResolvedValueOnce({ status: 'ongoing', chapters: [...chapters, { id: '102', title: '新章' }] })
+      .mockResolvedValueOnce({ status: 'ongoing', chapters: scenario.chapters });
+    tomato.download.mockResolvedValue({ content: Buffer.from('not opened') });
+    await run();
+    expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), scenario.status, expect.any(String));
+    expect(commits.replace).not.toHaveBeenCalled();
+  });
+  it('retries a reopened book when final status changes before commit', async () => {
+    repo.claim.mockResolvedValue({ ...job, operation: 'automatic' });
+    const list = [...chapters, { id: '102', title: '新章' }];
+    catalogs.fetch.mockResolvedValueOnce({ status: 'completed', chapters: list }).mockResolvedValueOnce({ status: 'ongoing', chapters: list });
+    tomato.download.mockResolvedValue({ content: Buffer.from('not opened') });
+    await run();
+    expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'failed', expect.any(String));
+    expect(commits.replace).not.toHaveBeenCalled();
+  });
+  it('does not persist an incomplete completion state when initial mapping fails', async () => {
+    repo.claim.mockResolvedValue({ ...job, operation: 'automatic' });
+    repo.target.mockResolvedValue({ ...follow, chapters: [] });
+    await run();
+    expect(repo.patch).not.toHaveBeenCalled();
+    expect(commits.replace).not.toHaveBeenCalled();
   });
   it('reports the first displaced ID even with a matching title', async () => {
     repo.claim.mockResolvedValue({ ...job, operation: 'automatic' });
@@ -236,7 +294,12 @@ describe('book follow worker orchestration', () => {
   it('persists completion status even when restricted chapters prevent file updates', async () => {
     catalogs.fetch.mockResolvedValue({ status: 'completed', statusEvidence: '已完结', restrictedChapters: 1, chapters });
     await run();
-    expect(repo.patch).toHaveBeenCalledWith(2, 1, expect.objectContaining({ sourceStatus: 'completed', statusEvidence: '已完结' }));
+    expect(repo.patch).toHaveBeenCalledWith(
+      2,
+      1,
+      expect.objectContaining({ sourceStatus: 'completed', statusEvidence: '已完结' }),
+      expect.objectContaining({ id: job.id, workerId: expect.any(String) }),
+    );
     expect(metadata.synchronizeSerializationTags).toHaveBeenCalledWith(10, 'completed');
     expect(commits.replace).not.toHaveBeenCalled();
   });
@@ -249,7 +312,12 @@ describe('book follow worker orchestration', () => {
       chapters: [...chapters, { id: '102', title: '末章' }],
     });
     await run();
-    expect(repo.patch).toHaveBeenCalledWith(2, 1, expect.objectContaining({ availableChapters: 1 }));
+    expect(repo.patch).toHaveBeenCalledWith(
+      2,
+      1,
+      expect.objectContaining({ availableChapters: 1 }),
+      expect.objectContaining({ id: job.id, workerId: expect.any(String) }),
+    );
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed');
     expect(tomato.download).not.toHaveBeenCalled();
   });
@@ -258,7 +326,12 @@ describe('book follow worker orchestration', () => {
     catalogs.fetch.mockResolvedValue({ status: 'completed', statusEvidence: '已完结', restrictedChapters: 1, chapters });
     await run();
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed');
-    expect(repo.patch).toHaveBeenCalledWith(2, 1, { reviewReason: null, autoEnabled: false, nextCheckAt: null });
+    expect(repo.patch).toHaveBeenCalledWith(
+      2,
+      1,
+      expect.objectContaining({ reviewReason: null, autoEnabled: false, nextCheckAt: null }),
+      expect.objectContaining({ id: job.id, workerId: expect.any(String) }),
+    );
     expect(tomato.download).not.toHaveBeenCalled();
     expect(commits.replace).not.toHaveBeenCalled();
   });
@@ -270,7 +343,7 @@ describe('book follow worker orchestration', () => {
     ]);
     await worker.schedule();
     expect(repo.enqueue).not.toHaveBeenCalled();
-    expect(repo.patch).toHaveBeenCalledTimes(3);
+    expect(repo.rescheduleDue).toHaveBeenCalledTimes(3);
   });
   it('schedules an outstanding final update for a previously enabled subscription', async () => {
     const pending = { ...follow, sourceStatus: 'completed', availableChapters: 1 };
@@ -283,7 +356,7 @@ describe('book follow worker orchestration', () => {
     books.verifyFileAccess.mockResolvedValue({ id: 20, bookId: 10, libraryId: 7, readOnly: true, format: 'epub' });
     await worker.schedule();
     expect(repo.enqueue).not.toHaveBeenCalled();
-    expect(repo.patch).toHaveBeenCalledWith(2, 1, { autoEnabled: false, nextCheckAt: null });
+    expect(repo.rescheduleDue).toHaveBeenCalledWith(follow, 'disable');
   });
   it('refuses an already queued update before downloading or writing a read-only book', async () => {
     repo.claim.mockResolvedValue({ ...job, operation: 'update' });

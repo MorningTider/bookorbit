@@ -55,6 +55,46 @@ describe('manual follow status metadata synchronization', () => {
     await service.save(10, { fileId: 20, sourceBookId, statusOverride: null }, user);
     expect(metadata.synchronizeSerializationTags).toHaveBeenCalledWith(10, 'completed');
   });
+  const pending = {
+    id: 2,
+    bookId: 10,
+    fileId: 20,
+    sourceBookId,
+    sourceStatus: 'completed',
+    statusOverride: null,
+    availableChapters: 2,
+    autoEnabled: true,
+    chapters: [],
+  };
+  it.each([true, undefined, false])('respects the existing final update subscription on save with autoEnabled=%s', async (autoEnabled) => {
+    repository.get.mockResolvedValue(pending);
+    await service.save(10, { fileId: 20, sourceBookId, statusOverride: null, autoEnabled }, user);
+    expect(repository.save).toHaveBeenCalledWith(1, 10, expect.objectContaining({ autoEnabled: autoEnabled !== false }), undefined);
+  });
+  it.each([
+    { autoEnabled: false },
+    { availableChapters: 0 },
+    { fileId: 21 },
+    { sourceBookId: '1234567890123457' },
+    { statusOverride: 'ongoing' },
+    { sourceStatus: 'unknown' },
+  ])('does not start a new final update for a previously ineligible target %j', async (change) => {
+    repository.get.mockResolvedValue({ ...pending, ...change });
+    await expect(service.save(10, { fileId: 20, sourceBookId, statusOverride: null, autoEnabled: true }, user)).rejects.toThrow('仅明确连载');
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+  it('ends the pending final update when manually marking the book completed', async () => {
+    repository.get.mockResolvedValue(pending);
+    await service.save(10, { fileId: 20, sourceBookId, statusOverride: 'completed' }, user);
+    expect(repository.save).toHaveBeenCalledWith(1, 10, expect.objectContaining({ autoEnabled: false }), undefined);
+  });
+  it('checks writability on the subscribed file when there are multiple editions', async () => {
+    repository.get.mockResolvedValue(pending);
+    repository.files.mockResolvedValue([{ id: 19 }, { id: 20 }]);
+    books.verifyFileAccess.mockResolvedValue({ id: 20, bookId: 10, libraryId: 7, readOnly: true, format: 'epub' });
+    expect((await service.get(10, user)).readOnly).toBe(true);
+    expect(books.verifyFileAccess).toHaveBeenCalledWith(20, user);
+  });
   it('does not change tags if settings cannot be saved', async () => {
     repository.save.mockRejectedValue(new Error('settings conflict'));
     await expect(service.save(10, { fileId: 20, sourceBookId, statusOverride: 'completed' }, user)).rejects.toThrow('settings conflict');

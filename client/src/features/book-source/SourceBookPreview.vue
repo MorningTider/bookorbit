@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import type { ImportDuplicateMatch } from '@bookorbit/types'
+import type { ImportDuplicateMatch, MetadataCandidate } from '@bookorbit/types'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useFanqiePreview } from './composables/useFanqiePreview'
-import { BookOpen, ExternalLink, Star, BookOpenText } from '@lucide/vue'
-import type { MetadataCandidate } from '@bookorbit/types'
+import { BookOpen, Star, BookOpenText } from '@lucide/vue'
+import SourceBookTitle from './components/SourceBookTitle.vue'
 import { toDisplayCoverUrl } from '@/features/book/lib/metadata-fetch'
 const props = defineProps<{ book: MetadataCandidate; libraryMatch?: ImportDuplicateMatch; query?: string; featured?: boolean }>()
 const { t, locale } = useI18n()
@@ -58,7 +58,7 @@ function onCoverError() {
           <span v-if="match?.relatedHit" class="text-muted-foreground">{{ t('chapterSources.relatedHit') }}</span>
           <span v-else-if="match && match.heading !== book.title" class="text-muted-foreground">{{ t('chapterSources.aliasHit') }}</span>
         </div>
-        <h3 class="break-words text-balance text-lg font-semibold leading-snug tracking-tight">{{ match?.heading || book.title }}</h3>
+        <SourceBookTitle :book="book" :heading="match?.heading" class="text-balance text-lg font-semibold leading-snug tracking-tight" />
         <p v-if="match && match.heading !== book.title" class="break-words text-sm text-muted-foreground">
           {{ t('chapterSources.webTitle', { title: book.title }) }}
         </p>
@@ -106,21 +106,13 @@ function onCoverError() {
     <p :class="expanded ? '' : 'line-clamp-3'" class="whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
       {{ (expanded ? description : synopsis) || t('chapterSources.noSynopsis') }}
     </p>
-    <div class="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-primary">
+    <div v-if="description || canLoad" class="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-primary">
       <button v-if="description" type="button" class="hover:underline" :aria-expanded="expanded" @click="toggleSynopsis">
         {{ t(expanded ? 'chapterSources.collapseSynopsis' : 'chapterSources.synopsis') }}
       </button>
       <button v-if="canLoad" type="button" :disabled="loading" class="hover:underline disabled:text-muted-foreground" @click="loadMore">
         {{ t(loading ? 'chapterSources.loadingDetail' : failed ? 'chapterSources.retryDetail' : 'chapterSources.moreDetail') }}
       </button>
-      <a
-        v-if="sourceId"
-        :href="`https://fanqienovel.com/page/${sourceId}`"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="ml-auto inline-flex items-center gap-1 hover:underline"
-        >{{ t('chapterSources.catalog') }}<ExternalLink class="size-3.5" aria-hidden="true"
-      /></a>
     </div>
   </div>
 </template>

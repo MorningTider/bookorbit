@@ -2,6 +2,7 @@
 import ChoiceSelect from '@/components/ui/select/ChoiceSelect.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatDateTime } from '@/i18n/formatters'
 import type { useBookFollow } from '../composables/useBookFollow'
 
 const props = defineProps<{ state: ReturnType<typeof useBookFollow>; editable: boolean }>()
@@ -31,7 +32,12 @@ const {
   recheck,
 } = props.state
 const scheduledReview = computed(
-  () => !active.value && response.value?.follow?.autoEnabled && response.value.follow.nextCheckAt && response.value.follow.reviewReason,
+  () =>
+    !active.value &&
+    response.value?.job?.status !== 'failed' &&
+    response.value?.follow?.autoEnabled &&
+    response.value.follow.nextCheckAt &&
+    response.value.follow.reviewReason,
 )
 const completed = computed(() => response.value?.follow?.effectiveStatus === 'completed')
 const sourceBookIdChoices = computed(() => (response.value?.candidates ?? []).map((item) => ({ value: item.sourceBookId, label: item.sourceBookId })))
@@ -55,7 +61,21 @@ const statusOverrideChoices = computed(() => [
       <span v-if="response?.follow">{{ t('bookFollow.chapters', { count: response.follow.chapterCount }) }}</span>
       <span v-if="response?.follow?.availableChapters">{{ t('bookFollow.available', { count: response.follow.availableChapters }) }}</span>
     </div>
-    <p v-if="completed && (response?.follow?.availableChapters || response?.follow?.reviewReason)" class="mt-2 text-sm text-muted-foreground">
+    <div v-if="response?.follow" class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+      <time v-if="response.follow.checkedAt" :datetime="response.follow.checkedAt">
+        {{ t('bookFollow.lastCheck', { time: formatDateTime(new Date(response.follow.checkedAt)) }) }}
+      </time>
+      <time v-if="response.follow.autoEnabled && response.follow.nextCheckAt" :datetime="response.follow.nextCheckAt">
+        {{ t('bookFollow.nextCheck', { time: formatDateTime(new Date(response.follow.nextCheckAt)) }) }}
+      </time>
+    </div>
+    <p
+      v-if="completed && response?.follow?.autoEnabled && response.follow.availableChapters && !response.follow.reviewReason"
+      class="mt-2 text-sm text-muted-foreground"
+    >
+      {{ t('bookFollow.finalAuto') }}
+    </p>
+    <p v-else-if="completed && (response?.follow?.availableChapters || response?.follow?.reviewReason)" class="mt-2 text-sm text-muted-foreground">
       {{ t('bookFollow.finalPending') }}
     </p>
     <p v-else-if="completed" class="mt-2 text-sm text-muted-foreground">{{ t('bookFollow.completedHint') }}</p>

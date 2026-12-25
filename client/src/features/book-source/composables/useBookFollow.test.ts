@@ -3,6 +3,7 @@ import { defineComponent, h, ref } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { BookFollowResponse } from '@bookorbit/types'
 import { i18n } from '@/i18n'
+import BookFollowCard from '../components/BookFollowCard.vue'
 
 const mocks = vi.hoisted(() => ({ api: vi.fn<typeof import('@/lib/api').api>(), hasPermission: vi.fn<(permission: string) => boolean>() }))
 vi.mock('@/lib/api', () => ({ api: mocks.api }))
@@ -17,15 +18,15 @@ const response: BookFollowResponse = {
 }
 let wrapper: VueWrapper | null = null
 let state: ReturnType<typeof useBookFollow>
-function render() {
+function render(withCard = false) {
   wrapper = mount(
     defineComponent({
       setup() {
         state = useBookFollow(ref(10))
-        return () => h('div')
+        return () => (withCard ? h(BookFollowCard, { state, editable: true }) : h('div'))
       },
     }),
-    { global: { plugins: [i18n] } },
+    { global: { plugins: [i18n], stubs: { RouterLink: true, ChoiceSelect: true } } },
   )
   return flushPromises()
 }
@@ -41,6 +42,26 @@ afterEach(() => {
 })
 
 describe('book follow settings and jobs', () => {
+  it.each([true, false])('shows the persisted check time and only shows the next date for active subscriptions (enabled=%s)', async (autoEnabled) => {
+    const follow = {
+      fileId: 20,
+      sourceBookId: response.candidates[0]!.sourceBookId,
+      sourceStatus: 'ongoing',
+      effectiveStatus: 'ongoing',
+      chapterCount: 4,
+      autoEnabled,
+      checkedAt: '2026-01-01T03:00:00Z',
+      nextCheckAt: '2026-01-01T03:15:00Z',
+      reviewReason: 'chapter-changed',
+    }
+    const job = { status: 'failed', error: '服务暂不可用' }
+    mocks.api.mockResolvedValue(Response.json({ ...response, follow, job }))
+    await render(true)
+    expect(wrapper!.findAll('time').map((node) => node.attributes('datetime'))).toEqual(
+      autoEnabled ? [follow.checkedAt, follow.nextCheckAt] : [follow.checkedAt],
+    )
+    expect(wrapper!.get('[role="alert"]').text()).toContain(job.error)
+  })
   it.each(['chapter-changed', 'chapter-changed:456', 'catalog-shrank:10'])('keeps a verified mapping when rechecking %s', async (reviewReason) => {
     mocks.api.mockImplementation(() =>
       Promise.resolve(new Response(JSON.stringify({ ...response, follow: { reviewReason, chapterCount: 458, sourceStatus: 'ongoing' } }))),
@@ -53,7 +74,7 @@ describe('book follow settings and jobs', () => {
     const settings = mocks.api.mock.calls.find(([, init]) => init?.method === 'PUT')
     expect(JSON.parse(String(settings?.[1]?.body))).not.toHaveProperty('resetBaseline')
   })
-  it.each(['chapter-changed', '新增章节正文与来源字数不符，可能为预览或不完整内容，未更新原文件'])(
+  it.each(['chapter-changed', '新增章节正文与来源字数不符，可能为预览或不完整内容，未更新原文件', '下载期间源目录已变化，请重新检查'])(
     'offers explicit resume without resetting chapters or changing file for %s',
     async (reviewReason) => {
       const follow = {
@@ -67,6 +88,7 @@ describe('book follow settings and jobs', () => {
       mocks.api.mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ ...response, follow }))))
       await render()
       expect(state.canResume.value).toBe(true)
+      expect(state.reviewMessage.value?.includes('catalogue changed')).toBe(reviewReason.startsWith('下载期间'))
       state.fileId.value = '21'
       expect(state.canResume.value).toBe(false)
       state.fileId.value = '20'
@@ -75,6 +97,57 @@ describe('book follow settings and jobs', () => {
       expect(JSON.parse(String(write?.[1]?.body))).toEqual({ fileId: 20, sourceBookId: follow.sourceBookId, autoEnabled: true, statusOverride: null })
     },
   )
+  it.each(['新增目录包含受限章节，未更新原文件', '上次任务中断，请检查文件后重新发起', 'chapter-length:488:2364:2360', '账号已停用'])(
+    'does not clear the mapping or skip review when retrying %s',
+    async (reviewReason) => {
+      const follow = {
+        reviewReason,
+        fileId: 20,
+        sourceBookId: response.candidates[0]!.sourceBookId,
+        chapterCount: 458,
+        availableChapters: 1,
+        sourceStatus: 'ongoing',
+        autoEnabled: false,
+      }
+      mocks.api.mockImplementation(() => Promise.resolve(Response.json({ ...response, follow })))
+      await render()
+      expect(state.keepMapping.value).toBe(true)
+      expect(state.canResume.value).toBe(false)
+      expect(state.downloadDisabled.value).toBe(true)
+      await state.update()
+      expect(mocks.api.mock.calls.every(([, init]) => !init?.method)).toBe(true)
+      await state.recheck()
+      const writes = mocks.api.mock.calls.filter(([, init]) => init?.method)
+      expect(JSON.parse(String(writes[0]![1]?.body))).not.toHaveProperty('resetBaseline')
+      expect(JSON.parse(String(writes[1]![1]?.body))).toEqual({ operation: 'check' })
+    },
+  )
+  it.each([
+    { autoEnabled: true, availableChapters: 1, keepEnabled: true },
+    { autoEnabled: false, availableChapters: 1, keepEnabled: false },
+    { autoEnabled: true, availableChapters: 0, keepEnabled: false },
+  ])('keeps automatic final updates only for the original active subscription %j', async ({ autoEnabled, availableChapters, keepEnabled }) => {
+    const follow = {
+      fileId: 20,
+      sourceBookId: response.candidates[0]!.sourceBookId,
+      sourceStatus: 'completed',
+      statusOverride: null,
+      autoEnabled,
+      availableChapters,
+    }
+    mocks.api.mockImplementation(() => Promise.resolve(Response.json({ ...response, follow })))
+    await render()
+    expect(state.canAuto.value).toBe(keepEnabled)
+    state.fileId.value = '21'
+    expect(state.canAuto.value).toBe(false)
+    state.fileId.value = '20'
+    state.statusOverride.value = 'completed'
+    expect(state.canAuto.value).toBe(false)
+    state.statusOverride.value = 'source'
+    await state.check()
+    const settings = mocks.api.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(String(settings?.[1]?.body)).autoEnabled).toBe(keepEnabled)
+  })
   it('keeps source checks available while refusing file updates in a read-only library', async () => {
     mocks.api.mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ ...response, readOnly: true }), { status: 200 })))
     await render()
@@ -139,15 +212,25 @@ describe('book follow settings and jobs', () => {
     expect(state.revision.value).toBe(previous + 1)
     expect(mocks.api.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
   })
-  it('saves manual state before queueing and uses the same contract for rechecking a changed file', async () => {
-    await render()
-    state.statusOverride.value = 'ongoing'
-    state.autoEnabled.value = true
-    await state.recheck()
-    const writes = mocks.api.mock.calls.filter(([, init]) => init?.method)
-    expect(JSON.parse(String(writes[0]![1]?.body))).toMatchObject({ statusOverride: 'ongoing', resetBaseline: true })
-    expect(JSON.parse(String(writes[1]![1]?.body))).toEqual({ operation: 'check' })
-  })
+  it.each(['本地文件发生变化，请重新核对目录映射', 'missing-baseline'])(
+    'only resets chapter mapping on explicit local recheck for %s',
+    async (reviewReason) => {
+      const follow = { reviewReason, fileId: 20, sourceBookId: response.candidates[0]!.sourceBookId, sourceStatus: 'ongoing' }
+      mocks.api.mockImplementation(() => Promise.resolve(Response.json({ ...response, follow })))
+      await render()
+      expect(state.keepMapping.value).toBe(false)
+      await state.check()
+      const settings = mocks.api.mock.calls.find(([, init]) => init?.method === 'PUT')
+      expect(JSON.parse(String(settings?.[1]?.body))).not.toHaveProperty('resetBaseline')
+      mocks.api.mockClear()
+      state.statusOverride.value = 'ongoing'
+      state.autoEnabled.value = true
+      await state.recheck()
+      const writes = mocks.api.mock.calls.filter(([, init]) => init?.method)
+      expect(JSON.parse(String(writes[0]![1]?.body))).toMatchObject({ statusOverride: 'ongoing', resetBaseline: true })
+      expect(JSON.parse(String(writes[1]![1]?.body))).toEqual({ operation: 'check' })
+    },
+  )
   it('does not send mutations without every required permission', async () => {
     mocks.hasPermission.mockReturnValue(false)
     await render()

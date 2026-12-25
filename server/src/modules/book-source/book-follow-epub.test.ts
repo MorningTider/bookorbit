@@ -6,7 +6,7 @@ import * as unzipper from 'unzipper';
 import { load } from 'cheerio';
 import type { FollowCatalog } from '@bookorbit/types';
 import { writeZipArchive } from '../../common/utils/zip-rewrite';
-import { appendFollowEpub, establishFollowBaseline, establishFollowBaselineFromReference } from './book-follow-epub';
+import { appendFollowEpub, establishFollowBaseline, establishFollowBaselineFromReference, verifiedAppendBaseline } from './book-follow-epub';
 
 const catalog: FollowCatalog = {
   provider: 'fanqie',
@@ -33,6 +33,7 @@ async function fixture(
     asset?: string;
     reordered?: boolean;
     volumeText?: string;
+    volumeLink?: { label?: string; before?: number; repeat?: boolean };
     legacyImage?: boolean;
     headings?: string[];
     navTarget?: string;
@@ -65,7 +66,7 @@ async function fixture(
     ...chapters.map((chapter, i) => ({
       name: `OEBPS/${chapter.id}.xhtml`,
       source: Buffer.from(
-        `<html><head><link href="style.css"/></head><body><h1>${chapter.title}</h1><p id="anchor-${chapter.id}">${options.revised && i === 0 ? '修订正文' : i === 2 && options.lastBody ? options.lastBody : '原始正文'}</p></body></html>`,
+        `<html><head><link href="style.css"/></head><body><h1>${chapter.title}</h1><p id="anchor-${chapter.id}">${options.revised && i === 0 ? '修订正文' : i === 2 && options.lastBody !== undefined ? options.lastBody : '原始正文'}</p></body></html>`,
       ),
     })),
   ];
@@ -73,13 +74,28 @@ async function fixture(
     const nav = entries.find((entry) => entry.name === 'OEBPS/nav.xhtml')!;
     nav.source = Buffer.from(nav.source.toString().replace('101.xhtml', options.navTarget));
   }
-  if (options.volumeText !== undefined) {
+  if (options.volumeText !== undefined || options.volumeLink) {
+    const spinePoint = options.volumeLink ? '<itemref idref="c103"/>' : '<itemref idref="c101"/>';
     entries[2]!.source = Buffer.from(
       opf
         .replace('</manifest>', '<item id="volume" href="aux_00001.xhtml" media-type="application/xhtml+xml"/></manifest>')
-        .replace('<spine toc="ncx">', '<spine toc="ncx"><itemref idref="volume"/>'),
+        .replace(spinePoint, '<itemref idref="volume"/>' + spinePoint),
     );
-    entries.push({ name: 'OEBPS/aux_00001.xhtml', source: Buffer.from(`<html><body><h1>第一卷 初始</h1>${options.volumeText}</body></html>`) });
+    entries.push({ name: 'OEBPS/aux_00001.xhtml', source: Buffer.from(`<html><body><h1>第一卷 初始</h1>${options.volumeText ?? ''}</body></html>`) });
+    if (options.volumeLink) {
+      const { label = '第一卷 初始', before = 103, repeat } = options.volumeLink;
+      for (const [name, target, link] of [
+        ['nav.xhtml', `<li><a href="${before}.xhtml">`, `<li><a href="aux_00001.xhtml">${label}</a></li>`],
+        [
+          'toc.ncx',
+          `<navPoint id="n${before}">`,
+          `<navPoint id="vol"><navLabel><text>${label}</text></navLabel><content src="aux_00001.xhtml"/></navPoint>`,
+        ],
+      ] as const) {
+        const entry = entries.find((file) => file.name === 'OEBPS/' + name)!;
+        entry.source = Buffer.from(entry.source.toString().replace(target, link.repeat(repeat ? 2 : 1) + target));
+      }
+    }
   }
   if (options.legacyImage) {
     entries[2]!.source = Buffer.from(opf.replace('</manifest>', '<item id="legacy-image" href="legacy.png" media-type="image/png"/></manifest>'));
@@ -101,6 +117,75 @@ afterEach(async () => {
 });
 
 describe('EPUB follow append integrity', () => {
+  it('accepts an independently applied append and preserves the mapped local title when the source renames it', async () => {
+    const local = { headings: ['原始章名'] };
+    const oldCatalog = { ...catalog, chapters: [{ id: '101', title: '原始章名' }] };
+    const previous = await establishFollowBaseline(await fixture('before.epub', 1, local), oldCatalog);
+    const grown = await fixture('applied.epub', 2, local);
+    const next = await verifiedAppendBaseline(grown, catalog, previous);
+    expect(next).toHaveLength(2);
+    expect(next[0]).toEqual(previous[0]);
+    expect(next[1]).toMatchObject({ id: '102', title: '第二章', href: 'OEBPS/102.xhtml' });
+    const updated = await appendFollowEpub(grown, await fixture('incoming.epub', 3), join(directory, 'updated.epub'), next, catalog);
+    expect(updated.slice(0, 2)).toEqual(next);
+  });
+
+  it('refuses to adopt a changed baseline, an unchanged length or an unverified chapter path', async () => {
+    const before = await fixture('before.epub', 2);
+    const previous = await establishFollowBaseline(before, catalog);
+    const grown = await fixture('applied.epub', 3);
+    const changed = '本地文件发生变化，请重新核对目录映射';
+    await expect(verifiedAppendBaseline(grown, catalog, [])).rejects.toThrow(changed);
+    await expect(verifiedAppendBaseline(before, catalog, previous)).rejects.toThrow(changed);
+    await expect(verifiedAppendBaseline(await fixture('short.epub', 1), catalog, previous)).rejects.toThrow(changed);
+    await expect(verifiedAppendBaseline(await fixture('edited.epub', 3, { revised: true }), catalog, previous)).rejects.toThrow(changed);
+    for (const mismatch of [{ id: '987' }, { href: 'wrong.xhtml' }, { sha256: 'stale' }]) {
+      await expect(verifiedAppendBaseline(grown, catalog, [previous[0]!, { ...previous[1]!, ...mismatch }])).rejects.toThrow(changed);
+    }
+  });
+
+  it('accepts a generated volume page without counting it as a chapter in either navigation format', async () => {
+    const original = await fixture('old.epub', 2);
+    const previous = await establishFollowBaseline(original, catalog);
+    const incoming = await fixture('next.epub', 3, { volumeLink: {} });
+    const path = join(directory, 'output.epub');
+    const snapshot = await appendFollowEpub(original, incoming, path, previous, catalog);
+    expect(snapshot.map((c) => c.id)).toEqual(['101', '102', '103']);
+    expect(await establishFollowBaseline(path, catalog)).toEqual(snapshot);
+    const zip = await unzipper.Open.file(path);
+    for (const name of ['nav.xhtml', 'toc.ncx']) {
+      const xml = (await zip.files.find((e) => e.path === 'OEBPS/' + name)!.buffer()).toString();
+      expect(load(xml, { xml: true }).root().text()).toBe('第一章第二章第一卷 初始第三章');
+    }
+  });
+  it.each([
+    { volumeLink: { label: '标题错误' } },
+    { volumeLink: { repeat: true } },
+    { volumeLink: { before: 102 } },
+    { volumeLink: {}, volumeText: '<p>正文</p>' },
+  ])('rejects mismatched volume links and pages: %j', async (options) => {
+    const original = await fixture('old.epub', 1);
+    const incoming = await fixture('bad.epub', 3, options);
+    const previous = await establishFollowBaseline(original, catalog);
+    await expect(appendFollowEpub(original, incoming, join(directory, 'out.epub'), previous, catalog)).rejects.toThrow('目录');
+  });
+
+  it.each(['', ' \t\n', '第三章', '\u200b', '<img src="missing.png"/>', '<img src="style.css"/>'])(
+    'blocks a public chapter without a body: %j',
+    async (lastBody) => {
+      const original = await fixture('old.epub', 2);
+      const previous = await establishFollowBaseline(original, catalog);
+      const incoming = await fixture('bad.epub', 3, { lastBody });
+      await expect(appendFollowEpub(original, incoming, join(directory, 'out.epub'), previous, catalog)).rejects.toThrow('缺少正文');
+      await expect(verifiedAppendBaseline(incoming, catalog, previous)).rejects.toThrow('本地文件发生变化');
+    },
+  );
+  it('accepts a picture-only chapter when the referenced image exists in the EPUB', async () => {
+    const original = await fixture('old.epub', 2, { legacyImage: true });
+    const previous = await establishFollowBaseline(original, catalog);
+    const incoming = await fixture('next.epub', 3, { legacyImage: true, lastBody: '<img src="legacy.png"/>' });
+    expect(await appendFollowEpub(original, incoming, join(directory, 'out.epub'), previous, catalog)).toHaveLength(3);
+  });
   it('keeps old labels and anchors through two updates after renumbering, but refuses a retargeted link', async () => {
     const original = await fixture('numbered.epub', 1, { headings: ['第455章 开篇'] });
     const before = { ...catalog, chapters: [{ id: '101', title: '第455章 开篇' }] };

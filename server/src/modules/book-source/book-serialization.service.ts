@@ -55,6 +55,7 @@ export class BookSerializationService {
             fileHash,
           })
           .onConflictDoUpdate({ target: states.fileId, set: { sourceTitle: catalog.title, status: catalog.status, aliases, updatedAt: new Date() } });
+        return { matchesAppliedRevision: !!old && old.revision > 0 && old.fileHash === fileHash };
       }),
     );
   }

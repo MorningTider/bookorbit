@@ -51,6 +51,92 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
   async function follow(userId = 1, bookId = 10, fileId = 20) {
     return repository.save(userId, bookId, { fileId, sourceBookId: '1234567890123456', autoEnabled: false });
   }
+  async function dueFollow() {
+    const row = await follow();
+    await repository.patch(row.id, 1, { autoEnabled: true, sourceStatus: 'ongoing', nextCheckAt: new Date(0) });
+    return (await repository.due())[0]!;
+  }
+  it('keeps the original automatic deadline through settings saves and manual checks', async () => {
+    const due = await dueFollow();
+    const job = await repository.enqueue(due, 'automatic');
+    await repository.claim('worker');
+    await repository.finish(job.id, 'worker', 'completed');
+    const before = (await repository.get(1, 10))!;
+    const saved = await repository.save(1, 10, { fileId: 20, sourceBookId: before.sourceBookId, autoEnabled: true });
+    expect(saved.nextCheckAt).toEqual(before.nextCheckAt);
+    const manual = await repository.enqueue(saved, 'check');
+    await repository.claim('worker');
+    await repository.finish(manual.id, 'worker', 'completed');
+    expect((await repository.get(1, 10))?.nextCheckAt).toEqual(before.nextCheckAt);
+    await expect(repository.enqueue(due, 'automatic')).rejects.toThrow('排期');
+  });
+  it('rejects an outdated schedule after the user disables or edits the subscription', async () => {
+    const due = await dueFollow();
+    const settings = { fileId: 20, sourceBookId: '1234567890123456' };
+    await repository.save(1, 10, { ...settings, autoEnabled: false });
+    await expect(repository.enqueue(due, 'automatic')).rejects.toThrow('排期');
+    await repository.rescheduleDue(due, 'busy');
+    expect(await repository.get(1, 10)).toMatchObject({ autoEnabled: false, nextCheckAt: null });
+    await repository.save(1, 10, { ...settings, autoEnabled: true, statusOverride: 'ongoing' });
+    await repository.rescheduleDue(due, 'disable');
+    expect(await repository.due()).toHaveLength(1);
+    expect(await repository.latest(1, 10)).toBeNull();
+  });
+  it('does not let busy books starve the rest of the due page and defers overload for five minutes', async () => {
+    const due = await dueFollow();
+    const manual = await repository.enqueue(due, 'check');
+    expect(await repository.due()).toEqual([]);
+    await repository.cancel(manual.id, 1);
+    await repository.rescheduleDue(due, 'busy');
+    const row = await repository.get(1, 10);
+    expect(row!.nextCheckAt!.getTime() - Date.now()).toBeGreaterThan(4 * 60000);
+    expect(row!.nextCheckAt!.getTime() - Date.now()).toBeLessThan(6 * 60000);
+  });
+  it('retries the first automatic failure early but does not loop on persistent outages', async () => {
+    const due = await dueFollow();
+    const first = await repository.enqueue(due, 'automatic');
+    await repository.claim('worker');
+    await repository.finish(first.id, 'worker', 'failed', 'source unavailable');
+    const row = await repository.get(1, 10);
+    expect(row?.autoEnabled).toBe(true);
+    expect(row!.nextCheckAt!.getTime() - Date.now()).toBeGreaterThan(14 * 60000);
+    expect(row!.nextCheckAt!.getTime() - Date.now()).toBeLessThan(16 * 60000);
+    await repository.patch(due.id, 1, { nextCheckAt: new Date(0) });
+    const second = await repository.enqueue((await repository.due())[0]!, 'automatic');
+    await repository.claim('worker');
+    await repository.finish(second.id, 'worker', 'failed', 'source unavailable');
+    expect((await repository.get(1, 10))!.nextCheckAt!.getTime() - Date.now()).toBeGreaterThan(5.9 * 3600000);
+  });
+  it('rejects stale writes and recovers an interrupted download without touching an active subscription', async () => {
+    const due = await dueFollow();
+    const job = await repository.enqueue(due, 'automatic');
+    await repository.claim('worker');
+    const lease = { id: job.id, workerId: 'worker' };
+    await repository.patch(due.id, 1, { availableChapters: 3 }, lease);
+    await repository.progress(job.id, 'worker', { phase: 'downloading' });
+    await pool.query("UPDATE book_follow_jobs SET lease_until = now() - interval '1 minute' WHERE id = $1", [job.id]);
+    expect(await repository.heartbeat(job.id, 'worker')).toBeUndefined();
+    expect(await repository.beginCommit(job.id, 'worker')).toBeUndefined();
+    await repository.finish(job.id, 'worker', 'completed');
+    await repository.defer(job.id, 'worker');
+    expect((await repository.latest(1, 10))?.status).toBe('running');
+    await expect(repository.patch(due.id, 1, { availableChapters: 0 }, lease)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(await repository.claim('other')).toBeNull();
+    expect((await repository.latest(1, 10))?.status).toBe('failed');
+    expect(await repository.get(1, 10)).toMatchObject({ autoEnabled: true, reviewReason: null, availableChapters: 3 });
+    expect((await repository.get(1, 10))!.nextCheckAt!.getTime() - Date.now()).toBeLessThan(16 * 60000);
+  });
+  it('keeps the baseline on access or temporary directory errors even for an older client', async () => {
+    const due = await dueFollow();
+    const chapters = [{ id: '101', title: '第一章', href: '1.xhtml', sha256: 'abc' }];
+    const reason = '新增目录包含受限章节，未更新原文件';
+    await repository.patch(due.id, 1, { chapters, availableChapters: 1, baselineSha256: 'hash', sourceStatus: 'completed', reviewReason: reason });
+    const saved = await repository.save(1, 10, { fileId: 20, sourceBookId: '1234567890123456', autoEnabled: false }, true);
+    expect(saved).toMatchObject({ chapters, availableChapters: 1, baselineSha256: 'hash', sourceStatus: 'completed', reviewReason: reason });
+    await repository.patch(due.id, 1, { reviewReason: '本地文件发生变化，请重新核对目录映射' });
+    const reset = await repository.save(1, 10, { fileId: 20, sourceBookId: '1234567890123456', autoEnabled: false }, true);
+    expect(reset).toMatchObject({ chapters: [], baselineSha256: null, reviewReason: 'missing-baseline' });
+  });
 
   it('deduplicates concurrent enqueue, enforces ownership and prevents simultaneous workers', async () => {
     const row = await follow();
@@ -63,11 +149,12 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
     expect(results.filter(Boolean)).toHaveLength(1);
     await expect(repository.save(1, 10, { fileId: 20, sourceBookId: '1234567890123456' })).rejects.toThrow('正在执行');
   });
-  it('restores interrupted work as needs-review and refuses stale worker completion', async () => {
+  it('requires review for an interrupted file commit and refuses stale worker completion', async () => {
     const row = await follow();
     await repository.patch(row.id, 1, { autoEnabled: true });
     const job = await repository.enqueue(row, 'update');
     await repository.claim('worker-old');
+    await repository.beginCommit(job.id, 'worker-old');
     await pool.query("UPDATE book_follow_jobs SET lease_until = now() - interval '1 minute' WHERE id = $1", [job.id]);
     expect(await repository.claim('worker-new')).toBeNull();
     await repository.finish(job.id, 'worker-old', 'completed');
@@ -143,8 +230,8 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
   it('only pauses the owning subscription on a committed conflict and retains the mapping when an older client rechecks', async () => {
     const row = await follow();
     const chapters = [{ id: '1', title: '第一章', href: '1.xhtml', sha256: 'abc' }];
-    await repository.patch(row.id, 1, { autoEnabled: true, chapters, baselineSha256: 'abc' });
-    const job = await repository.enqueue(row, 'automatic');
+    await repository.patch(row.id, 1, { autoEnabled: true, sourceStatus: 'ongoing', nextCheckAt: new Date(0), chapters, baselineSha256: 'abc' });
+    const job = await repository.enqueue((await repository.due())[0]!, 'automatic');
     await repository.claim('worker');
     await repository.finish(job.id, 'stale', 'needs-you', 'chapter-changed');
     expect((await repository.get(1, 10))?.autoEnabled).toBe(true);
@@ -158,8 +245,8 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
   it('resumes a legacy word-count review on opt-in, preserves the baseline and archives it only after success', async () => {
     const row = await follow();
     const chapters = [{ id: '101', title: '第一章', href: '1.xhtml', sha256: 'abc' }];
-    await repository.patch(row.id, 1, { autoEnabled: true, sourceStatus: 'ongoing', chapters, baselineSha256: 'abc' });
-    const old = await repository.enqueue(row, 'automatic');
+    await repository.patch(row.id, 1, { autoEnabled: true, sourceStatus: 'ongoing', nextCheckAt: new Date(0), chapters, baselineSha256: 'abc' });
+    const old = await repository.enqueue((await repository.due())[0]!, 'automatic');
     await repository.claim('worker');
     const reason = '新增章节正文与来源字数不符，可能为预览或不完整内容，未更新原文件';
     await repository.finish(old.id, 'worker', 'needs-you', reason);
@@ -167,7 +254,7 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
     const saved = await repository.save(1, 10, { fileId: 20, sourceBookId: row.sourceBookId, autoEnabled: true }, true);
     expect(saved).toMatchObject({ chapters, baselineSha256: 'abc', reviewReason: reason });
     expect(await repository.due()).toMatchObject([{ id: row.id }]);
-    const next = await repository.enqueue(row, 'automatic');
+    const next = await repository.enqueue((await repository.due())[0]!, 'automatic');
     expect((await repository.get(1, 10))!.nextCheckAt!.getTime() - Date.now()).toBeGreaterThan(5.9 * 3600000);
     expect(await repository.due()).toEqual([]);
     expect((await pool.query('SELECT status FROM book_follow_jobs WHERE id=$1', [old.id])).rows[0].status).toBe('needs-you');

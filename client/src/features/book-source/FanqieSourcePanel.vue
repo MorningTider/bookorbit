@@ -9,6 +9,7 @@ import ImportReviewDialog from '@/features/import-review/ImportReviewDialog.vue'
 import ImportReviewQueue from '@/features/import-review/ImportReviewQueue.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import SourceBookPreview from './SourceBookPreview.vue'
+import SourceBookTitle from './components/SourceBookTitle.vue'
 import ChapterRuleManager from './ChapterRuleManager.vue'
 import { githubSourceError } from './composables/github-source-errors'
 import { useFanqieAcquisition } from './composables/useFanqieAcquisition'
@@ -237,7 +238,7 @@ const customSourceChoices = computed(() => customSources.value.map((item) => ({ 
             <span class="rounded-full bg-muted px-2 py-1">GitHub · {{ book.repositoryLabel }}</span
             ><span>{{ book.format.toUpperCase() }} · {{ fileSize(book.sizeBytes) }}</span>
           </div>
-          <h3 class="break-words font-medium">{{ book.title }}</h3>
+          <SourceBookTitle :book="book" class="font-medium" />
           <p class="break-all text-xs text-muted-foreground">{{ book.repository }} / {{ book.path }}</p>
           <Button v-if="canAcquire" :disabled="!canDownloadGithub(book) || pendingId !== null" @click="acquireGithub(book)">{{
             t('githubSources.acquire', { format: book.format.toUpperCase() })

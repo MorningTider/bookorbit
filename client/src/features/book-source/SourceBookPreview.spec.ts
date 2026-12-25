@@ -32,11 +32,31 @@ describe('SourceBookPreview', () => {
       expect(wrapper.get('h3').text()).toBe(query)
       for (const text of [target.title, '大茄子', '已完结', '简介关联名', '631.3万', '18.5万', '8.5', '风水秘术', '第 2968 章 大结局'])
         expect(wrapper.text()).toContain(text)
-      expect(wrapper.get('a').attributes('href')).toBe('https://fanqienovel.com/page/' + target.providerId)
+      expect(wrapper.findAll('a')).toHaveLength(1)
+      const link = wrapper.get('h3 a')
+      expect(link.text()).toBe(query)
+      expect(link.attributes()).toMatchObject({
+        href: 'https://fanqienovel.com/page/' + target.providerId,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        'aria-label': query + ' · 在新标签页打开原书',
+      })
+      expect(link.find('svg').exists()).toBe(true)
       expect(api).toHaveBeenLastCalledWith('/api/v1/book-sources/fanqie/' + target.providerId + '/preview', expect.anything())
       wrapper.unmount()
     },
   )
+  it('builds Qidian title links from the numeric identity and leaves invalid IDs unlinked', async () => {
+    const book: MetadataCandidate = { provider: 'qidian', providerId: '101', title: '标题', sourceUrl: 'https://other.test/book/101/' }
+    const wrapper = mount(SourceBookPreview, { props: { book }, global: { plugins: [i18n] } })
+    expect(wrapper.get('h3 a').attributes('href')).toBe('https://www.qidian.com/book/101/')
+    for (const provider of ['qidian', 'fanqie'] as const) {
+      await wrapper.setProps({ book: { ...book, provider, providerId: '7166580408522378292/../bad' } })
+      expect(wrapper.find('a').exists()).toBe(false)
+      expect(wrapper.get('h3').text()).toBe(book.title)
+    }
+    wrapper.unmount()
+  })
   it('does not label a passing mention as a book alias or send an arbitrary URL', () => {
     expect(fanqieTitleMatch(target, '民间风水笔记(奇门风水大天师)')).toMatchObject({ heading: '奇门风水大天师', relatedHit: true, exact: false })
     expect(fanqieTitleMatch({ ...target, description: '作者自称奇门风水大天师' }, '奇门风水大天师').score).toBe(0)

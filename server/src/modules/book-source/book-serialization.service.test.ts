@@ -56,6 +56,12 @@ describe.skipIf(!url)('serialization PostgreSQL state and read acknowledgement',
     await admin?.query('DROP SCHEMA IF EXISTS serialization_test CASCADE');
     await admin?.end();
   });
+  it('only trusts the exact hash of an applied revision when a second reader checks the shared file', async () => {
+    expect(await service.observe(10, 20, catalog, hash('a'))).toEqual({ matchesAppliedRevision: false });
+    await service.applied(10, 20, hash('b'));
+    expect(await service.observe(10, 20, catalog, hash('c'))).toEqual({ matchesAppliedRevision: false });
+    expect(await service.observe(10, 20, catalog, hash('b'))).toEqual({ matchesAppliedRevision: true });
+  });
   it('does not mark initial imports, checks or identical writes as an update', async () => {
     await service.observe(10, 20, catalog, hash('a'));
     await service.applied(10, 20, hash('a'));
