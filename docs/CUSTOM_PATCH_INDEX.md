@@ -2,6 +2,8 @@
 
 ## 3.13 定开适配
 
+搜索名称匹配见 `packages/types/src/fanqie-titles.ts` 和 `fanqie.provider.ts`。详情接口见 `book-source-alias.controller.ts`、同名服务与 `fanqie-follow-catalog.ts`，展示见 `SourceBookPreview.vue` 和 `useFanqiePreview.ts`。追更校验与恢复见 `book-follow-epub.ts`、`book-follow.repository.ts`、`packages/types/src/book-follow.ts` 和 `useBookFollow.ts`。任务类型筛选见 `JobsActivityView.vue`、`ChoiceSelect.vue`。 见[r10104 验收记录](FANQIE_FOLLOW_3_13_0_R10104.md)。
+
 番茄别名搜索涉及 `useFanqieAcquisition.ts`、`useMetadataSearch.ts`、`metadata-search.dto.ts`、`metadata-fetch.controller.ts` 和 `candidate-relevance.ts`。追更从 `book-follow-policy.ts` 核对章节编号，经 `book-follow-epub.ts` 追加，`book-follow.repository.ts` 处理暂停与恢复。任务原因由 `packages/types/src/book-follow.ts`、`book-follow-job-source.ts`、`job-copy.ts` 与 `useBookFollow.ts` 共同处理。见[回归用例](FANQIE_FOLLOW_3_13_0_R10098.md)。
 
 下拉组件见 `client/src/components/ui/select/ChoiceSelect.vue` 和 `client/src/assets/main.css`。暂存区兼容在 `book-dock-finalize.service.ts`、`book-dock-import-review.service.ts` 和 `import-review`。目录修复见 `scanner.service.ts`。权限清单增量见 `routes-custom.json`。源码交接入口见 `scripts/synology/native/platform-build.py` 和 `platform-recipe.json`。 见[验收证据与限制](UPGRADE_V3_13_0_ACCEPTANCE.md)和[交接流程](SYNOLOGY_PLATFORM_BUILD.md)。
