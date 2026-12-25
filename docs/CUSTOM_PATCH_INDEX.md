@@ -2,6 +2,16 @@
 
 ## 3.13 定开适配
 
+### r10107 升级核对
+
+- `book-source/book-follow-center.*`、`book-follow-worker` 与 `MyFollowsView.vue` 共同处理订阅、排期、历史和章节定位。核对侧栏、路由、单书入口和任务中心。
+- `audiobookshelf/abs-listening.*` 和 `abs-media.*` 依赖原生音频进度、轨道顺序、播放时长及 FFmpeg 配置。验证跨轨、过期定位和关闭会话。
+- `book-source/source-discovery.*`、下载任务、`FanqieSourcePanel.vue` 和 `SourceBookPreview.vue` 共同处理书源筛选、目录、身份与文件完整性。
+- `library-care/`、`file-recovery/` 和 `tools/library-care/` 依赖书库范围、移动、删除、合并、目录整理、文件锁与 `upload/import-file-commit.service.ts`。特别核对跨库嵌套目录、混合格式、合并目标文件夹及重复恢复。
+- `reading-subscriptions/`、`book-metadata-fetch/import-classification.*` 关联书库配置、入库钩子、作者系列页面、站内与浏览器通知、邮件和会话退出。
+- `reading-bridge/` 与 `story-guides/reading-source.ts` 关联书籍详情、双向切换、阅读进度、模型授权和 EPUB 文件版本核对。
+- 检查 `packages/types/src`、授权路由清单、语言包及 Drizzle 0185 至 0188 的增量迁移。升级后按[验收记录](SIX_PHASES_3_13_0_R10107.md)复跑，保留旧迁移文件。
+
 Audiobookshelf 兼容接口集中在 `server/src/modules/audiobookshelf/`。升级时核对 `AppModule` 注册、`AudiobookModule` 的服务导出、原生登录与会话撤销、书库过滤、音轨清单版本和进度冲突。同步更新授权路由清单，回归 `server/test/audiobookshelf.e2e-spec.ts` 和原生有声书测试。
 
 自动排期及执行权校验见 `book-follow.repository.ts`。来源状态和写入复查见 `book-follow-worker.service.ts`、`book-follow.service.ts`。共享文件及追加校验见 `book-serialization.service.ts`、`book-follow-epub.ts`。页面入口见 `BookFollowCard.vue`、`useBookFollow.ts`、`SourceBookTitle.vue` 和 `source-book-url.ts`。跨用户回归见 `server/test/book-follow.e2e-spec.ts`。见 [r10105 验收记录](FANQIE_FOLLOW_3_13_0_R10105.md)。

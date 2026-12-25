@@ -2,6 +2,7 @@
 
 ## 定开源码 Tag
 
+- [3.13.0 r10107](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10107) 追更管理、音流联调、书源、书库体检和恢复、订阅日报、阅读辅助与听读切换，见[验收记录与平台说明](../SIX_PHASES_3_13_0_R10107.md)。
 - [3.13.0 r10106](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10106) 新增供音流接入的 Audiobookshelf 兼容接口，见[接入与验收记录](../AUDIOBOOKSHELF_3_13_0_R10106.md)。
 - [3.13.0 r10105](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10105) 修复自动追更排期、末章补齐与共享文件误报，搜索结果可直达原书，见[验收记录与平台说明](../FANQIE_FOLLOW_3_13_0_R10105.md)。
 - [3.13.0 r10104](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10104) 更新番茄搜索卡片、追更字数核对和任务类型筛选，见[验收记录与平台说明](../FANQIE_FOLLOW_3_13_0_R10104.md)。
