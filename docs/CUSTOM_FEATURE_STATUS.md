@@ -2,7 +2,9 @@
 
 ## 合并官方版本时从这里开始
 
-当前核对基线为官方 `v3.13.0`（`c79c0a58`）与长期分支 `bookorbit-custom` 的交接标签 `synology-v3.13.0-r10108`（`15af57cd`）。版本号指源码，DSM 安装结果另见各次验收记录。
+当前核对基线为官方 `v3.13.0`（`c79c0a58`）与长期分支 `bookorbit-custom` 的交接标签 `synology-v3.13.0-r10109`。版本号指源码，DSM 安装结果另见各次验收记录。
+
+r10108 之后的源码补充了重本合并保护、番茄旧书名提示的内容过滤和群晖原生启动参数校验。见[本轮修复与验证范围](DATA_PROTECTION_3_13_0_R10109.md)。这些改动尚未在群晖实机验证。
 
 1. 用[升级清单](UPGRADE_CHECKLIST.md)生成逐项核对表。下表是维护入口，含定开功能、依赖的官方能力和部署兼容项。新增功能直接加行，按编号跟踪，不从最后一个编号推算范围。
 2. 每行链接到代表性实现与回归入口。跨模块改动查[补丁索引](CUSTOM_PATCH_INDEX.md)，预期行为查[详细需求](CUSTOMIZATION_REQUIREMENTS.md)。测试链接不代表已覆盖整行或已在目标版本通过。
@@ -12,9 +14,9 @@
 
 ## 仍需单独验证
 
-- **移动合并与扫描认领**。静态核对发现，重本仅有评论或导入来源记录时可能绕过数据归并。参见[待验证场景](CUSTOM_FEATURE_MATRIX.md#待验证场景)。这两条路径需与显式合并分开验收。
+- **合并与可见范围**。分别验证显式合并、跨库移动和扫描认领，尤其是只有一类关联记录的重本。用能编辑同一书库、内容范围不同的账号核对旧书名提示及发往番茄的请求。见[待验证场景](CUSTOM_FEATURE_MATRIX.md#待验证场景)。
 - **外部系统和设备**。音流真机、转码模式进度回传、真实模型与邮件、受限书源和 Android 独立客户端分开记录。历史模拟器和替身测试只覆盖当时的条件。
-- **群晖**。r10107 现场补迁恢复、r10108 隔离回归、平台最终安装属于不同证据。另核对原生进程能否接收媒体及下载配置，见[待验证场景](CUSTOM_FEATURE_MATRIX.md#待验证场景)。
+- **群晖**。本轮新增迁移 `0189`，账本共 162 条。平台须用真实候选包核对升级凭证、旧库迁移和重试，再验证[原生配置](CUSTOM_AUDIO_READING.md#群晖原生套件配置)在升级、重启后生效。r10107 的现场恢复与 r10108 的隔离回归仅覆盖当时版本。
 
 ## 按功能核对
 
@@ -33,7 +35,7 @@
 | BO-C13c | 安全替换               | [实现](../server/src/modules/upload/import-file-commit.service.ts)                | [测试](../server/src/modules/upload/atomic-file-replacement.test.ts)              | 拒绝过期文件版本，失败回滚。成功后比对书目与文件 ID、元数据、批注和进度。                                            |
 | BO-C15  | 大量文件与附件         | [实现](../server/src/modules/import-review/import-review.controller.ts)           | [测试](../client/src/features/import-review/ImportReviewDialog.spec.ts)           | 逐页选取已有附件，验证多音轨和同路径 TXT 确认，检查越权、只读和大目录性能。                                          |
 | BO-C19  | 暂存区与请求入库       | [实现](../server/src/modules/book-dock/book-dock-import-review.service.ts)        | [测试](../server/test/book-dock-ingest-finalize.e2e-spec.ts)                      | 复核后继续入库，已批准的合并或保留两本不重复拦截。区分外部来源及内置豆瓣，追加和替换另验编辑权限。                   |
-| BO-C20  | 系列、版本与合并拆分   | [实现](../server/src/modules/book-consolidation/book-merge-rules.ts)              | [测试](../server/test/book-merge.e2e-spec.ts)                                     | 区分系列分卷和不同版本。拆分、移动、合并、退役文件分别检查来源身份、导入引用、评论、追更和进度。                     |
+| BO-C20  | 系列、版本与合并拆分   | [实现](../server/src/modules/book-consolidation/book-merge-rules.ts)              | [测试](../server/test/book-merge.e2e-spec.ts)                                     | 区分系列分卷和版本。拆分、显式合并、移动合并、扫描认领和文件退役分别核对来源、导入引用、评论锚点、追更和进度。       |
 | BO-C21  | 目标目录与历史错放纠正 | [实现](../server/src/modules/book-source/source-destination.ts)                   | [测试](../client/src/features/book-source/composables/source-destination.test.ts) | 书库多目录显式选择目标文件夹并保存 `folderId`，重试保留选择。拒绝跨库和只读，分开验证电子书与有声书的目录配置。      |
 | BO-C45  | 既有书库拆分与路径迁移 | [实现](../scripts/synology/native/split-ebook-library.py)                         | [测试](../scripts/synology/native/path-migration-plan.test.py)                    | 在隔离副本预演拆分和路径映射，核对电子书与有声书归属、编号、哈希、元数据及阅读记录。历史迁移不随升级自动重跑。       |
 | BO-C22  | 书库体检与移回         | [实现](../client/src/features/tools/library-care/LibraryCareView.vue)             | [测试](../server/test/library-care.e2e-spec.ts)                                   | 分批检查书目、个人记录、错放、缺失和未入库文件，先预览再整书移动。混合格式先拆分，拒绝跨库嵌套目录、符号链接和覆盖。 |
@@ -102,7 +104,7 @@
 | 编号    | 核对项               | 入口                                                                               | 回归                                                              | 升级后核对                                                                                                              |
 | ------- | -------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | BO-C08a | 简体中文与动态信息   | [实现](../client/scripts/locale-configuration.mjs)                                 | [测试](../client/scripts/locale-catalog-validation.spec.mjs)      | 按[中文专项](CUSTOM_UI_LOCALIZATION.md)核对本地翻译目标、前后端语言包、ICU 参数、设置、图表、通知、动态错误和切换语言。 |
-| BO-C08b | 权限和接口契约       | [实现](../server/test/e2e/authorization-matrix/route-inventory/routes-custom.json) | [测试](../server/test/authorization-matrix.e2e-spec.ts)           | 比对实际路由、共享类型和 DTO。分别验证未登录、普通用户、管理员、API 密钥读写、跨库和内容过滤。                          |
+| BO-C08b | 权限和接口契约       | [实现](../server/test/e2e/authorization-matrix/route-inventory/routes-custom.json) | [测试](../server/test/authorization-matrix.e2e-spec.ts)           | 比对路由、共享类型和 DTO。验证未登录、普通用户、管理员、API 密钥读写、跨库和旧书名提示的内容过滤。                      |
 | BO-C40  | 主题选择器和导航入口 | [实现](../client/src/components/ui/select/ChoiceSelect.vue)                        | [测试](../client/src/components/ui/select/ChoiceSelect.spec.ts)   | 检查任务中心「所有类型」、追更、书源、导入复核、建议输入框与工具入口。桌面和移动端测键盘、长路径、明暗主题与系统回退。  |
 | BO-C41  | 书源与图片网络请求   | [实现](../server/src/common/utils/safe-fetch.ts)                                   | [测试](../server/src/common/utils/safe-fetch-transport.test.ts)   | 区分直连和代理，检查 HTTP/1.1、跳转、目标地址限制及来源专用图片请求头。                                                 |
 | BO-C42  | 原生静态资源缓存     | [实现](../server/src/common/static-asset-cache.ts)                                 | [测试](../server/src/common/fastify-static-compatibility.test.ts) | 用同大小、相同归一化时间戳的新旧文件验证升级后不会继续显示旧页面。只有带指纹资源可长期缓存。                            |
@@ -111,11 +113,11 @@
 
 | 编号    | 核对项                   | 入口                                                              | 回归                                                                 | 升级后核对                                                                                                           |
 | ------- | ------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| BO-C09a | 原生运行库               | [实现](../scripts/synology/native/native-service.py)              | [测试](../scripts/synology/native/native-service.test.py)            | 普通账号启动，核对 Node、Sharp、媒体工具、Python、字体、CMap、下载器、独立环境及运行库锁。                           |
+| BO-C09a | 原生运行库               | [实现](../scripts/synology/native/native-service.py)              | [测试](../scripts/synology/native/native-service.test.py)            | 普通账号启动，核对 Node、Sharp、媒体工具、Python、字体、CMap、下载器、独立环境、运行库锁与媒体和下载配置。           |
 | BO-C09b | 安装与生命周期           | [实现](../scripts/synology/native/initialize-service.py)          | [脚本](../scripts/synology/native/verify-native-lifecycle.py)        | 全新初始化、启动监督、延迟就绪、停止、升级、卸载分别检查。保留端口、密钥、配置、数据库连接与书库权限。               |
 | BO-C09c | BookOrbit 标识与署名     | [实现](../client/src/lib/custom-distribution.ts)                  | [测试](../client/src/lib/custom-distribution.test.ts)                | 核对网页、向导、套件名和 Orbit 图标、包 ID `bookorbit-native`、上游署名与实际源码提交链接。                          |
 | BO-C10  | 原生 PostgreSQL 18       | [实现](../scripts/synology/native/prepare-native-pg-migration.py) | [测试](../scripts/synology/native/apply-native-pg-migration.test.py) | 检查连接池、非超级用户、扩展、旧库路径与账本、备份和隔离恢复。独立数据库套件另行维护。                               |
-| BO-C43  | 迁移、升级凭证与异常重试 | [实现](../scripts/synology/native/schema-upgrade-policy.py)       | [测试](../scripts/synology/native/schema-upgrade-policy.test.py)     | 旧 SQL 与时间戳原样保留，核对数据库实际进度和允许起点。缺凭证、程序已替换、重复升级、迁移后复查分别验证。            |
+| BO-C43  | 迁移、升级凭证与异常重试 | [实现](../scripts/synology/native/schema-upgrade-policy.py)       | [测试](../scripts/synology/native/schema-upgrade-policy.test.py)     | 旧 SQL 与时间戳原样保留。核对允许起点、数据库进度、重本关联索引，验证缺凭证、程序已替换、重试与复查。                |
 | BO-C44  | 定开源码与平台交接       | [实现](../scripts/synology/native/platform-build.py)              | [测试](../scripts/synology/native/platform-build.test.py)            | 区分官方标签、长期分支、定开标签和平台包号。复核工作流、锁文件、依赖、载荷契约和许可材料，安装与分发以平台证据为准。 |
 
 ## 3.13 分版验收证据

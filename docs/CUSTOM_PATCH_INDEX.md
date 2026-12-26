@@ -21,6 +21,14 @@
 
 ## 3.13 定开适配
 
+### r10108 之后的三项修复
+
+- **重本归并（BO-C13b、BO-C16、BO-C17、BO-C19、BO-C20）**。沿[跨库移动](../server/src/modules/book-move/book-move.repository.ts)和[文件事件](../server/src/modules/scanner/file-event-processor.service.ts)查到 [`absorbDuplicate`](../server/src/modules/book-consolidation/book-consolidation.service.ts)。涉及暂存区、书籍请求、阅读指南导入、阅读会话同步或新增关联表时，同时核对[仓储](../server/src/modules/book-consolidation/book-consolidation.repository.ts)的 `carriesUserData`、书目归并和文件退役。特别检查替换任务 `import_resolution` 中的 `bookId` 和 `fileId`。复验[两条路径](../server/test/book-move.e2e-spec.ts)及[导入复核](../server/test/import-review.e2e-spec.ts)。
+- **番茄旧书名（BO-C04a、BO-C08b）**。从 [`title-hints`](../server/src/modules/book-source/book-source-alias.controller.ts) 经[别名服务](../server/src/modules/book-source/book-source-alias.service.ts)把当前用户传到 [`sourceIdentitiesByTitle`](../server/src/modules/book-source/book-follow.repository.ts)。在限制候选数量和请求番茄之前，按书库、在库状态及[内容过滤条件](../server/src/common/utils/content-filter-sql.utils.ts)筛选。核对来源、编号和别名的关联，见[接口测试](../server/test/source-discovery.e2e-spec.ts)。
+- **原生配置（BO-C05c、BO-C09a、BO-C09b、BO-C35）**。联查[安装示例](../scripts/synology/native/spk/scripts/postinst)、[切换预检](../scripts/synology/native/cutover-native-app.py)、[启动校验与子进程环境](../scripts/synology/native/native-service.py)、[媒体设置](../server/src/modules/audiobookshelf/abs-media.config.ts)和[下载超时](../server/src/config/config.ts)。测试缺省、非法值、恢复启动、升级保留和宿主环境隔离。
+
+合并时保留 [`0189` 重本关联索引](../server/src/db/migrations/0189_index_duplicate_references.sql)及 Drizzle 账本（BO-C43、BO-C44）。迁移目录变更后，平台须按[原位升级检查](SYNOLOGY_PLATFORM_BUILD.md#原位升级的发布检查)重新生成并核验候选包凭证。实测范围见[本轮记录](DATA_PROTECTION_3_13_0_R10109.md)。
+
 ### r10108 DSM 升级保护
 
 - `scripts/synology/native/spk/scripts/preupgrade` 保留历史升级依据，`schema-upgrade-policy.py` 负责核验前后版本、真实迁移历史和执行结果。合并上游时复核 Drizzle 账本格式、包内 Node 与 pg 模块、迁移命令及平台凭证字段。

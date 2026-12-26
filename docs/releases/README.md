@@ -2,6 +2,7 @@
 
 ## 定开源码 Tag
 
+- [3.13.0 r10109](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10109) 修复重本关联保留、番茄旧书名提示权限和群晖原生参数传递。涉及新增索引，见[升级验收与平台说明](../DATA_PROTECTION_3_13_0_R10109.md)。
 - [3.13.0 r10108](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10108) 修复群晖原位升级和重试时误判迁移完成，见[故障与验收记录](../NATIVE_UPGRADE_3_13_0_R10108.md)。
 - [3.13.0 r10107](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10107) 追更管理、音流联调、书源、书库体检和恢复、订阅日报、阅读辅助与听读切换，见[验收记录与平台说明](../SIX_PHASES_3_13_0_R10107.md)。
 - [3.13.0 r10106](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10106) 新增供音流接入的 Audiobookshelf 兼容接口，见[接入与验收记录](../AUDIOBOOKSHELF_3_13_0_R10106.md)。
