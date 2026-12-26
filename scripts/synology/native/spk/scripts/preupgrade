@@ -9,6 +9,8 @@ backup=state/'backups'/datetime.datetime.utcnow().strftime('%Y%m%dT%H%M%S%fZ')
 backup.mkdir(parents=True,mode=0o700)
 for name in ['service.json']:
  if (state/name).exists():shutil.copyfile(state/name,backup/name);(backup/name).chmod(0o600)
+for name in ['upgrade-guard.json', 'schema-upgrade-result.json']:
+ if (state/name).exists():(state/name).replace(backup/name)
 with (state/'upgrade-guard.json').open('w') as target:json.dump({'oldMigrationSha256':meta['applicationMigrationSha256'],'configurationBackup':str(backup)},target)
 (state/'upgrade-guard.json').chmod(0o600)
 PY
