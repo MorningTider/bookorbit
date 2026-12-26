@@ -4,6 +4,7 @@ import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { posix } from 'node:path';
 import { createHash } from 'node:crypto';
 import { load } from 'cheerio';
+import { isGeneratedVolumePage } from './epub-xhtml.utils';
 
 const MAX_XML_BYTES = 1024 * 1024;
 const parser = new XMLParser({ ignoreAttributes: false, processEntities: false });
@@ -101,13 +102,13 @@ async function verifyChapters(paths: string[], read: (path: string, limit: numbe
     $('script,style,[hidden],nav').remove();
     const heading = $('body h1,body h2,body h3').first();
     const title = heading.text().trim();
+    if ((filename === 'aux_00000.xhtml' && title === '简介') || isGeneratedVolumePage(filename, $, title)) continue;
     heading.remove();
     const text = $('body')
       .text()
       .normalize('NFC')
       .replace(/[\s\u200b-\u200d\u2060]/gu, '');
     const illustrated = $('body img[src],body svg,body image,body video').length > 0;
-    if (/^aux_\d+\.xhtml$/.test(filename) && (title === '简介' || (!text && /^第[一二三四五六七八九十百千\d]+[卷部篇]/.test(title)))) continue;
     if (!text && !illustrated) {
       if (expectedChapters == null && title) continue;
       throw new BadGatewayException(`EPUB 第 ${count + 1} 项为空章，未入库`);

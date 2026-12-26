@@ -7,6 +7,8 @@ import sharp from 'sharp';
 import * as unzipper from 'unzipper';
 import type { FollowChapterSnapshot, FollowCatalog } from '@bookorbit/types';
 import { assertSourceEpub } from './validate-source-epub';
+import { appendInlineVolumeToc } from './book-follow-inline-toc';
+import { isGeneratedVolumePage } from '../../common/utils/epub-xhtml.utils';
 import { writeZipArchive, type ZipRewriteEntry } from '../../common/utils/zip-rewrite';
 
 export class FollowBaselineReferenceRequired extends ConflictException {}
@@ -127,13 +129,8 @@ async function readFollowBaseline(
     const body = await epub.read(item.path);
     const $ = load(body.toString('utf8'), { xml: true });
     const title = $('h1,h2,h3').first().text().trim();
-    const onlyHeading = $('body').text().replace(/\s+/g, '') === title.replace(/\s+/g, '');
-    if (
-      /^aux_\d+\.xhtml$/.test(posix.basename(item.path)) &&
-      /^第[一二三四五六七八九十百千\d]+[卷部篇]/.test(title) &&
-      onlyHeading &&
-      !$('body img,body image,body svg').length
-    ) {
+    const filename = posix.basename(item.path);
+    if (isGeneratedVolumePage(filename, $, title)) {
       if (volumes && previous && snapshot.length >= previous.length) {
         if (volumes.has(item.path)) throw new ConflictException('新增卷目录重复');
         volumes.set(item.path, { title, before: snapshot.length });
@@ -142,8 +139,7 @@ async function readFollowBaseline(
     }
     if (
       snapshot.length === 0 &&
-      ((posix.basename(item.path) === 'aux_00000.xhtml' && title === '简介') ||
-        (posix.basename(item.path) === 'table-of-contents.html' && title === '目录'))
+      ((filename === 'aux_00000.xhtml' && title === '简介') || (filename === 'table-of-contents.html' && title === '目录'))
     )
       continue;
     if (!title && snapshot.length === 0 && /(?:cover|title|nav|toc)/i.test(item.path)) continue;
@@ -277,6 +273,10 @@ export async function appendFollowEpub(
     navigationCount++;
     const oldNav = load((await old.read(item.path)).toString('utf8'), { xml: true });
     const newNav = load((await next.read(next.manifest.get(id)!.path)).toString('utf8'), { xml: true });
+    if (appendInlineVolumeToc(item.path, oldNav, newNav, baseline, nextSnapshot, volumes)) {
+      changed.set(item.path, Buffer.from(oldNav.xml()));
+      continue;
+    }
     const selector =
       item.type === 'application/x-dtbncx+xml'
         ? 'navMap'

@@ -8,6 +8,27 @@ export function isRubyAnnotationElement(name: string): boolean {
   return RUBY_ANNOTATION_ELEMENTS.has(name);
 }
 
+export function isGeneratedVolumePage(filename: string, $: CheerioAPI, title: string): boolean {
+  if (!title || !/^aux_\d+\.xhtml$/.test(filename)) return false;
+  const body = $('body');
+  if (body.length !== 1 || body.find('img,image,svg,video,audio').length) return false;
+  if (/^第[一二三四五六七八九十百千\d]+[卷部篇]/.test(title) && body.text().replace(/\s+/g, '') === title.replace(/\s+/g, '')) return true;
+
+  // Tomato 2.4.15 repeats even custom volume names in a single unindented paragraph.
+  if (!/^aux_(?!00000)\d{5}\.xhtml$/.test(filename) || $('head > title').text().trim() !== title) return false;
+  const nodes = body
+    .contents()
+    .toArray()
+    .filter((node) => !('data' in node) || node.data.trim().length > 0);
+  return (
+    nodes.length === 2 &&
+    $(nodes[0]!).is('h1') &&
+    $(nodes[1]!).is('p.no-indent') &&
+    !body.children().children().length &&
+    $(nodes[1]!).text().trim() === title
+  );
+}
+
 export function parseEpubNavigation(xhtml: Buffer, resolveHref: (href: string) => string | undefined): EpubTocItem[] | null {
   const $ = load(xhtml.toString('utf8'), { xml: true });
   const navs = $('body nav');

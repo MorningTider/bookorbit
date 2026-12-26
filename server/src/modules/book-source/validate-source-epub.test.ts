@@ -22,9 +22,50 @@ async function epub(overrides: Record<string, string | null> = {}): Promise<Buff
   return result;
 }
 
+function withSpine(pages: Record<string, string>) {
+  const names = Object.keys(pages);
+  const manifest = names.map((name, i) => `<item id="p${i}" href="${name}"/>`).join('');
+  const spine = names.map((_, i) => `<itemref idref="p${i}"/>`).join('');
+  return epub({
+    'OEBPS/content.opf': `<package><manifest>${manifest}</manifest><spine>${spine}</spine></package>`,
+    ...Object.fromEntries(Object.entries(pages).map(([name, body]) => [`OEBPS/${name}`, body])),
+  });
+}
+
+function divider(title: string, paragraph = `<p class="no-indent">${title}</p>`) {
+  return `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>${title}</title></head><body><h1>${title}</h1>\n${paragraph}\n</body></html>`;
+}
+
 describe('downloaded EPUB validation', () => {
   it('accepts a complete reading order', async () => {
     await expect(assertSourceEpub(await epub())).resolves.toBeUndefined();
+  });
+  it('counts chapters across Tomato volumes even when the same volume number occurs twice', async () => {
+    const book = await withSpine({
+      'aux_00000.xhtml': divider('简介', '<p>作品简介</p>'),
+      'table-of-contents.html': '<body><h1>目录</h1></body>',
+      'aux_00001.xhtml': divider('第一卷 初始', ''),
+      'chapter_00001.xhtml': '<body><h1>第一章</h1><p>正文一</p></body>',
+      'aux_00002.xhtml': divider('第一卷：重逢'),
+      'chapter_00002.xhtml': '<body><h1>第二章</h1><p>正文二</p></body>',
+      'aux_00003.xhtml': divider('尾声 &amp; 后记'),
+      'chapter_00003.xhtml': '<body><h1>第三章</h1><p>正文三</p></body>',
+    });
+    await expect(assertSourceEpub(book, { expectedChapters: 3 })).resolves.toBeUndefined();
+    await expect(assertSourceEpub(book, { expectedChapters: 4 })).rejects.toThrow('目录 4 章，实际 3 章');
+  });
+  it.each([
+    ['chapter_00001.xhtml', divider('第一卷')],
+    ['aux_00001.xhtml', divider('简介', '<p>正文</p>')],
+    ['aux_00001.xhtml', divider('第一卷').replace('<title>第一卷</title>', '<title>第二卷</title>')],
+    ['aux_00001.xhtml', divider('第一卷', '<p>第一卷</p>')],
+    ['aux_00001.xhtml', divider('第一卷', '<p class="no-indent">正文</p>')],
+    ['aux_00001.xhtml', divider('第一卷', '<p class="no-indent">第一卷</p>正文')],
+    ['aux_00001.xhtml', divider('第一卷', '<p class="no-indent">第一卷<img src="page.jpg"/></p>')],
+    ['aux_00001.xhtml', divider('第一卷', '<p class="no-indent">第一卷</p><p>正文</p>')],
+  ])('does not drop a possible chapter as a divider: %s %s', async (name, page) => {
+    const book = await withSpine({ [name]: page, 'chapter_00002.xhtml': '<body>正文</body>' });
+    await expect(assertSourceEpub(book, { expectedChapters: 1 })).rejects.toThrow('目录 1 章，实际 2 章');
   });
   it('rejects empty chapters, mismatched counts and repeated bodies before import', async () => {
     await expect(

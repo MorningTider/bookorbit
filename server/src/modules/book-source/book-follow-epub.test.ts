@@ -34,6 +34,7 @@ async function fixture(
     reordered?: boolean;
     volumeText?: string;
     volumeLink?: { label?: string; before?: number; repeat?: boolean };
+    inlineToc?: string;
     legacyImage?: boolean;
     headings?: string[];
     navTarget?: string;
@@ -81,7 +82,10 @@ async function fixture(
         .replace('</manifest>', '<item id="volume" href="aux_00001.xhtml" media-type="application/xhtml+xml"/></manifest>')
         .replace(spinePoint, '<itemref idref="volume"/>' + spinePoint),
     );
-    entries.push({ name: 'OEBPS/aux_00001.xhtml', source: Buffer.from(`<html><body><h1>第一卷 初始</h1>${options.volumeText ?? ''}</body></html>`) });
+    entries.push({
+      name: 'OEBPS/aux_00001.xhtml',
+      source: Buffer.from(`<html><head><title>第一卷 初始</title></head><body><h1>第一卷 初始</h1>\n${options.volumeText ?? ''}\n</body></html>`),
+    });
     if (options.volumeLink) {
       const { label = '第一卷 初始', before = 103, repeat } = options.volumeLink;
       for (const [name, target, link] of [
@@ -96,6 +100,20 @@ async function fixture(
         entry.source = Buffer.from(entry.source.toString().replace(target, link.repeat(repeat ? 2 : 1) + target));
       }
     }
+  }
+  if (options.inlineToc) {
+    entries[2]!.source = Buffer.from(
+      entries[2]!.source
+        .toString()
+        .replace('</manifest>', '<item id="inline" href="table-of-contents.html" media-type="application/xhtml+xml"/></manifest>')
+        .replace('<spine toc="ncx">', '<spine toc="ncx"><itemref idref="inline"/>'),
+    );
+    entries.push({
+      name: 'OEBPS/table-of-contents.html',
+      source: Buffer.from(
+        `<html xmlns:epub="http://www.idpf.org/2007/ops"><body><h1>目录</h1><nav epub:type="toc" id="inline-toc"><p class="no-indent">目录提示</p>${options.inlineToc}</nav></body></html>`,
+      ),
+    });
   }
   if (options.legacyImage) {
     entries[2]!.source = Buffer.from(opf.replace('</manifest>', '<item id="legacy-image" href="legacy.png" media-type="image/png"/></manifest>'));
@@ -144,10 +162,10 @@ describe('EPUB follow append integrity', () => {
     }
   });
 
-  it('accepts a generated volume page without counting it as a chapter in either navigation format', async () => {
+  it.each(['', '<p class="no-indent">第一卷 初始</p>'])('preserves a generated volume page in both navigation formats: %s', async (volumeText) => {
     const original = await fixture('old.epub', 2);
     const previous = await establishFollowBaseline(original, catalog);
-    const incoming = await fixture('next.epub', 3, { volumeLink: {} });
+    const incoming = await fixture('next.epub', 3, { volumeLink: {}, volumeText });
     const path = join(directory, 'output.epub');
     const snapshot = await appendFollowEpub(original, incoming, path, previous, catalog);
     expect(snapshot.map((c) => c.id)).toEqual(['101', '102', '103']);
@@ -163,11 +181,79 @@ describe('EPUB follow append integrity', () => {
     { volumeLink: { repeat: true } },
     { volumeLink: { before: 102 } },
     { volumeLink: {}, volumeText: '<p>正文</p>' },
+    { volumeLink: {}, volumeText: '<p class="no-indent">第一卷 初始</p><p>正文</p>' },
+    { volumeLink: {}, volumeText: '<p class="no-indent">第一卷 初始</p><img src="page.png"/>' },
   ])('rejects mismatched volume links and pages: %j', async (options) => {
     const original = await fixture('old.epub', 1);
     const incoming = await fixture('bad.epub', 3, options);
     const previous = await establishFollowBaseline(original, catalog);
     await expect(appendFollowEpub(original, incoming, join(directory, 'out.epub'), previous, catalog)).rejects.toThrow('目录');
+  });
+
+  const first = '<li><a href="101.xhtml">第一章</a></li>';
+  const second = '<li><a href="102.xhtml">第二章</a></li>';
+  const third = '<li><a href="103.xhtml">第三章</a></li>';
+  const oldGroup = `<h3>序卷</h3><ol>${first}</ol>`;
+  const newGroup = `<h3>第一卷 初始</h3><ol>${third}</ol>`;
+  const grouped = `<h3>序卷</h3><ol>${first}${second}</ol>${newGroup}`;
+  const volume = { volumeText: '<p class="no-indent">第一卷 初始</p>', volumeLink: {} };
+
+  it('extends the last inline list and adds a new group at the verified volume boundary', async () => {
+    const old = await fixture('old.epub', 1, { inlineToc: oldGroup });
+    const incoming = await fixture('incoming.epub', 3, { ...volume, inlineToc: grouped });
+    const path = join(directory, 'out.epub');
+    const snapshot = await appendFollowEpub(old, incoming, path, await establishFollowBaseline(old, catalog), catalog);
+    expect(await establishFollowBaseline(path, catalog)).toEqual(snapshot);
+    const zip = await unzipper.Open.file(path);
+    const xml = (await zip.files.find((file) => file.path === 'OEBPS/table-of-contents.html')!.buffer()).toString();
+    const $ = load(xml, { xml: true });
+    expect(
+      $('#inline-toc > h3')
+        .toArray()
+        .map((node) => $(node).text()),
+    ).toEqual(['序卷', '第一卷 初始']);
+    expect(
+      $('#inline-toc > ol')
+        .toArray()
+        .map((node) =>
+          $(node)
+            .find('a')
+            .toArray()
+            .map((a) => $(a).attr('href')),
+        ),
+    ).toEqual([['101.xhtml', '102.xhtml'], ['103.xhtml']]);
+  });
+  it('continues a multi-volume book without restarting the last list or renaming old links', async () => {
+    const inlineToc = oldGroup + `<h3>下一卷</h3><ol>${second}</ol>`;
+    const old = await fixture('old.epub', 2, { inlineToc });
+    const incoming = await fixture('incoming.epub', 3, {
+      inlineToc: inlineToc.replace(second, second + third).replace('第一章', '首章'),
+      headings: ['首章'],
+    });
+    const path = join(directory, 'out.epub');
+    const next = { ...catalog, chapters: [{ id: '101', title: '首章' }, ...catalog.chapters.slice(1)] };
+    await appendFollowEpub(old, incoming, path, await establishFollowBaseline(old, catalog), next);
+    const zip = await unzipper.Open.file(path);
+    const xml = (await zip.files.find((file) => file.path === 'OEBPS/table-of-contents.html')!.buffer()).toString();
+    const $ = load(xml, { xml: true });
+    expect(
+      $('#inline-toc > ol')
+        .toArray()
+        .map((node) => $(node).text()),
+    ).toEqual(['第一章', '第二章第三章']);
+  });
+  it.each([
+    grouped.replace('序卷', '新卷名'),
+    grouped.replace('第一卷 初始', '错误卷名'),
+    grouped.replace('102.xhtml', '101.xhtml'),
+    oldGroup + newGroup.replace(third, second + third),
+    `<h3>序卷</h3><ol>${first}${second}${third}</ol>`,
+  ])('rejects invalid inline volume boundaries, names or links: %s', async (inlineToc) => {
+    const old = await fixture('old.epub', 1, { inlineToc: oldGroup });
+    const incoming = await fixture('incoming.epub', 3, { ...volume, inlineToc });
+    await expect(appendFollowEpub(old, incoming, join(directory, 'out.epub'), await establishFollowBaseline(old, catalog), catalog)).rejects.toThrow(
+      '目录',
+    );
   });
 
   it.each(['', ' \t\n', '第三章', '\u200b', '<img src="missing.png"/>', '<img src="style.css"/>'])(
