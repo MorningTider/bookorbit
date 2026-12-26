@@ -45,15 +45,17 @@ export class BookSourceAliasService {
   async find(query: SourceAliasQuery, user: RequestUser): Promise<BookSourceAliasHints> {
     await this.libraries.verifyAccessLevel(user, query.libraryId, 'editor');
     await this.policy.assertEnabled('fanqie');
+    const title = query.title.trim();
+    if (!title) return { hints: [] };
     const started = Date.now();
     this.logger.log(`[book_source.alias] [start] userId=${user.id} libraryId=${query.libraryId} - source alias lookup started`);
     try {
-      const candidates = await this.repository.sourceIdentitiesByTitle(query.libraryId, query.title.trim());
+      const candidates = await this.repository.sourceIdentitiesByTitle(query.libraryId, title, user);
       const hints: BookSourceAliasHint[] = [];
       const signal = AbortSignal.timeout(12000);
       for (const item of candidates) {
         const value = await this.catalog.fetch(item.sourceBookId, signal);
-        if (value.title !== query.title.trim()) hints.push({ sourceBookId: item.sourceBookId, title: value.title });
+        if (value.title !== title) hints.push({ sourceBookId: item.sourceBookId, title: value.title });
       }
       this.logger.log(
         `[book_source.alias] [end] userId=${user.id} libraryId=${query.libraryId} durationMs=${Date.now() - started} matches=${hints.length} - source alias lookup ended`,

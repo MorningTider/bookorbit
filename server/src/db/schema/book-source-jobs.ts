@@ -36,6 +36,12 @@ export const bookSourceJobs = pgTable(
   },
   (t) => [
     index('book_source_jobs_user_id_idx').on(t.userId, t.id),
+    index('book_source_jobs_result_book_idx')
+      .on(t.resultBookId)
+      .where(sql`${t.resultBookId} is not null`),
+    index('book_source_jobs_resolution_book_idx')
+      .on(sql`(${t.importResolution}->>'bookId')`)
+      .where(sql`${t.importResolution}->>'bookId' is not null`),
     index('book_source_jobs_queue_idx').on(t.status, t.id),
     index('book_source_jobs_user_active_idx')
       .on(t.userId)

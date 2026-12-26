@@ -46,6 +46,12 @@ export const uploadSessions = pgTable(
     index('upload_sessions_user_created_idx').on(t.userId, sql`${t.createdAt} desc`),
     index('upload_sessions_status_expires_idx').on(t.status, t.expiresAt),
     index('upload_sessions_target_request_file_idx').on(t.targetRequestFileId),
+    index('upload_sessions_target_book_idx')
+      .on(t.targetBookId)
+      .where(sql`${t.targetBookId} is not null`),
+    index('upload_sessions_result_book_idx')
+      .on(t.resultBookId)
+      .where(sql`${t.resultBookId} is not null`),
     check('upload_sessions_target_kind_chk', sql`${t.targetKind} in ('library', 'existing_book', 'book_dock', 'book_request')`),
     check(
       'upload_sessions_status_chk',

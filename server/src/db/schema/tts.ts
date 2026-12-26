@@ -1,4 +1,4 @@
-import { boolean, integer, jsonb, pgTable, real, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, pgTable, real, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
 
 import { bookFiles, books } from './books';
 import { users } from './auth';
@@ -74,7 +74,7 @@ export const ttsBookPreferences = pgTable(
       .defaultNow()
       .$onUpdateFn(() => new Date()),
   },
-  (t) => [uniqueIndex('tts_book_prefs_user_book_uidx').on(t.userId, t.bookId)],
+  (t) => [uniqueIndex('tts_book_prefs_user_book_uidx').on(t.userId, t.bookId), index('tts_book_prefs_book_idx').on(t.bookId)],
 );
 
 export type TtsBookPreference = typeof ttsBookPreferences.$inferSelect;
@@ -97,7 +97,7 @@ export const ttsReadingPosition = pgTable(
       .defaultNow()
       .$onUpdateFn(() => new Date()),
   },
-  (t) => [uniqueIndex('tts_reading_pos_user_file_uidx').on(t.userId, t.bookFileId)],
+  (t) => [uniqueIndex('tts_reading_pos_user_file_uidx').on(t.userId, t.bookFileId), index('tts_reading_pos_file_idx').on(t.bookFileId)],
 );
 
 export type TtsReadingPosition = typeof ttsReadingPosition.$inferSelect;

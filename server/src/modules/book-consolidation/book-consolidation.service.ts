@@ -185,7 +185,7 @@ export class BookConsolidationService {
   /**
    * For the paths that replace a duplicate with a book taking its place (a book move's "merge"
    * policy, the scanner's repair of a book moved outside BookOrbit). Returns false, changing
-   * nothing, when no reader has data on the duplicate: the caller then deletes it as before. Else
+   * nothing, when the duplicate has no reader data or linked records to preserve. Else
    * the duplicate is consolidated into the kept book, the duplicate's rows at the incoming paths
    * are retired onto the incoming files (freeing those paths), and true is returned; the caller
    * still writes its own file paths.

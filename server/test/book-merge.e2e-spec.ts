@@ -24,6 +24,7 @@ import { BookConsolidationService } from '../src/modules/book-consolidation/book
 import { BookMergeRecoveryService } from '../src/modules/book-merge/book-merge-recovery.service';
 import { ScanGateway } from '../src/modules/scanner/scan.gateway';
 import { UserStatisticsService } from '../src/modules/user-statistics/user-statistics.service';
+import { getActingAdminId } from './e2e/app-harness';
 import { createEpubFixture, createM4bFixture, createPdfFixture, writeFixtureFile } from './e2e/metadata-write/metadata-write-fixture-builder';
 import {
   authHeader,
@@ -47,9 +48,11 @@ const GIB = 1024 ** 3;
 
 describe('Book merge (e2e)', () => {
   let ctx: MetadataWriteE2EContext;
+  let adminId: number;
 
   beforeAll(async () => {
     ctx = await createMetadataWriteE2EContext();
+    adminId = await getActingAdminId(ctx);
   }, SCENARIO_TIMEOUT_MS);
 
   afterAll(async () => {
@@ -63,11 +66,6 @@ describe('Book merge (e2e)', () => {
     } catch {
       return false;
     }
-  }
-
-  async function adminUserId(): Promise<number> {
-    const [row] = await ctx.db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.isSuperuser, true)).limit(1);
-    return row.id;
   }
 
   /** A library with one folder book per entry, scanned. Returns each book's id in order. */
@@ -166,7 +164,7 @@ describe('Book merge (e2e)', () => {
 
       const audio = await locateBookFileByRelPath(ctx, library.libraryId, audioPath);
       const ebook = await locateBookFileByRelPath(ctx, library.libraryId, epubPath);
-      const progress = { userId: await adminUserId(), bookId: audio.bookId, currentFileId: audio.bookFileId, positionSeconds: 2, percentage: 0.4 };
+      const progress = { userId: adminId, bookId: audio.bookId, currentFileId: audio.bookFileId, positionSeconds: 2, percentage: 0.4 };
       await ctx.db.insert(schema.audiobookProgress).values(progress);
       const lockedTitle = 'Locked Dune title';
       await ctx.db
@@ -209,7 +207,6 @@ describe('Book merge (e2e)', () => {
         { folder: 'Dune Scan', file: 'Dune.pdf', kind: 'pdf', title: 'Dune (scan)' },
       ]);
       const [keptId, sourceId] = ids;
-      const adminId = await adminUserId();
       const reader = await createUserAndLogin(ctx, { permissions: [] });
       await grantLibraryAccess(ctx, reader.userId, library.libraryId, 'viewer');
 
@@ -264,7 +261,7 @@ describe('Book merge (e2e)', () => {
         bookId,
         status: 'choose',
       });
-      const [keptImport, , movedImport] = await ctx.db
+      const [keptImport, duplicateImport, movedImport] = await ctx.db
         .insert(schema.storyGuideImports)
         .values([guideFile(keptId, 'both'), guideFile(sourceId, 'both'), guideFile(sourceId, 'source')])
         .returning({ id: schema.storyGuideImports.id });
@@ -312,10 +309,14 @@ describe('Book merge (e2e)', () => {
         [keptOnly]: { name: 'Stilgar' },
       });
       expect(corrections.every((row) => row.revision > highestBefore)).toBe(true);
-      const imports = await ctx.db.select().from(schema.storyGuideImports).where(eq(schema.storyGuideImports.userId, adminId));
-      expect(imports.map((row) => [row.id, row.bookId])).toEqual([
-        [keptImport.id, keptId],
-        [movedImport.id, keptId],
+      const imports = await ctx.db
+        .select({ id: schema.storyGuideImports.id, bookId: schema.storyGuideImports.bookId, userId: schema.storyGuideImports.userId })
+        .from(schema.storyGuideImports)
+        .where(inArray(schema.storyGuideImports.id, [keptImport.id, duplicateImport.id, movedImport.id]))
+        .orderBy(schema.storyGuideImports.id);
+      expect(imports).toEqual([
+        { id: keptImport.id, bookId: keptId, userId: adminId },
+        { id: movedImport.id, bookId: keptId, userId: adminId },
       ]);
       const shelved = await ctx.db.select().from(schema.collectionBooks).where(eq(schema.collectionBooks.collectionId, shelf.id));
       expect(shelved.map((row) => row.bookId)).toEqual([keptId]);
@@ -419,7 +420,7 @@ describe('Book merge (e2e)', () => {
         { folder: '', file: 'Kindred Scan.pdf', kind: 'pdf', title: 'Kindred (scan)' },
       ]);
       const [keptId, sourceId] = ids;
-      await ctx.db.insert(schema.userBookStatus).values({ userId: await adminUserId(), bookId: sourceId, status: 'read', source: 'manual' });
+      await ctx.db.insert(schema.userBookStatus).values({ userId: adminId, bookId: sourceId, status: 'read', source: 'manual' });
 
       const { preview: previewed, job } = await previewAndMerge(ctx.adminToken, { targetBookId: keptId, sourceBookIds: [sourceId] });
       expect(previewed.destinationCandidates).toEqual([]);
@@ -452,7 +453,6 @@ describe('Book merge (e2e)', () => {
         { folder: 'Emma Other', file: 'Emma.epub', kind: 'epub', title: 'Emma (other edition)' },
       ]);
       const [keptId, sourceId] = ids;
-      const adminId = await adminUserId();
       await ctx.db.insert(schema.readingAttempts).values([
         { userId: adminId, bookId: keptId, startedOn: '2024-03-01', origin: 'manual' },
         { userId: adminId, bookId: sourceId, startedOn: '2024-01-15', origin: 'manual' },
@@ -993,7 +993,6 @@ describe('Book merge (e2e)', () => {
         { folder: 'Beowulf Audio', file: 'Beowulf.pdf', kind: 'pdf', title: 'Beowulf read aloud' },
       ]);
       const [keptId, sourceId] = ids;
-      const adminId = await adminUserId();
       const [sourceBook] = await ctx.db.select().from(schema.books).where(eq(schema.books.id, sourceId));
 
       // The source owns the audio: a track row is enough for the rules, which read rows, not disks.
@@ -1193,7 +1192,6 @@ describe('Book merge (e2e)', () => {
         { folder: 'Emma Scan', file: 'Emma.pdf', kind: 'pdf', title: 'Emma (scan)' },
       ]);
       const [keptId, sourceId] = ids;
-      const adminId = await adminUserId();
       const [pdf] = await ctx.db.select().from(schema.bookFiles).where(eq(schema.bookFiles.bookId, sourceId));
       const at = (iso: string) => new Date(iso);
       const pageRow = (bookId: number, pageIndex: number, title: string, updatedAt: Date, deletedAt: Date | null = null) => ({
@@ -1253,7 +1251,6 @@ describe('Book merge (e2e)', () => {
     async () => {
       const { library, ids } = await libraryWithBooks([{ folder: 'Persuasion', file: 'Persuasion.epub', kind: 'epub', title: 'Persuasion' }]);
       const [bookId] = ids;
-      const adminId = await adminUserId();
       const other = await createUserAndLogin(ctx, { permissions: [] });
       await grantLibraryAccess(ctx, other.userId, library.libraryId, 'viewer');
       const [book] = await ctx.db.select().from(schema.books).where(eq(schema.books.id, bookId));

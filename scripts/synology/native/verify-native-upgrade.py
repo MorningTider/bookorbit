@@ -14,6 +14,9 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 NODE = """#!/bin/sh
 set -eu
+test "$ABS_PUBLIC_BASE_PATH" = /proxy/api/v1/abs
+test "$ABS_TRANSCODE_ENABLED" = yes
+test "$BOOK_SOURCE_DOWNLOAD_TIMEOUT_MS" = 720000
 for arg in "$@"; do
     if [ "$arg" = "-e" ]; then
         echo read >> "$APP_DATA_PATH/node.calls"
@@ -69,6 +72,8 @@ def verify(parent, output):
             'environment': {
                 'DATABASE_URL': 'postgres://unused:unused@127.0.0.1:5433/bookorbit_spk_pathcheck_upgrade',
                 'JWT_SECRET': 'j' * 40, 'SETUP_BOOTSTRAP_TOKEN': 's' * 40,
+                'ABS_PUBLIC_BASE_PATH': '/proxy/api/v1/abs', 'ABS_TRANSCODE_ENABLED': 'yes',
+                'BOOK_SOURCE_DOWNLOAD_TIMEOUT_MS': '720000',
             },
         }
         original = json.dumps(config).encode()

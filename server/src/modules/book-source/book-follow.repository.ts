@@ -2,6 +2,8 @@ import { ConflictException, Inject, Injectable, NotFoundException } from '@nestj
 import { followReviewDetail } from '@bookorbit/types';
 import { and, desc, eq, inArray, notExists, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { RequestUser } from '../../common/types/request-user';
+import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 import { DB } from '../../db/db.module';
 import * as schema from '../../db/schema';
 import {
@@ -53,7 +55,7 @@ export class BookFollowRepository {
       .limit(10);
   }
 
-  async sourceIdentitiesByTitle(libraryId: number, title: string) {
+  async sourceIdentitiesByTitle(libraryId: number, title: string, user: RequestUser) {
     return this.db
       .selectDistinct({ sourceBookId: bookImportIdentities.providerBookId })
       .from(bookImportIdentities)
@@ -61,11 +63,17 @@ export class BookFollowRepository {
       .innerJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
       .leftJoin(
         bookSerialization,
-        and(eq(bookSerialization.bookId, books.id), eq(bookSerialization.sourceBookId, bookImportIdentities.providerBookId)),
+        and(
+          eq(bookSerialization.bookId, books.id),
+          eq(bookSerialization.provider, bookImportIdentities.provider),
+          eq(bookSerialization.sourceBookId, bookImportIdentities.providerBookId),
+        ),
       )
       .where(
         and(
           eq(books.libraryId, libraryId),
+          eq(books.status, 'present'),
+          ...(!user.isSuperuser ? buildContentFilterClauses(user.contentFilters, this.db) : []),
           or(eq(bookMetadata.title, title), sql`${bookSerialization.aliases} ? ${title}`),
           eq(bookImportIdentities.provider, 'fanqie'),
         ),

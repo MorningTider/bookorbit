@@ -2,6 +2,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -19,6 +20,73 @@ class ServicePolicyTests(unittest.TestCase):
     def save(self):
         path=self.state/'service.json';path.write_text(json.dumps(self.config));path.chmod(0o600)
     def test_private_configuration(self):self.assertEqual(m.configuration(self.state)['port'],18185)
+
+    def test_optional_settings_use_server_defaults_and_ignore_host_environment(self):
+        host = {'ABS_PUBLIC_BASE_PATH': '/host', 'ABS_TRANSCODE_ENABLED': '1', 'BOOK_SOURCE_DOWNLOAD_TIMEOUT_MS': '9'}
+        with patch.dict(os.environ, host):
+            env = m.environment(self.state, self.state, m.configuration(self.state))
+        self.assertFalse(host.keys() & env.keys())
+
+    def test_postinst_example_shows_disabled_transcoding_and_default_timeout(self):
+        script = pathlib.Path(__file__).with_name('spk') / 'scripts/postinst'
+        subprocess.run(['/bin/sh', str(script)], env={'SYNOPKG_PKGVAR': str(self.state)}, check=True, capture_output=True)
+        settings = json.loads((self.state / 'service.example.json').read_text())['environment']
+        self.assertEqual(settings['ABS_PUBLIC_BASE_PATH'], '')
+        self.assertEqual(settings['ABS_TRANSCODE_ENABLED'], 'false')
+        self.assertEqual(settings['BOOK_SOURCE_DOWNLOAD_TIMEOUT_MS'], '600000')
+
+    def test_supervisor_passes_only_configured_options_to_the_application(self):
+        root = self.production_root()
+        options = {'ABS_PUBLIC_BASE_PATH': '/proxy/api/v1/abs', 'ABS_TRANSCODE_ENABLED': 'yes', 'BOOK_SOURCE_DOWNLOAD_TIMEOUT_MS': '720000'}
+        self.config['environment'].update(options)
+        self.save()
+        (root / 'app').mkdir()
+        (root / 'bin').mkdir()
+        node = root / 'bin/node'
+        node.write_text("""#!/bin/sh
+set -eu
+test "$2" = dist/main.js
+printf '%s\\n' "$ABS_PUBLIC_BASE_PATH" "$ABS_TRANSCODE_ENABLED" "$BOOK_SOURCE_DOWNLOAD_TIMEOUT_MS" \\
+    "$FFMPEG_PATH" "$FFPROBE_PATH" > "$APP_DATA_PATH/observed"
+""")
+        node.chmod(0o755)
+        with patch.object(m.signal, 'signal'), patch.object(m, 'ticks', return_value='0'), \
+                patch.object(m, 'child_setup', lambda _: None), patch.object(m.time, 'sleep', lambda _: None):
+            m.supervise(root, self.state)
+        observed = (self.state / 'data/observed').read_text().splitlines()
+        self.assertEqual(observed, [*options.values(), str(root / 'bin/ffmpeg'), str(root / 'bin/ffprobe')])
+
+    def test_media_and_download_settings_accept_supported_values(self):
+        values = {
+            'ABS_PUBLIC_BASE_PATH': ['', '/', '/books/api/v1/abs/', ' /a-b/0._~/// '],
+            'ABS_TRANSCODE_ENABLED': ['1', 'TRUE', 'yes', ' On ', '0', 'false', 'No', 'off'],
+            'BOOK_SOURCE_DOWNLOAD_TIMEOUT_MS': ['1', '600000', '3600000'],
+        }
+        for key, cases in values.items():
+            for value in cases:
+                with self.subTest(key=key, value=value):
+                    self.config['environment'][key] = value
+                    self.save()
+                    self.assertEqual(m.configuration(self.state)['environment'][key], value)
+
+    def test_invalid_media_and_download_settings_are_rejected(self):
+        values = {
+            'ABS_PUBLIC_BASE_PATH': ['https://example.org', '//example.org', 'books', '/a//b', '/./b', '/a/../b',
+                                     '/%2e%2e', '/a?b', '/a#b', '/a b', '/a\\b', '/a\x00b', None],
+            'ABS_TRANSCODE_ENABLED': ['', 'enabled', '2', 'true false', True],
+            'BOOK_SOURCE_DOWNLOAD_TIMEOUT_MS': ['', '0', '-1', '1.5', '1e3', '3600001', '600ms', '１２', 1000],
+            'FFMPEG_PATH': ['/tmp/override'],
+            'FFPROBE_PATH': ['/tmp/override'],
+        }
+        for key, cases in values.items():
+            for value in cases:
+                with self.subTest(key=key, value=value):
+                    self.config['environment'][key] = value
+                    self.save()
+                    with self.assertRaises(ValueError):
+                        m.configuration(self.state)
+                    del self.config['environment'][key]
+
     def test_ai_key_is_private_and_survives_restart(self):
         first=m.environment(pathlib.Path('/candidate'),self.state,m.configuration(self.state))['AI_ENCRYPTION_KEY']
         second=m.environment(pathlib.Path('/candidate'),self.state,m.configuration(self.state))['AI_ENCRYPTION_KEY']

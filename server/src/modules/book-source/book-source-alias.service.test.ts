@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { DB } from '../../db/db.module';
+import * as schema from '../../db/schema';
 import { BookSourceAliasService } from './book-source-alias.service';
 import { BookFollowRepository } from './book-follow.repository';
 import { LibraryService } from '../library/library.service';
@@ -43,8 +46,28 @@ describe('source alias hints', () => {
   it('uses only original identities in the accessible destination library', async () => {
     expect(await service.find({ libraryId: 5, title: ' 旧书名 ' }, user)).toEqual({ hints: [{ sourceBookId: '1234567890123456', title: '新书名' }] });
     expect(libraries.verifyAccessLevel).toHaveBeenCalledExactlyOnceWith(user, 5, 'editor');
-    expect(repository.sourceIdentitiesByTitle).toHaveBeenCalledExactlyOnceWith(5, '旧书名');
+    expect(repository.sourceIdentitiesByTitle).toHaveBeenCalledExactlyOnceWith(5, '旧书名', user);
     expect(catalog.fetch).toHaveBeenCalledWith('1234567890123456', expect.any(AbortSignal));
+  });
+  it('filters title and alias candidates in the database before consulting the source', async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    const db = drizzle({ client: { query } as never, schema });
+    const module = await Test.createTestingModule({ providers: [BookFollowRepository, { provide: DB, useValue: db }] }).compile();
+    const identities = module.get(BookFollowRepository);
+    repository.sourceIdentitiesByTitle.mockImplementation(identities.sourceIdentitiesByTitle.bind(identities));
+    const reader = {
+      ...user,
+      isSuperuser: false,
+      contentFilters: { includeTagIds: [11], includeGenreIds: [12], excludeTagIds: [13], excludeGenreIds: [14], exemptRequestsFromUserId: user.id },
+    };
+    expect(await service.find({ libraryId: 5, title: '旧书名' }, reader)).toEqual({ hints: [] });
+    expect(catalog.fetch).not.toHaveBeenCalled();
+    expect(query).toHaveBeenCalledOnce();
+    const [{ text }, params] = query.mock.calls[0] as [{ text: string }, unknown[]];
+    expect(text).toContain('not exists (select 1 from "book_tags"');
+    expect(text).toContain('not exists (select 1 from "book_genres"');
+    expect(text).toContain('"book_request_subscribers"');
+    expect(params).toEqual(expect.arrayContaining(['present', 5, 11, 12, 13, 14, user.id]));
   });
   it('does not leak hints from inaccessible libraries or disabled providers', async () => {
     libraries.verifyAccessLevel.mockRejectedValueOnce(new Error('Forbidden'));
@@ -57,6 +80,12 @@ describe('source alias hints', () => {
   it('does not guess identities when there is no saved provenance', async () => {
     repository.sourceIdentitiesByTitle.mockResolvedValue([]);
     expect(await service.find({ libraryId: 5, title: '相似书名' }, user)).toEqual({ hints: [] });
+    expect(catalog.fetch).not.toHaveBeenCalled();
+  });
+  it('does not look up blank titles after checking access', async () => {
+    await expect(service.find({ libraryId: 5, title: '   ' }, user)).resolves.toEqual({ hints: [] });
+    expect(libraries.verifyAccessLevel).toHaveBeenCalledExactlyOnceWith(user, 5, 'editor');
+    expect(repository.sourceIdentitiesByTitle).not.toHaveBeenCalled();
     expect(catalog.fetch).not.toHaveBeenCalled();
   });
 });

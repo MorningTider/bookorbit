@@ -1,1 +1,6 @@
 src/metadata.ts
+dist/
+coverage/
+# Keep vendored checksums and archived migration fingerprints stable.
+vendor/foliate/
+src/db/migrations/meta/*_snapshot.json

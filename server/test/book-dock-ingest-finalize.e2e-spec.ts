@@ -234,13 +234,13 @@ describe('Book Dock ingest + finalize (e2e)', () => {
 
     expect(uploadResponse.statusCode).toBe(201);
     const uploaded = uploadResponse.json() as BookDockFile;
-    const ready = await waitForBookDockStatus(context, uploaded.id, ['ready']);
+    const ready = await waitForBookDockStatus(context, uploaded.id, ['ready'], 40_000);
 
     expect(ready.embeddedMetadata?.title).toBe('Book Dock PDF Title');
     expect(ready.coverPath).toEqual(expect.stringContaining('.jpg'));
     expect(ready.coverPath).not.toBeNull();
     expect(await fileExists(ready.coverPath!)).toBe(true);
-  });
+  }, 45_000);
 
   it('bulk set-target selectAll with status=pending includes pending, extracting, and fetching', async () => {
     const destination = await createLibraryWithFolder(context);

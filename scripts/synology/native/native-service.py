@@ -18,7 +18,31 @@ import urllib.request
 
 STARTUP_TIMEOUT_SECONDS = 600
 
-ALLOWED = set('DATABASE_URL JWT_SECRET JWT_EXPIRES_IN JWT_REFRESH_EXPIRES_IN SETUP_BOOTSTRAP_TOKEN PODCAST_ENCRYPTION_KEY BOOK_REQUEST_ENCRYPTION_KEY EMAIL_ENCRYPTION_KEY MIGRATION_ENCRYPTION_KEY AI_ENCRYPTION_KEY DISABLE_LOCAL_AUTH APP_URL CLIENT_URL TZ LOG_LEVEL BOOK_DOCK_PATH LIBRARY_BROWSE_ROOT COVER_SLOTS_BACKFILL_MODE'.split())
+ALLOWED = {
+    'DATABASE_URL', 'JWT_SECRET', 'JWT_EXPIRES_IN', 'JWT_REFRESH_EXPIRES_IN', 'SETUP_BOOTSTRAP_TOKEN',
+    'PODCAST_ENCRYPTION_KEY', 'BOOK_REQUEST_ENCRYPTION_KEY', 'EMAIL_ENCRYPTION_KEY', 'MIGRATION_ENCRYPTION_KEY',
+    'AI_ENCRYPTION_KEY', 'DISABLE_LOCAL_AUTH', 'APP_URL', 'CLIENT_URL', 'TZ', 'LOG_LEVEL', 'BOOK_DOCK_PATH',
+    'LIBRARY_BROWSE_ROOT', 'COVER_SLOTS_BACKFILL_MODE', 'ABS_PUBLIC_BASE_PATH', 'ABS_TRANSCODE_ENABLED',
+    'BOOK_SOURCE_DOWNLOAD_TIMEOUT_MS',
+}
+
+
+def validate_environment(environment):
+    if not isinstance(environment, dict) or not {'DATABASE_URL', 'JWT_SECRET', 'SETUP_BOOTSTRAP_TOKEN'} <= environment.keys():
+        raise ValueError('Database and authentication configuration required')
+    for key, item in environment.items():
+        if key not in ALLOWED or not isinstance(item, str) or '\x00' in item:
+            raise ValueError('Unsupported service environment entry')
+    path = environment.get('ABS_PUBLIC_BASE_PATH', '').strip().rstrip('/')
+    if path and (not re.fullmatch(r'(?:/[A-Za-z0-9_.~-]+)+', path) or any(part in ('.', '..') for part in path.split('/'))):
+        raise ValueError('ABS_PUBLIC_BASE_PATH must be a local URL path')
+    if 'ABS_TRANSCODE_ENABLED' in environment:
+        if environment['ABS_TRANSCODE_ENABLED'].strip().lower() not in ('true', '1', 'yes', 'on', 'false', '0', 'no', 'off'):
+            raise ValueError('ABS_TRANSCODE_ENABLED must be a boolean string')
+    if 'BOOK_SOURCE_DOWNLOAD_TIMEOUT_MS' in environment:
+        timeout = environment['BOOK_SOURCE_DOWNLOAD_TIMEOUT_MS'].strip()
+        if not re.fullmatch(r'[0-9]+', timeout) or not 1 <= int(timeout) <= 3_600_000:
+            raise ValueError('BOOK_SOURCE_DOWNLOAD_TIMEOUT_MS must be an integer from 1 to 3600000')
 
 
 def configuration(state, root=None):
@@ -37,11 +61,7 @@ def configuration(state, root=None):
     if isinstance(port, bool) or not isinstance(port, int) or not 1024 < port < 65536:
         raise ValueError('An unprivileged TCP port is required')
     environment = value.get('environment', {})
-    if not isinstance(environment, dict) or not {'DATABASE_URL', 'JWT_SECRET', 'SETUP_BOOTSTRAP_TOKEN'} <= environment.keys():
-        raise ValueError('Database and authentication configuration required')
-    for key, item in environment.items():
-        if key not in ALLOWED or not isinstance(item, str) or '\x00' in item:
-            raise ValueError('Unsupported service environment entry')
+    validate_environment(environment)
     url = urllib.parse.urlsplit(environment['DATABASE_URL'])
     portable = production and value.get('installationProfile') == 'configured'
     if portable and not json.loads((root/'acceptance-build.json').read_text()).get('generalInstallationEnabled'):
@@ -145,6 +165,8 @@ def ai_encryption_key(state, configured=None):
 
 
 def environment(root, state, config):
+    # An interrupted installation resumes from a checkpoint before service.json exists.
+    validate_environment(config['environment'])
     home = state / 'home';home.mkdir(exist_ok=True, mode=0o700)
     data = state / 'data';data.mkdir(exist_ok=True, mode=0o700)
     temporary = state / 'tmp';temporary.mkdir(exist_ok=True, mode=0o700)

@@ -50,6 +50,12 @@ export const bookImportReviews = pgTable(
   },
   (t) => [
     index('book_import_reviews_owner_idx').on(t.userId, t.id),
+    index('book_import_reviews_destination_book_idx')
+      .on(t.destinationBookId)
+      .where(sql`${t.destinationBookId} is not null`),
+    index('book_import_reviews_result_book_idx')
+      .on(t.resultBookId)
+      .where(sql`${t.resultBookId} is not null`),
     index('book_import_reviews_expiry_idx').on(t.status, t.expiresAt),
     index('book_import_reviews_pending_idx')
       .on(t.userId, t.createdAt)

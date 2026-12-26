@@ -123,6 +123,12 @@ export interface E2EContext {
   isolatedAppData: { path: string; previous: string | undefined } | null;
 }
 
+export async function getActingAdminId(ctx: Pick<E2EContext, 'app' | 'adminToken'>): Promise<number> {
+  const me = await ctx.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: { authorization: `Bearer ${ctx.adminToken}` } });
+  expect(me.statusCode).toBe(200);
+  return me.json<{ id: number }>().id;
+}
+
 /**
  * Scans write and prune covers under APP_DATA_PATH, which `.env` points at the developer's own
  * data folder. Suites that scan and do not set their own path pass `isolateAppData`. Suites that

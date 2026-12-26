@@ -26,6 +26,18 @@ class NativeCutoverPolicy(unittest.TestCase):
     def test_missing_encryption_key_rejected(self):
         source=self.source();source['Config']['Env']=[x for x in source['Config']['Env'] if not x.startswith('EMAIL_ENCRYPTION_KEY=')]
         with self.assertRaisesRegex(ValueError,'encryption'):m.source_info(source)
+    def test_media_and_download_settings_survive_cutover(self):
+        source = self.source()
+        options = {'ABS_PUBLIC_BASE_PATH': '/proxy/abs', 'ABS_TRANSCODE_ENABLED': '1', 'BOOK_SOURCE_DOWNLOAD_TIMEOUT_MS': '900000'}
+        source['Config']['Env'].extend(f'{key}={value}' for key, value in options.items())
+        copied = m.copied_environment(m.source_info(source), 'bookorbit_prod_new', 'role', 'synthetic')
+        self.assertEqual({key: copied[key] for key in options}, options)
+    def test_invalid_options_stop_cutover_during_preflight(self):
+        for value in ('ABS_PUBLIC_BASE_PATH=/../api', 'ABS_TRANSCODE_ENABLED=maybe', 'BOOK_SOURCE_DOWNLOAD_TIMEOUT_MS=0'):
+            source = self.source()
+            source['Config']['Env'].append(value)
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                m.source_info(source)
     def test_auth_preserved_but_database_and_paths_replaced(self):
         original=m.source_info(self.source());original.update(LIBRARY_BROWSE_ROOT='/books/ebook',NODE_OPTIONS='untrusted')
         new=m.copied_environment(original,'bookorbit_prod_new','role','a@b:c')

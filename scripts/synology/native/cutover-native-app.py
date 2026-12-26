@@ -53,6 +53,7 @@ def source_info(source):
     if actual!=expected or len(source['Mounts'])!=3:raise ValueError('Unexpected production mounts')
     for key in ['JWT_SECRET','SETUP_BOOTSTRAP_TOKEN','PODCAST_ENCRYPTION_KEY','BOOK_REQUEST_ENCRYPTION_KEY','EMAIL_ENCRYPTION_KEY','MIGRATION_ENCRYPTION_KEY']:
         if not env.get(key):raise ValueError('Missing production authentication or encryption configuration')
+    service.validate_environment({key: value for key, value in env.items() if key in service.ALLOWED})
     return env
 
 

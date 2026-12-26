@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createE2EContext, closeE2EContext, seedLibrary, type E2EContext } from './e2e/app-harness';
+import { createE2EContext, closeE2EContext, getActingAdminId, seedLibrary, type E2EContext } from './e2e/app-harness';
 import { AuthService } from '../src/modules/auth/auth.service';
 import { UploadService } from '../src/modules/upload/upload.service';
 import { ImportReviewRequiredException } from '../src/modules/import-review/import-review.service';
@@ -24,8 +24,7 @@ describe('duplicate import decisions on PostgreSQL', { timeout: 120000 }, () => 
       throw new Error('Dedicated local E2E database required');
     root = await mkdtemp(join(tmpdir(), 'bookorbit-import-e2e-'));
     ctx = await createE2EContext({ isolateAppData: true, multipart: true });
-    const [admin] = await ctx.db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.username, 'scanner-e2e-admin'));
-    user = (await ctx.app.get(AuthService).findActingUser(admin.id))!;
+    user = (await ctx.app.get(AuthService).findActingUser(await getActingAdminId(ctx)))!;
   });
   afterAll(async () => {
     if (ctx) {

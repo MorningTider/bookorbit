@@ -21,16 +21,45 @@
  *   - Editor access enforcement on both source and target
  */
 
-import { randomUUID } from 'crypto';
-import { access, copyFile } from 'fs/promises';
+import { createHash, randomUUID } from 'crypto';
+import { access, copyFile, readFile, unlink } from 'fs/promises';
 import { join } from 'path';
 
 import { and, eq, inArray } from 'drizzle-orm';
 
-import type { BookMovePreviewResult, BookMoveProgressEvent, BookMoveSummary } from '@bookorbit/types';
+import type {
+  BookComment,
+  BookCommentPage,
+  BookMovePreviewResult,
+  BookMoveProgressEvent,
+  BookMoveSummary,
+  CreateBookComment,
+} from '@bookorbit/types';
 import { Permission } from '@bookorbit/types';
 
-import { annotations, bookFiles, bookMerges, bookMoveJobs, books, collectionBooks, collections, libraries, userBookStatus } from '../src/db/schema';
+import {
+  annotations,
+  bookFiles,
+  bookImportIdentities,
+  bookImportReviews,
+  bookLinkGroups,
+  bookLinks,
+  bookMerges,
+  bookMoveJobs,
+  books,
+  bookSourceJobs,
+  collectionBooks,
+  collections,
+  libraries,
+  readerPreferences,
+  ttsBookPreferences,
+  ttsReadingPosition,
+  uploadSessions,
+  userBookReadAloudSyncSettings,
+  userBookStatus,
+} from '../src/db/schema';
+import { FileEventProcessorService } from '../src/modules/scanner/file-event-processor.service';
+import { getActingAdminId } from './e2e/app-harness';
 import { createEpubFixture, createM4bFixture, createPdfFixture } from './e2e/metadata-write/metadata-write-fixture-builder';
 import {
   authHeader,
@@ -50,9 +79,11 @@ const SCENARIO_TIMEOUT_MS = 120_000;
 
 describe('Cross-library book move (e2e)', () => {
   let ctx: MetadataWriteE2EContext;
+  let adminId: number;
 
   beforeAll(async () => {
     ctx = await createMetadataWriteE2EContext();
+    adminId = await getActingAdminId(ctx);
   }, SCENARIO_TIMEOUT_MS);
 
   afterAll(async () => {
@@ -118,16 +149,17 @@ describe('Cross-library book move (e2e)', () => {
     source: CreatedLibrary,
     target: CreatedLibrary,
     title: string,
+    incomingName = 'incoming.epub',
   ): Promise<{ existing: LocatedBookFile; incoming: LocatedBookFile }> {
     const existingPath = await createEpubFixture(target.folderPath, 'existing.epub', { title, uid: title });
-    await copyFile(existingPath, join(source.folderPath, 'incoming.epub'));
+    await copyFile(existingPath, join(source.folderPath, incomingName));
 
     await triggerAndWaitForLibraryScan(ctx, target.libraryId);
     await triggerAndWaitForLibraryScan(ctx, source.libraryId);
 
     return {
       existing: await locateBookFileByRelPath(ctx, target.libraryId, 'existing.epub'),
-      incoming: await locateBookFileByRelPath(ctx, source.libraryId, 'incoming.epub'),
+      incoming: await locateBookFileByRelPath(ctx, source.libraryId, incomingName),
     };
   }
 
@@ -846,6 +878,310 @@ describe('Cross-library book move (e2e)', () => {
 
         // The done frame is last.
         expect('done' in events[events.length - 1]).toBe(true);
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+  });
+
+  describe.each(['HTTP move', 'scanner unlink'] as const)('duplicate absorption through %s', (entry) => {
+    async function prepareDuplicate() {
+      const src = await createSource();
+      const dst = await createTarget();
+      const title = `Duplicate ${randomUUID()}`;
+      const scanner = entry === 'scanner unlink';
+      const { existing, incoming } = await seedIdenticalPair(src, dst, title, scanner ? 'existing.epub' : 'incoming.epub');
+      const owner = { userId: adminId, libraryId: dst.libraryId, folderId: dst.libraryFolderId };
+
+      async function absorb() {
+        if (scanner) {
+          await unlink(incoming.absolutePath);
+          const event = await ctx.app.get(FileEventProcessorService).handleUnlink(incoming.absolutePath, src.libraryId);
+          expect(event).toEqual({
+            type: 'book-transferred',
+            fromLibraryId: src.libraryId,
+            toLibraryId: dst.libraryId,
+            bookIds: [incoming.bookId],
+          });
+        } else {
+          const summary = await moveAndSummarize({
+            selection: { bookIds: [incoming.bookId] },
+            targetLibraryId: dst.libraryId,
+            targetFolderId: dst.libraryFolderId,
+            collisionPolicy: 'merge',
+          });
+          expect(summary).toMatchObject({ merged: 1, failed: 0 });
+        }
+        expect(await readBookRow(existing.bookId)).toBeNull();
+        expect(await readBookRow(incoming.bookId)).toMatchObject({
+          libraryId: dst.libraryId,
+          libraryFolderId: dst.libraryFolderId,
+          status: 'present',
+        });
+      }
+
+      // An unlink reuses the exact destination path, so the scanner retires the copy.
+      // The HTTP move keeps both files on distinct paths when it absorbs reader data.
+      const retainedFileId = scanner ? incoming.bookFileId : existing.bookFileId;
+      return { existing, incoming, owner, title, retainedFileId, absorb };
+    }
+
+    it(
+      'keeps a paragraph discussion and its reply readable by the surviving file anchor when they are the only data',
+      async () => {
+        const { existing, incoming, retainedFileId, absorb } = await prepareDuplicate();
+        const headers = authHeader(ctx.adminToken);
+        const cfi = 'epubcfi(/6/2!/4/2/1:0)';
+        async function postComment(payload: CreateBookComment) {
+          const response = await ctx.app.inject({ method: 'POST', url: `/api/v1/books/${existing.bookId}/comments`, headers, payload });
+          expect(response.statusCode, response.body).toBe(201);
+          return response.json<BookComment>();
+        }
+        const root = await postComment({
+          clientId: randomUUID(),
+          scope: 'paragraph',
+          bookFileId: existing.bookFileId,
+          cfi,
+          chapterHref: 'chapter.xhtml',
+          quote: 'Opening paragraph',
+          body: 'Discussion on the duplicate',
+        });
+        const reply = await postComment({ clientId: randomUUID(), parentId: root.id, body: 'Reply on the duplicate' });
+
+        await absorb();
+
+        const query = new URLSearchParams({ bookFileId: String(retainedFileId), scope: 'paragraph', cfi });
+        const url = `/api/v1/books/${incoming.bookId}/comments?${query}`;
+        const page = await ctx.app.inject({ method: 'GET', url, headers });
+        expect(page.statusCode, page.body).toBe(200);
+        const surviving = {
+          bookId: incoming.bookId,
+          bookFileId: retainedFileId,
+          scope: 'paragraph',
+          chapterHref: root.chapterHref,
+          quote: root.quote,
+          cfi,
+        };
+        expect(page.json<BookCommentPage>().items).toMatchObject([
+          { ...surviving, id: root.id, userId: root.userId, body: root.body, threadId: null, parentId: null },
+        ]);
+        const thread = await ctx.app.inject({ method: 'GET', url: `${url}&threadId=${root.id}`, headers });
+        expect(thread.statusCode, thread.body).toBe(200);
+        expect(thread.json<BookCommentPage>().items).toMatchObject([
+          { ...surviving, id: reply.id, userId: reply.userId, body: reply.body, threadId: root.id, parentId: root.id },
+        ]);
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it(
+      'keeps a source identity even without any reading history or download job',
+      async () => {
+        const { existing, incoming, title, absorb } = await prepareDuplicate();
+        const identity = { provider: 'fanqie', providerBookId: String(existing.bookId), originalTitle: title, originalAuthors: ['Fixture author'] };
+        await ctx.db.insert(bookImportIdentities).values({ ...identity, bookId: existing.bookId });
+
+        await absorb();
+
+        const identities = await ctx.db.select().from(bookImportIdentities).where(eq(bookImportIdentities.bookId, incoming.bookId));
+        expect(identities).toContainEqual(expect.objectContaining(identity));
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it.each(['destinationBookId', 'resultBookId'] as const)(
+      'retargets an import review linked only by %s',
+      async (field) => {
+        const { existing, incoming, owner, title, absorb } = await prepareDuplicate();
+        const id = randomUUID();
+        const status = field === 'destinationBookId' ? 'pending' : 'completed';
+        await ctx.db.insert(bookImportReviews).values({
+          id,
+          ...owner,
+          [field]: existing.bookId,
+          filename: 'existing.epub',
+          stagingPath: join(ctx.fixture.rootPath, id, 'existing.epub'),
+          format: 'epub',
+          sizeBytes: 1,
+          incomingSha256: 'b'.repeat(64),
+          identity: { title, authors: [], format: 'epub' },
+          status,
+          expiresAt: new Date(Date.now() + SCENARIO_TIMEOUT_MS),
+        });
+
+        await absorb();
+
+        const [review] = await ctx.db.select().from(bookImportReviews).where(eq(bookImportReviews.id, id));
+        expect(review).toMatchObject({ ...owner, status, [field]: incoming.bookId });
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it.each(['resultBookId', 'importResolution'] as const)(
+      'retargets a source job linked only by %s',
+      async (field) => {
+        const { existing, incoming, owner, retainedFileId, absorb } = await prepareDuplicate();
+        const expectedSha256 = createHash('sha256')
+          .update(await readFile(existing.absolutePath))
+          .digest('hex');
+        const job = { ...owner, sourceBookId: String(existing.bookId), status: field === 'resultBookId' ? 'completed' : 'cancelled' };
+        const [inserted] = await ctx.db
+          .insert(bookSourceJobs)
+          .values({
+            ...job,
+            resultBookId: field === 'resultBookId' ? existing.bookId : null,
+            importResolution:
+              field === 'importResolution' ? { action: 'replace', bookId: existing.bookId, fileId: existing.bookFileId, expectedSha256 } : null,
+          })
+          .returning({ id: bookSourceJobs.id });
+
+        await absorb();
+
+        const [saved] = await ctx.db.select().from(bookSourceJobs).where(eq(bookSourceJobs.id, inserted.id));
+        if (field === 'importResolution') {
+          const linked = (await readFileRows(incoming.bookId)).find((file) => file.id === retainedFileId);
+          expect(linked?.absolutePath).toBe(existing.absolutePath);
+        }
+        expect(saved).toMatchObject({
+          ...job,
+          resultBookId: field === 'resultBookId' ? incoming.bookId : null,
+          importResolution:
+            field === 'importResolution' ? { action: 'replace', bookId: incoming.bookId, fileId: retainedFileId, expectedSha256 } : null,
+        });
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it(
+      'flattens an earlier merge alias without changing its snapshot when it is the only reference',
+      async () => {
+        const { existing, incoming, owner, absorb } = await prepareDuplicate();
+        const sourceBookId = -existing.bookId;
+        const snapshot = {
+          title: 'Previous edition',
+          folderPath: 'previous-edition',
+          libraryFolderId: owner.folderId,
+          addedAt: null,
+          metadata: null,
+          lockedFields: [],
+          authors: ['Original author'],
+          narrators: [],
+          series: [],
+          genreIds: [],
+          tagIds: [],
+          providerIds: {},
+          coverSlots: [],
+          files: [],
+        };
+        await ctx.db.insert(bookMerges).values({ sourceBookId, targetBookId: existing.bookId, libraryId: owner.libraryId, snapshot });
+
+        await absorb();
+
+        const [alias] = await ctx.db.select().from(bookMerges).where(eq(bookMerges.sourceBookId, sourceBookId));
+        expect(alias.targetBookId).toBe(incoming.bookId);
+        expect(alias.snapshot).toEqual(snapshot);
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it.each(['targetBookId', 'resultBookId'] as const)(
+      'retargets an upload session linked only by %s',
+      async (field) => {
+        const { existing, incoming, owner, absorb } = await prepareDuplicate();
+        const id = randomUUID();
+        const status = field === 'targetBookId' ? 'receiving' : 'completed';
+        await ctx.db.insert(uploadSessions).values({
+          id,
+          userId: owner.userId,
+          idempotencyKey: id,
+          targetKind: field === 'targetBookId' ? 'existing_book' : 'library',
+          targetLibraryId: owner.libraryId,
+          targetFolderId: owner.folderId,
+          [field]: existing.bookId,
+          filename: 'existing.epub',
+          stagingPath: join(ctx.fixture.rootPath, id, 'existing.epub'),
+          sizeBytes: 1,
+          status,
+          expiresAt: new Date(Date.now() + SCENARIO_TIMEOUT_MS),
+        });
+
+        await absorb();
+
+        const [session] = await ctx.db.select().from(uploadSessions).where(eq(uploadSessions.id, id));
+        expect(session).toMatchObject({ userId: owner.userId, status, [field]: incoming.bookId });
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it(
+      'keeps the surviving book as lead of a linked group when membership is the only reference',
+      async () => {
+        const { existing, incoming, owner, absorb } = await prepareDuplicate();
+        const [peer] = await ctx.db
+          .insert(books)
+          .values({ libraryId: owner.libraryId, libraryFolderId: owner.folderId, folderPath: join(ctx.fixture.rootPath, randomUUID()) })
+          .returning({ id: books.id });
+        const [group] = await ctx.db.insert(bookLinkGroups).values({ leadBookId: existing.bookId }).returning({ id: bookLinkGroups.id });
+        await ctx.db.insert(bookLinks).values([existing.bookId, peer.id].map((bookId) => ({ bookId, groupId: group.id })));
+
+        await absorb();
+
+        const [saved] = await ctx.db.select().from(bookLinkGroups).where(eq(bookLinkGroups.id, group.id));
+        expect(saved.leadBookId).toBe(incoming.bookId);
+        const members = await ctx.db.select().from(bookLinks).where(eq(bookLinks.groupId, group.id));
+        expect(new Set(members.map((member) => member.bookId))).toEqual(new Set([incoming.bookId, peer.id]));
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it.each([
+      { name: 'reader preferences', table: readerPreferences, data: { settings: { fontSize: 17, lineHeight: 1.6 } } },
+      { name: 'TTS position', table: ttsReadingPosition, data: { cfi: 'epubcfi(/6/2!/4/2/1:8)', chapterIndex: 0 } },
+    ])(
+      'keeps $name on the surviving file when it is the only reference',
+      async ({ table, data }) => {
+        const { existing, incoming, owner, retainedFileId, absorb } = await prepareDuplicate();
+        await ctx.db.insert(table).values({ userId: owner.userId, bookFileId: existing.bookFileId, ...data });
+
+        await absorb();
+
+        const rows = await ctx.db
+          .select()
+          .from(table)
+          .where(and(eq(table.userId, owner.userId), eq(table.bookFileId, retainedFileId)));
+        expect(rows).toMatchObject([{ userId: owner.userId, bookFileId: retainedFileId, ...data }]);
+        expect((await readFileRows(incoming.bookId)).map((file) => file.id)).toContain(retainedFileId);
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it.each([
+      { name: 'TTS preferences', table: ttsBookPreferences, data: { voiceId: 'custom-voice', speed: 1.25 } },
+      { name: 'read-aloud sync mode', table: userBookReadAloudSyncSettings, data: { mode: 'disabled' as const } },
+    ])(
+      'keeps $name on the surviving book when it is the only reference',
+      async ({ table, data }) => {
+        const { existing, incoming, owner, absorb } = await prepareDuplicate();
+        await ctx.db.insert(table).values({ userId: owner.userId, bookId: existing.bookId, ...data });
+
+        await absorb();
+
+        const rows = await ctx.db
+          .select()
+          .from(table)
+          .where(and(eq(table.userId, owner.userId), eq(table.bookId, incoming.bookId)));
+        expect(rows).toMatchObject([{ userId: owner.userId, bookId: incoming.bookId, ...data }]);
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it(
+      'discards an empty duplicate without a merge alias',
+      async () => {
+        const { existing, incoming, absorb } = await prepareDuplicate();
+        await absorb();
+        const aliases = await ctx.db.select().from(bookMerges).where(eq(bookMerges.sourceBookId, existing.bookId));
+        expect(aliases).toEqual([]);
+        expect((await readFileRows(incoming.bookId)).map((file) => file.id)).toEqual([incoming.bookFileId]);
       },
       SCENARIO_TIMEOUT_MS,
     );

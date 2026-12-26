@@ -626,14 +626,27 @@ export class BookConsolidationRepository {
     return moved;
   }
 
-  /** Whether any reader has data on the book: the paths that replace a duplicate fold it in only then. */
+  /** Both moves and scanner repairs delete duplicates directly when this returns false. */
   async carriesUserData(tx: ConsolidationTx, bookId: number): Promise<boolean> {
     const result = await tx.execute(sql`
       select exists (select 1 from book_follows where book_id = ${bookId})
           or exists (select 1 from book_serialization where book_id = ${bookId})
+          or exists (select 1 from book_comments where book_id = ${bookId})
+          or exists (select 1 from book_import_identities where book_id = ${bookId})
+          or exists (select 1 from book_import_reviews where destination_book_id = ${bookId} or result_book_id = ${bookId})
+          or exists (select 1 from book_source_jobs where result_book_id = ${bookId} or import_resolution->>'bookId' = ${String(bookId)})
+          or exists (select 1 from book_merges where target_book_id = ${bookId})
+          or exists (select 1 from book_links where book_id = ${bookId})
+          or exists (select 1 from book_dock_kept_files where book_id = ${bookId})
+          or exists (select 1 from book_requests where matched_book_id = ${bookId} or target_book_id = ${bookId})
+          or exists (select 1 from upload_sessions where target_book_id = ${bookId} or result_book_id = ${bookId})
+          or exists (select 1 from story_guide_imports where book_id = ${bookId})
+          or exists (select 1 from tts_book_preferences where book_id = ${bookId})
+          or exists (select 1 from user_book_read_aloud_sync_settings where book_id = ${bookId})
           or exists (select 1 from user_book_status where book_id = ${bookId})
           or exists (select 1 from reading_attempts where book_id = ${bookId})
           or exists (select 1 from reading_sessions where book_id = ${bookId})
+          or exists (select 1 from reading_session_sync_cursors where book_id = ${bookId})
           or exists (select 1 from annotations where book_id = ${bookId})
           or exists (select 1 from bookmarks where book_id = ${bookId})
           or exists (select 1 from story_edits where book_id = ${bookId})
@@ -646,7 +659,15 @@ export class BookConsolidationRepository {
           or exists (select 1 from hardcover_book_state where book_id = ${bookId})
           or exists (select 1 from storygraph_book_state where book_id = ${bookId})
           or exists (
-            select 1 from reading_progress rp join book_files bf on bf.id = rp.book_file_id where bf.book_id = ${bookId}
+            select 1 from book_files bf where bf.book_id = ${bookId} and exists (
+              select 1 from reading_progress where book_file_id = bf.id
+              union all select 1 from reader_preferences where book_file_id = bf.id
+              union all select 1 from tts_reading_position where book_file_id = bf.id
+              union all select 1 from koreader_device_progress where book_file_id = bf.id
+              union all select 1 from koreader_progress_resets where book_file_id = bf.id
+              union all select 1 from koreader_page_stats where book_file_id = bf.id
+              union all select 1 from koreader_session_tombstones where book_file_id = bf.id
+            )
           ) as carries
     `);
     return Boolean((result as unknown as { rows: Array<{ carries: boolean }> }).rows[0]?.carries);
@@ -935,6 +956,11 @@ export class BookConsolidationRepository {
     if (active.rows.length || states.length > 1) throw new ConflictException('文件存在追更任务或独立版本状态，无法移除重复文件');
     await tx.update(schema.bookFollows).set({ fileId: w }).where(eq(schema.bookFollows.fileId, l));
     await tx.update(schema.bookSerialization).set({ fileId: w }).where(eq(schema.bookSerialization.fileId, l));
+    await tx.execute(sql`
+      update book_source_jobs set import_resolution = jsonb_set(import_resolution, '{fileId}', to_jsonb(${w}::int))
+      where import_resolution->>'bookId' = (select book_id::text from book_files where id = ${w})
+        and import_resolution->>'action' = 'replace' and import_resolution->>'fileId' = ${String(l)}
+    `);
     await tx.execute(sql`
       insert into book_serialization_reads (user_id, file_id, seen_revision, seen_at)
       select user_id, ${w}, seen_revision, seen_at from book_serialization_reads where file_id = ${l}

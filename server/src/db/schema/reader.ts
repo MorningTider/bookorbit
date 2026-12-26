@@ -531,6 +531,7 @@ export const userBookReadAloudSyncSettings = pgTable(
   (t) => [
     primaryKey({ columns: [t.userId, t.bookId] }),
     index('ubrass_user_id_idx').on(t.userId),
+    index('ubrass_book_id_idx').on(t.bookId),
     check('user_book_read_aloud_sync_settings_mode_chk', sql`${t.mode} in ('auto', 'disabled')`),
   ],
 );
