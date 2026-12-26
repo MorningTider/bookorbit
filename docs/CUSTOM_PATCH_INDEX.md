@@ -2,6 +2,11 @@
 
 ## 3.13 定开适配
 
+### r10108 DSM 升级保护
+
+- `scripts/synology/native/spk/scripts/preupgrade` 保留历史升级依据，`schema-upgrade-policy.py` 负责核验前后版本、真实迁移历史和执行结果。合并上游时复核 Drizzle 账本格式、包内 Node 与 pg 模块、迁移命令及平台凭证字段。
+- `schema-upgrade-policy.test.py` 和 `verify-native-upgrade.py` 覆盖重试与失败路径。按[升级回归记录](NATIVE_UPGRADE_3_13_0_R10108.md)另验真实 PostgreSQL 和最终候选包。
+
 ### r10107 升级核对
 
 - `book-source/book-follow-center.*`、`book-follow-worker` 与 `MyFollowsView.vue` 共同处理订阅、排期、历史和章节定位。核对侧栏、路由、单书入口和任务中心。

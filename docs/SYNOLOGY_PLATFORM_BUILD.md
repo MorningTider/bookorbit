@@ -52,6 +52,22 @@ python3 scripts/synology/native/platform-build.py --tag "$tag" --plan
 
 平台的安装及原位升级检查见[部署文档](SYNOLOGY_DEPLOYMENT.md#正式-spk-交付与原位升级)。以下约定保留给平台维护者。
 
+## 原位升级的发布检查
+
+自 r10108 起，平台须对每个承诺支持的升级起点核验实际交付物。先校验包身份和来源，在隔离目录安全解出旧 SPK 和候选 SPK 的应用根目录。两个目录都应直接包含 `acceptance-build.json` 和 `app/migrations/`。从候选标签的可信源码检出执行以下命令，不能把同一个目录同时当作两个版本。
+
+```sh
+python3 -B scripts/synology/native/schema-upgrade-policy.py \
+  --previous-root "$PREVIOUS_APPLICATION" --root "$CANDIDATE_APPLICATION"
+```
+
+1. 平台从旧实包读取迁移目录摘要及 `app/migrations/meta/_journal.json` 的条数，逐项比较 SQL 与时间戳。旧记录必须是候选记录的完整前缀。覆盖所有仍可直接升级的版本，包括中间版本未安装的情况。
+2. 迁移目录变化时，平台须用隔离 PostgreSQL 18 验证旧库升级、实际 HTTP 导入及旧数据读取，再生成该载荷的 `schema-upgrade-acceptance.json`。文件位于候选应用根目录，其 SHA-256 写入 `acceptance-build.json` 的 `schemaUpgradeAcceptanceSha256`。缺件、摘要不符、漏验起点或失败都阻止发布。
+3. 凭证沿用 `kind=native-schema-upgrade-acceptance`、`passed=true`、`postgresMajor=18` 和 `sourceCommit`、`applicationMigrationSha256`、`payloadInventorySha256`。四项检查 `appendOnlySql`、`isolatedPg18Migration`、`isolatedHttpImports`、`previousSchemaReviewed` 均须有实测依据。`previousMigrationCounts` 是以已验收旧包迁移摘要为键、实测记录条数为值的对象，其键与 `allowedPreviousMigrationSha256` 完全一致。不要硬编码条数或复用其他构建的凭证。
+4. 对最终封装的包重新运行上述离线检查。退出码为 0 且 `packageCheckPassed=true` 才通过这一项。其 `databaseChecked=false`，仍须验证 DSM 的首次升级、替换程序后中断再试、重复执行和备份恢复。升级使用套件专用账号。每次检查本轮退出码及新生成的 `schema-upgrade-result.json`，要求 `databaseChecked=true`、`verifiedMigrations` 等于目标记录数，提交和迁移摘要与候选包一致。确认 DSM 状态、应用健康和旧数据可用后才能放行。
+
+如发现程序已更新而数据库仍在旧版，保留两个版本的包、日志和私有状态。先备份数据库、配置和应用数据并验证可恢复性。核实旧库起点，使用经该起点验收的修复包。勿修改迁移记录、伪造凭证或直接删除私有目录。详见 [10107 故障与回归记录](NATIVE_UPGRADE_3_13_0_R10108.md)。
+
 ## 全新安装约定
 
 安装向导采用DSM官方JSONP接口，收集应用端口、专用本机PostgreSQL连接、已授权书库根目录及首次设置令牌。数据库管理员须预先创建受限应用角色、独立空数据库，以及uuid-ossp、pg_trgm、unaccent、vector扩展。应用不使用数据库管理员身份，不修改其他套件数据库。
