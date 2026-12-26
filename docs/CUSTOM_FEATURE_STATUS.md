@@ -2,9 +2,11 @@
 
 ## 合并官方版本时从这里开始
 
-当前核对基线为官方 `v3.13.0`（`c79c0a58`）与长期分支 `bookorbit-custom` 的交接标签 `synology-v3.13.0-r10109`。版本号指源码，DSM 安装结果另见各次验收记录。
+当前核对基线为官方 `v3.13.0`（`c79c0a58`）与长期分支 `bookorbit-custom` 的交接标签 `synology-v3.13.0-r10110`。版本号指源码，DSM 安装结果另见各次验收记录。
 
-r10108 之后的源码补充了重本合并保护、番茄旧书名提示的内容过滤和群晖原生启动参数校验。见[本轮修复与验证范围](DATA_PROTECTION_3_13_0_R10109.md)。这些改动尚未在群晖实机验证。
+r10110 修复番茄分卷扉页被计入正文、追更无法追加多卷内嵌目录的问题。见[分卷回归及实书核对](FANQIE_VOLUMES_3_13_0_R10110.md)。群晖上的失败文件已只读核对，升级后的实际重试仍待验证。
+
+r10109 补充了重本合并保护、番茄旧书名提示的内容过滤和群晖原生启动参数校验。见[该版修复与验证范围](DATA_PROTECTION_3_13_0_R10109.md)。这些改动尚未在群晖实机验证。
 
 1. 用[升级清单](UPGRADE_CHECKLIST.md)生成逐项核对表。下表是维护入口，含定开功能、依赖的官方能力和部署兼容项。新增功能直接加行，按编号跟踪，不从最后一个编号推算范围。
 2. 每行链接到代表性实现与回归入口。跨模块改动查[补丁索引](CUSTOM_PATCH_INDEX.md)，预期行为查[详细需求](CUSTOMIZATION_REQUIREMENTS.md)。测试链接不代表已覆盖整行或已在目标版本通过。
@@ -16,7 +18,7 @@ r10108 之后的源码补充了重本合并保护、番茄旧书名提示的内�
 
 - **合并与可见范围**。分别验证显式合并、跨库移动和扫描认领，尤其是只有一类关联记录的重本。用能编辑同一书库、内容范围不同的账号核对旧书名提示及发往番茄的请求。见[待验证场景](CUSTOM_FEATURE_MATRIX.md#待验证场景)。
 - **外部系统和设备**。音流真机、转码模式进度回传、真实模型与邮件、受限书源和 Android 独立客户端分开记录。历史模拟器和替身测试只覆盖当时的条件。
-- **群晖**。本轮新增迁移 `0189`，账本共 162 条。平台须用真实候选包核对升级凭证、旧库迁移和重试，再验证[原生配置](CUSTOM_AUDIO_READING.md#群晖原生套件配置)在升级、重启后生效。r10107 的现场恢复与 r10108 的隔离回归仅覆盖当时版本。
+- **群晖**。r10109 新增迁移 `0189`，r10110 仍为 162 条。平台须用真实候选包核对升级凭证、旧库迁移和重试，再验证[原生配置](CUSTOM_AUDIO_READING.md#群晖原生套件配置)在升级、重启后生效。r10107 的现场恢复与 r10108 的隔离回归仅覆盖当时版本。
 
 ## 按功能核对
 
@@ -68,7 +70,7 @@ r10108 之后的源码补充了重本合并保护、番茄旧书名提示的内�
 | BO-C14  | 已入库和可能重复   | [实现](../client/src/features/book-source/composables/useFanqieAcquisition.ts)    | [测试](../client/src/features/book-source/composables/__tests__/useFanqieAcquisition.spec.ts) | 保留来源标识与已有书目跳转，区分明确和疑似命中，不能泄露不可见书库。                                                 |
 | BO-C25  | GitHub 多仓库书源  | [实现](../server/src/modules/book-source/github-source.service.ts)                | [测试](../server/src/modules/book-source/github-source.service.test.ts)                       | 核对仓库配置、索引刷新、固定提交原文件链接、文件长度和 blob 身份，失败不入库。                                       |
 | BO-C26  | 书源详情和预览     | [实现](../client/src/features/book-source/SourceBookPreview.vue)                  | [测试](../server/test/source-discovery.e2e-spec.ts)                                           | 筛选、作者作品、返回搜索、有限翻页、分页目录及公开试读，核对书源健康和受限提示。                                     |
-| BO-C27  | 入库前完整性       | [实现](../server/src/modules/book-source/validate-source-epub.ts)                 | [测试](../server/src/modules/book-source/validate-source-epub.test.ts)                        | 核对包结构、阅读顺序与引用。番茄另验章数、空章、重复长正文及插图，异常不得直接判定成功。                             |
+| BO-C27  | 入库前完整性       | [实现](../server/src/modules/book-source/validate-source-epub.ts)                 | [测试](../server/src/modules/book-source/validate-source-epub.test.ts)                        | 核对包结构、阅读顺序与引用。番茄另验卷页识别、章数、空章、重复长正文及插图，异常不得直接判定成功。                   |
 | BO-C28  | 任务中心与类型筛选 | [实现](../client/src/features/jobs/views/JobsActivityView.vue)                    | [测试](../client/src/features/jobs/views/JobsActivityView.test.ts)                            | 追更任务源与下载队列分别验证。检查主题下拉框、URL 筛选、个人和全体权限、核对原因、重试后历史归档。                   |
 
 ### 追更和订阅
@@ -76,7 +78,7 @@ r10108 之后的源码补充了重本合并保护、番茄旧书名提示的内�
 | 编号   | 核对项               | 入口                                                                            | 回归                                                                               | 升级后核对                                                                                                                                                           |
 | ------ | -------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | BO-C11 | 单书追更与任务调度   | [实现](../server/src/modules/book-source/book-follow.repository.ts)             | [测试](../server/test/book-follow.e2e-spec.ts)                                     | 新订阅需确认连载和目标文件。默认关闭，可在入库时选择。按书设置 1 至 168 小时，默认 6 小时，手动检查不顺延，重启和并发不重复排队。                                    |
-| BO-C29 | 增量追加与核对       | [实现](../server/src/modules/book-source/book-follow-epub.ts)                   | [测试](../server/src/modules/book-source/book-follow-epub.test.ts)                 | 先查目录，有新章才取内容。改名、旧章改号、字数差异及下载期间再更新分别验证。只追加新章，保留旧文、插图、元数据和定位，不确定时停写。                                 |
+| BO-C29 | 增量追加与核对       | [实现](../server/src/modules/book-source/book-follow-epub.ts)                   | [测试](../server/src/modules/book-source/book-follow-epub.test.ts)                 | 先查目录，有新章才取内容。分卷目录追加、改名、旧章改号、字数差异及下载期间再更新分别验证。只追加新章，保留旧文、插图、元数据和定位，不确定时停写。                   |
 | BO-C30 | 完结、系统标签和角标 | [实现](../server/src/modules/book-source/book-serialization.service.ts)         | [测试](../server/src/modules/book-source/book-serialization.service.test.ts)       | 手动优先，来源未知不误清。核对连载与完结系统标签互斥、手工标签和锁保留。有来源才显示追更，完结且补齐末章、没有活动任务或待核对问题时隐藏。按用户和文件版本确认已读。 |
 | BO-C31 | 我的追更             | [实现](../client/src/features/book-source/MyFollowsView.vue)                    | [测试](../client/src/features/book-source/composables/useMyFollows.test.ts)        | 筛选、分页、批量启停与检查、修正状态、失败重试、历史、目录对比、跳至首个新增章与原进度分别验证。                                                                     |
 | BO-C32 | 作者与系列订阅       | [实现](../client/src/features/reading-subscriptions/ReadingSubscribeButton.vue) | [测试](../server/test/reading-subscriptions.e2e-spec.ts)                           | 新书和新卷入库才提醒，多重命中去重。订阅按用户隔离，失去访问权后不发送。                                                                                             |

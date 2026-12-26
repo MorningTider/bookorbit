@@ -21,6 +21,11 @@
 
 ## 3.13 定开适配
 
+### r10110 番茄分卷
+
+- BO-C27、BO-C29 的[入库校验](../server/src/common/utils/epub-validation.ts)和[追更映射](../server/src/modules/book-source/book-follow-epub.ts)共用 [isGeneratedVolumePage](../server/src/common/utils/epub-xhtml.utils.ts)。升级下载器时同时对照卷页文件名、标题、段落和插图，复测缺章、空章与重复正文。
+- BO-C29 的[分卷内嵌目录](../server/src/modules/book-source/book-follow-inline-toc.ts)按原卷起点和新增卷页核对分组。EPUB 导航及 NCX 仍独立核对。合并时复跑[多卷追加](../server/src/modules/book-source/book-follow-epub.test.ts)和[入库计数](../server/src/modules/book-source/validate-source-epub.test.ts)，见[复现与限制](FANQIE_VOLUMES_3_13_0_R10110.md)。
+
 ### r10108 之后的三项修复
 
 - **重本归并（BO-C13b、BO-C16、BO-C17、BO-C19、BO-C20）**。沿[跨库移动](../server/src/modules/book-move/book-move.repository.ts)和[文件事件](../server/src/modules/scanner/file-event-processor.service.ts)查到 [`absorbDuplicate`](../server/src/modules/book-consolidation/book-consolidation.service.ts)。涉及暂存区、书籍请求、阅读指南导入、阅读会话同步或新增关联表时，同时核对[仓储](../server/src/modules/book-consolidation/book-consolidation.repository.ts)的 `carriesUserData`、书目归并和文件退役。特别检查替换任务 `import_resolution` 中的 `bookId` 和 `fileId`。复验[两条路径](../server/test/book-move.e2e-spec.ts)及[导入复核](../server/test/import-review.e2e-spec.ts)。
