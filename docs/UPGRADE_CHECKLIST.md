@@ -13,11 +13,58 @@
 
 - [ ] 检查已知限制、依赖、数据库恢复要求及敏感信息；按平台规则保留历史验收记录。
 
-先阅读 [定制补丁索引](CUSTOM_PATCH_INDEX.md)，逐项核对 BO-C01 至 BO-C11，并将上游已覆盖功能与仍需保留补丁分别记录。独立数据库套件见相邻 postgresql-spk 项目。
+## 生成本次核对表
+
+合并前先读[当前定开清单](CUSTOM_FEATURE_STATUS.md#按功能核对)和[补丁索引](CUSTOM_PATCH_INDEX.md)。从仓库根目录执行以下命令，将输出放入本次升级报告。每一行单独填写，按[功能矩阵](CUSTOM_FEATURE_MATRIX.md)记录证据。目标版本适配中新加的行也要补进报告。
+
+```sh
+awk -F ' *[|] *' '
+  BEGIN {
+    print "| 编号 | 核对项 | 合并决定及理由 | 验证结果 | 证据与限制 |"
+    print "| --- | --- | --- | --- | --- |"
+  }
+  $2 ~ /^BO-C[0-9]+[a-z]?$/ {
+    if (seen[$2]++ || !$3 || !$4 || !$5 || !$6) { print "Invalid row " NR > "/dev/stderr"; exit 1 }
+    print "| " $2 " | " $3 " | 待评估 | 未验证 | 待补 |"
+    n++
+  }
+  END { if (!n) exit 1 }
+' docs/CUSTOM_FEATURE_STATUS.md
+```
+
+## 找出双方改过的文件
+
+在合并前设置 `BASE_TAG` 为当前定开已合入的官方标签，`TARGET_TAG` 为已核实的目标官方标签。`CUSTOM_REF` 默认取本地长期分支，先确认已同步；复盘时可指定合并前的提交或定开标签。如复盘 3.12 到 3.13，使用 `BASE_TAG=v3.12.0`、`TARGET_TAG=v3.13.0`、`CUSTOM_REF=3ad3ebbccc3f695afd4ff35204134595f5c1ae89`。在 Bash 或 Zsh 执行，命令只读取 Git 并写入新临时目录。
+
+```bash
+(
+  set -euo pipefail
+  export LC_ALL=C
+  base=$(git rev-parse --verify "refs/tags/${BASE_TAG:?}^{commit}")
+  target=$(git rev-parse --verify "refs/tags/${TARGET_TAG:?}^{commit}")
+  custom=$(git rev-parse --verify "${CUSTOM_REF:-refs/heads/bookorbit-custom}^{commit}")
+  git merge-base --is-ancestor "$base" "$custom"
+  git merge-base --is-ancestor "$base" "$target"
+  out=$(mktemp -d)
+  printf 'base=%s\ntarget=%s\ncustom=%s\n' "$base" "$target" "$custom" > "$out/refs.txt"
+  git diff --no-renames --name-only "$base" "$custom" | sort -u > "$out/custom.txt"
+  git diff --no-renames --name-only "$base" "$target" | sort -u > "$out/upstream.txt"
+  comm -12 "$out/custom.txt" "$out/upstream.txt" > "$out/shared.txt"
+  printf '%s\n' "$out"
+  wc -l "$out"/*.txt
+)
+```
+
+按上述 3.12 到 3.13 的历史提交演练，定开侧 903 个路径、上游侧 1,470 个路径，其中 139 个双方都改过。交集包含自动合并的文件，不能当作 Git 冲突数。新版本应重新计算。
+
+- [ ] 把 `refs.txt` 中三个 SHA 写入报告。先审 `shared.txt`，再按 `custom.txt` 查删改、改名、定开独有文件及接入点。检查 `upstream.txt` 中官方新增、移除和行为变化，尤其是新文件接替旧入口的情况。
+- [ ] 合并后用 `git diff --name-status "$TARGET_TAG" HEAD` 对照合并前的定开差异。即使 Git 自动合并成功，也要逐项确认上游接管、保留、改造或退役的依据，不能用交集代替全表。
+- [ ] 逐项回看[待验证场景](CUSTOM_FEATURE_MATRIX.md#待验证场景)和上次验收的跳过项。独立客户端和 PostgreSQL 套件分别验收，服务端只记录已验证的兼容范围。
 
 ## BO-C11 连载追更
 
 - [ ] 核对[连载追更维护记录](SERIALIZED_BOOK_FOLLOW.md)，运行状态策略、来源目录、EPUB、API 权限及持久队列测试。
+- [ ] 按[当前追更行为](CUSTOM_READING_AUTOMATION.md)验证周期、下载入库后可选启用、手动检查不顺延、执行前重新检查权限、首个新增章节和通知。为 `book-follow.repository.test.ts` 配置独立的 `BOOK_FOLLOW_TEST_DATABASE_URL`，检查输出中是否有跳过。
 - [ ] 验证已完结与未知默认不调度，最后章节同步完成后才结束原有订阅，手动覆盖优先。
 - [ ] 验证明确完结才添加标签，来源未知不撤销标签，用户手动标签及元数据锁保持。
 - [ ] 复验原章节字节、路径与定位、书目及文件 ID、元数据、阅读记录、备份和失败回滚。
@@ -47,6 +94,9 @@
 - [ ] 确认 `node_modules`、`.pnpm-store`、构建产物、`.env` 和本地测试数据没有进入提交。
 
 ## 数据库和验证
+
+- [ ] 从上次定开交接标签提取 [Drizzle 账本](../server/src/db/migrations/meta/_journal.json)，逐项比较完整前缀、SQL 摘要与时间戳。官方和定开从 0125 起存在差异，不能按相同文件编号覆盖。核对 [migrate.ts](../server/src/scripts/migrate.ts) 的旧播客数据检查。
+- [ ] 按[原位升级回归](NATIVE_UPGRADE_3_13_0_R10108.md)验证空库、正常旧库、缺少凭证、旧历史被改写、程序已替换但数据库落后、重复执行及恢复。3.13 的历史样本为 157 条到 161 条（末条 0188）。下次以候选版本和真实旧库为准。
 
 - [ ] 对照上游数据库 schema 变更；按项目 Drizzle 流程生成迁移，不手写 SQL。
 - [ ] 在临时数据库运行迁移、回滚演练和目标版本测试。
@@ -108,6 +158,6 @@
 - 保留独立版本与系列分卷语义，验证不同版本归组不改变来源编号、正文、阅读进度及追更设置。
 - 检查 BookConsolidationRepository 的追更迁移、活动任务及双方订阅冲突保护，以及重复文件退役时来源状态和已读版本迁移。
 - 运行 book-follow-consolidation.test.ts 及合并外键注册表测试，新书籍/文件外键不得静默遗漏。
-- 保留截至 0141 的迁移历史，再用 Drizzle Kit 生成追加迁移；从私有备份恢复 PG18 克隆库比对既有表，重复迁移不得增加账本。
+- 将迁移保留范围延伸到本次合并前定开账本的最后一条。按上面的数据库检查执行，重复迁移不得增加账本记录。
 - 正式追更配置以当次生产快照为准，不把历史记录中的自动开关状态硬编码到验收。
 - 新增键同步简体中文并保留 ICU 参数，核对版本名称和首次出版年份。

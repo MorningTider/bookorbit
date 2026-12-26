@@ -1,5 +1,24 @@
 # 定制补丁与上游升级索引
 
+## 合并时容易漏掉的调用关系
+
+完整范围见[按功能核对](CUSTOM_FEATURE_STATUS.md#按功能核对)。下表补充跨目录调用和删除过的上游文件。除另有说明，服务端模块相对 [server/src/modules](../server/src/modules)，前端功能相对 [client/src/features](../client/src/features)。文件名可用 `git ls-files "*/文件名"` 定位。
+
+| 关联编号                                                                              | 合并时一起检查                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| BO-C01a、BO-C01b、BO-C01c、BO-C02a、BO-C02b                                           | `metadata/lib/txt-decoder.ts` 同时服务阅读缓存和转换。上传发布前的自写保护、`scanner/lib/release-plan.ts`、两种文件归组规则和 `upload/repair-converted-edition.ts` 要一起核对。用文件事件和重扫复验，不能只看转换响应。                                                                                                        |
+| BO-C13a、BO-C13b、BO-C13c、BO-C15、BO-C19                                             | `upload-sessions.ts` 的 `reviewId` 与 `awaiting_choice`、暂存区复核、`import-review` 分页与版本校验、`upload/import-file-commit.service.ts` 及来源任务后续处理。参见[下载结果进入复核的测试](../server/src/modules/book-source/book-source-import-review.test.ts)。                                                            |
+| BO-C16、BO-C17、BO-C20、BO-C45                                                        | 显式归并、跨库移动和文件事件认领分开测。`book-consolidation` 的书目及文件退役规则、外键登记、`carriesUserData` 和[追更迁移测试](../server/src/modules/book-consolidation/book-follow-consolidation.test.ts)需随新表复核。对照[旧目录纠正记录](LIBRARY_LAYOUT_MIGRATION_2026_12_01.md)检查个人记录。                            |
+| BO-C03a、BO-C03b、BO-C03c、BO-C11a、BO-C11b、BO-C24、BO-C30                           | 书目和作者提供商分开。联查头像后台事件、占位封面、`sourceTagsFromGenres`、`book-metadata-fetch/import-classification.service.ts`、书库 `importClassification`、`bookTags.origin` 和 `synchronizeSerializationTags`。来源分类、入库规则、追更系统标签均应保留人工修改。                                                         |
+| BO-C04a、BO-C14、BO-C25、BO-C26                                                       | `useMetadataSearch` 的 `sourceBrowse`、搜索 DTO、控制器、`candidate-relevance.ts`、番茄提供商和[书名处理](../packages/types/src/fanqie-titles.ts)一起核对。只对无书目编号的电子书浏览放宽。改编名不能单独认定为同一本书。复验[来源链接](../client/src/features/book-source/composables/source-book-url.ts)及 GitHub 固定提交。 |
+| BO-C04b、BO-C04c、BO-C05a、BO-C05b、BO-C05c、BO-C05d、BO-C06、BO-C07a、BO-C21、BO-C27 | `BookRequestsPage.vue` 入口、服务端下载开关、来源目录选择、任务归属、下载器、公开章节规则与入库前检查是连续步骤。插件请求另测[古登堡](../plugins/gutenberg/index.test.mjs)和[漫画](../plugins/internet-archive-comics/index.test.mjs)。                                                                                        |
+| BO-C11、BO-C28、BO-C29、BO-C30、BO-C31                                                | `book-follow-job-source.ts` 接入任务中心，下载任务另有队列。联查 [jobs 类型](../packages/types/src/jobs.ts)、`job-copy.ts`、`BookDetailTabs.vue`、`SerializationBadge.vue` 和 `useReaderProgress.ts`，阅读确认只能作用于打开时的文件版本。                                                                                     |
+| BO-C22、BO-C23、BO-C34、BO-C40                                                        | [路由](../client/src/router/index.ts)、[侧栏](../client/src/composables/useSidebarNav.ts)、`ToolsHeader.vue`、文件页与阅读器入口都要可达。目录写回保留旧请求根级语义、NAV/NCX、内联链接与并发校验，见[目录说明](EPUB_TOC_MULTI_LEVEL.md)。                                                                                     |
+| BO-C32、BO-C33                                                                        | 作者和系列按钮、入库触发、通知网关、`useAuth.ts`、`useShellServices.ts`、`useNotifications.ts` 与 `email/system-mail.service.ts` 要一起测。退出和换账号时撤销旧订阅，日报重试不重复发送站内通知。                                                                                                                              |
+| BO-C07b、BO-C12、BO-C18、BO-C35、BO-C36、BO-C37、BO-C38、BO-C39                       | 原生音频模块导出和章节定位、ABS 会话、`story-guides/reading-source.ts` 的文件版本、`DetailsTab.vue` 的听读卡片、`AiProvidersSection.vue` 和共享预设。分别测试客户端内容接口、服务端字体和实际播放器。                                                                                                                          |
+| BO-C08a、BO-C08b、BO-C41、BO-C42                                                      | 保留[本地翻译目标](../client/scripts/crowdin-targets.yml)与中文目录校验、授权清单、来源图片请求头以及 `main.ts` 的静态缓存设置。真实路由不能仅凭清单条目计数判定一致。                                                                                                                                                         |
+| BO-C09a、BO-C09b、BO-C09c、BO-C10、BO-C43、BO-C44                                     | 相对官方 3.13 删除了 12 个工作流。审核上游新增的 CI、镜像、翻译及发布触发器。核对根 Dockerfile、`packages/plugin-api`、`csv-parse`、锁文件、`Source.Dockerfile`、网页署名和安装脚本，防止版本链接与构建提交脱节。                                                                                                              |
+
 ## 3.13 定开适配
 
 ### r10108 DSM 升级保护
@@ -65,14 +84,14 @@ Audiobookshelf 兼容接口集中在 `server/src/modules/audiobookshelf/`。升�
 | BO-C08  | 中文及状态反馈                 | client/locales、reader、settings、book/status、source-errors                                                                         | 语言切换、默认HTTP提示、阅读状态及前端权限                               |
 | BO-C09  | 群晖构建及原生验证             | Dockerfile、scripts/synology、docs/SYNOLOGY_NATIVE.md                                                                                | 镜像依赖、普通用户、Node/Sharp/媒体、实际服务启动                        |
 | BO-C10  | 原生共享PG迁移辅助             | scripts/synology/native/backup-container-db.py、stage-native-pg-app.py、prepare-native-pg-migration.py、apply-native-pg-migration.py | 一致快照、逐表核对、非超级用户、连接池额度、只读书籍、隔离网络与私有凭据 |
-| BO-C11  | 连载追更与完结标签             | book-follow.*、fanqie-follow-catalog、BookFollowCard、db/schema/book-follow、metadata.synchronizeCompletedTag                        | 状态覆盖、完结末章、队列与任务中心、定位保护、标签来源、迁移与 PG18 验收 |
+| BO-C11  | 连载追更与完结标签             | book-follow.*、fanqie-follow-catalog、BookFollowCard、db/schema/book-follow、metadata.synchronizeSerializationTags                   | 状态覆盖、完结末章、队列与任务中心、定位保护、标签来源、迁移与 PG18 验收 |
 | PG-独立 | 共享数据库和扩展套件           | ../postgresql-spk                                                                                                                    | 独立项目维护，不作为BookOrbit上游补丁混入                                |
 
 路径以server/src/modules或client/src/features为前缀的缩写；实际测试与部署证据见SYNOLOGY_DEPLOYMENT.md。
 
 ## 数据库迁移冲突
 
-0125与0126是本分支已部署迁移。合并上游时检查迁移内容、snapshot及journal，不按序号覆盖或简单重命名已执行历史。必须在生产备份的独立恢复库验证升级，不让旧迁移重新执行。已有migration-ledger兼容规则也需要复核。
+从 0125 起定开账本与上游存在分叉。按[数据库和验证](UPGRADE_CHECKLIST.md#数据库和验证)比较上一交接版本全部迁移、快照和账本。保留历史 SQL 与时间戳，核对迁移兼容规则，在独立恢复库验证无重复执行。
 
 ## 本轮提交验证
 

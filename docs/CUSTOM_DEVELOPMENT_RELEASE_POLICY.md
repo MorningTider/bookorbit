@@ -16,7 +16,7 @@
 
 ## 开发与业务验收
 
-每次升级同时维护两份核对结果：官方新增、变更及移除功能；既有定制功能及本次适配结果。以[需求记录](CUSTOMIZATION_REQUIREMENTS.md)、[功能矩阵](CUSTOM_FEATURE_MATRIX.md)和[补丁索引](CUSTOM_PATCH_INDEX.md)为依据，不能只核对发生文本冲突的文件。
+每次升级分别记录官方功能的新增、变更与移除，以及既有定开的适配结果。用[定开清单](CUSTOM_FEATURE_STATUS.md#按功能核对)逐项核对，包括自动合并成功的部分。对照[需求记录](CUSTOMIZATION_REQUIREMENTS.md)、[功能矩阵](CUSTOM_FEATURE_MATRIX.md)和[补丁索引](CUSTOM_PATCH_INDEX.md)确认预期行为、实现与证据。
 
 验证按改动范围执行：
 

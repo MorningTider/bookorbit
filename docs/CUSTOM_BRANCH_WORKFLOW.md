@@ -2,13 +2,13 @@
 
 统一规则见[定制仓库开发与发布规范](CUSTOM_DEVELOPMENT_RELEASE_POLICY.md)。本文提供分支操作与上游同步细节，历史段落仅记录当时执行情况。
 
-2026-12-01：长期定制开发分支统一为 `codex/bookorbit-custom`。当前已部署版本为3.11.0-10091，发布Tag为 `synology-v3.11.0-r10091`，完整证据见[3.11验收记录](UPGRADE_V3_11_0_ACCEPTANCE.md)。历史版本及分支清理见[发布记录](releases/README.md)。
+历史记录（2026-12-01）长期定制开发分支统一为 `codex/bookorbit-custom`。当时已部署版本为3.11.0-10091，发布Tag为 `synology-v3.11.0-r10091`，完整证据见[3.11验收记录](UPGRADE_V3_11_0_ACCEPTANCE.md)。历史版本及分支清理见[发布记录](releases/README.md)。
 
-2026-12-02：当前私用正式版为3.11.0-10095，已恢复BookOrbit名称和原图标，详见[验收记录](BRANDING_RESTORE_20261202.md)。以上2026-12-01版本段落为历史记录。
+历史记录（2026-12-02）当时私用正式版为3.11.0-10095，已恢复BookOrbit名称和原图标，详见[验收记录](BRANDING_RESTORE_20261202.md)。
 
 ## 当前分支状态
 
-3.13 源码以官方 `v3.13.0` 和定开 `bookorbit-custom` 合并验证，见[源码验收](UPGRADE_V3_13_0_ACCEPTANCE.md)。历史部署记录仅代表当时环境。
+长期分支为 `bookorbit-custom`。已合入的官方版本、最近核对的交接标签和回归入口见[定开清单](CUSTOM_FEATURE_STATUS.md)。历史部署记录仅代表当时环境。
 
 - 上游仓库：`https://github.com/bookorbit/bookorbit.git`
 - 用户fork：`https://github.com/MorningTider/bookorbit.git`
@@ -32,7 +32,7 @@ git status --short --branch
 
 1. 核对官方正式Release和Tag，记录提交、版本和改动。
 2. 从长期定制分支创建临时分支，例如 `codex/upgrade-v3.12.0`，版本号仅为流程示例。
-3. 在临时分支合并官方Tag，逐项适配定制功能，保留生产迁移历史。
+3. 从[定开清单](CUSTOM_FEATURE_STATUS.md#按功能核对)生成[本次核对表](UPGRADE_CHECKLIST.md#生成本次核对表)，记录合并前的三个提交，再在临时分支合并官方 Tag，逐项适配并保留生产迁移历史。
 4. 按 `UPGRADE_CHECKLIST.md` 做源码、业务和数据库升级验证，记录结果。平台单独验证 SPK。
 5. 验证通过后完整合入并推送 `bookorbit-custom`。合入内容有变化时复验受影响范围。
 6. 给已验证的提交打定开标签并推送，按[标准交接](SYNOLOGY_PLATFORM_BUILD.md#标准验收交接)核对远端提交。平台按标签取源、构建与发布。
