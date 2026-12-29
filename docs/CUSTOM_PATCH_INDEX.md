@@ -1,5 +1,11 @@
 # 定制补丁与上游升级索引
 
+## r10113 追更关联改动
+
+- BO-C11、BO-C30、BO-C31 需要同时合并 [调度与终态](../server/src/modules/book-source/book-follow.repository.ts)、[执行器](../server/src/modules/book-source/book-follow-worker.service.ts)、[详情设置](../client/src/features/book-source/composables/useBookFollow.ts)和[筛选刷新](../client/src/features/book-source/composables/useMyFollows.ts)。保留批量返回的 `jobId`、列表的 `activeJobIds` 和 `activateAfterCheck`。后两项分别受账号可见范围和取消记录约束。
+- BO-C27、BO-C29 需要保留 [EPUB 验证](../server/src/modules/book-source/book-follow-epub.ts)、[备份](../server/src/modules/book-source/book-follow-backup.ts)、[版本与来源](../server/src/modules/book-source/book-serialization.service.ts)及 [番茄目录](../server/src/modules/book-source/fanqie-follow-catalog.ts)。一并核对 Drizzle 迁移 `0190_follow_verified_chapters`、`0191_follow_pending_due_index`、快照和日志。不能按当天目录推算既有文件的章节编号。
+- BO-C28、BO-C33 由[同文件恢复条件](../server/src/common/utils/book-follow-recovery.utils.ts)判定是否解除失败。保留共享类型、通知和任务中心中英文文案。合并后运行[五阶段验收](FOLLOW_RELIABILITY_3_13_0_R10113.md)。
+
 ## 追更和任务中心（BO-C28、BO-C29）
 
 合并时一起检查 `book-follow.repository.ts` 中的重试条件、列表和计数，`book-follow-job-source.ts` 的错误白名单，`packages/types/src/jobs.ts` 的可选字段，以及前端 `jobs/lib/job-copy.ts` 和中英文翻译。运行[追更恢复端到端测试](../server/test/book-follow-recovery.e2e-spec.ts)，同时核对[失败和历史的区分](FOLLOW_RECOVERY_3_13_0_R10112.md)。
