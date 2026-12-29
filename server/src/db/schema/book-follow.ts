@@ -42,6 +42,9 @@ export const bookFollows = pgTable(
     index('book_follows_due_idx')
       .on(t.nextCheckAt, t.id)
       .where(sql`${t.autoEnabled} = true`),
+    index('book_follows_pending_due_idx')
+      .on(t.nextCheckAt, t.id)
+      .where(sql`${t.activateAfterCheck} = true`),
     check(
       'book_follows_status_chk',
       sql`${t.sourceStatus} in ('unknown','ongoing','completed') and (${t.statusOverride} is null or ${t.statusOverride} in ('unknown','ongoing','completed'))`,

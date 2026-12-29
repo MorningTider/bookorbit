@@ -10,6 +10,7 @@ import { buildContentFilterClauses } from '../../common/utils/content-filter-sql
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { bookFollows as follows, bookFollowJobs as jobs, books, bookFiles, bookMetadata, libraries, bookImportIdentities } from '../../db/schema';
+import { pendingActivation } from './book-follow.repository';
 import type { FollowBatchDto, FollowListDto } from './dto/book-follow-center.dto';
 
 const pageSize = 20;
@@ -55,7 +56,16 @@ export class BookFollowCenterRepository {
 
   async list(user: RequestUser, query: FollowListDto) {
     const ids = await this.scope.visibleIdsOrAll(user);
-    const where = and(this.visible(user, ids), filterQuery(query));
+    const visible = this.visible(user, ids);
+    // Observe active jobs before the filtered rows so a just-finished task cannot be missed.
+    const activeJobs = await this.db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .innerJoin(follows, ownJob)
+      .innerJoin(books, eq(books.id, jobs.bookId))
+      .where(and(visible, eq(jobs.userId, user.id), inArray(jobs.status, ['queued', 'running'])))
+      .limit(20);
+    const where = and(visible, filterQuery(query));
     const [counts, items] = await Promise.all([
       this.db
         .select({ total: count() })
@@ -75,6 +85,7 @@ export class BookFollowCenterRepository {
           sourceStatus: follows.sourceStatus,
           statusOverride: follows.statusOverride,
           autoEnabled: follows.autoEnabled,
+          activateAfterCheck: pendingActivation,
           intervalHours: follows.intervalHours,
           checkedAt: follows.checkedAt,
           nextCheckAt: follows.nextCheckAt,
@@ -94,7 +105,7 @@ export class BookFollowCenterRepository {
         .limit(pageSize)
         .offset((query.page - 1) * pageSize),
     ]);
-    return { items, total: counts[0].total };
+    return { items, total: counts[0].total, activeJobIds: activeJobs.map((job) => job.id) };
   }
 
   async history(userId: number, bookId: number, page: number) {
@@ -185,13 +196,18 @@ export class BookFollowCenterRepository {
       });
       if (!accepted.length) return results;
       if (dto.action === 'check') {
-        await tx.insert(jobs).values(accepted.map((row) => ({ bookId: row.bookId, userId: user.id, followId: row.id, operation: 'check' })));
+        const queued = await tx
+          .insert(jobs)
+          .values(accepted.map((row) => ({ bookId: row.bookId, userId: user.id, followId: row.id, operation: 'check' })))
+          .returning({ bookId: jobs.bookId, id: jobs.id });
+        const jobIds = new Map(queued.map((job) => [job.bookId, job.id]));
+        return results.map((row) => (row.outcome === 'accepted' ? { ...row, jobId: jobIds.get(row.bookId) } : row));
       } else {
         const changes =
           dto.action === 'interval'
             ? {
                 intervalHours: dto.intervalHours!,
-                nextCheckAt: sql`case when ${follows.autoEnabled} then least(${follows.nextCheckAt}, now() + ${dto.intervalHours!}::int * interval '1 hour') else null end`,
+                nextCheckAt: sql`case when ${follows.autoEnabled} or ${pendingActivation} then least(${follows.nextCheckAt}, now() + ${dto.intervalHours!}::int * interval '1 hour') else null end`,
               }
             : {
                 autoEnabled: dto.action === 'enable',

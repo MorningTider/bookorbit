@@ -4,6 +4,7 @@ import { defineComponent, h } from 'vue'
 import type { MyFollowItem } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 import { useMyFollows, useFollowDetails } from './useMyFollows'
+import MyFollowsView from '../MyFollowsView.vue'
 const mocks = vi.hoisted(() => ({ api: vi.fn<typeof import('@/lib/api').api>(), hasPermission: vi.fn<(value: string) => boolean>() }))
 vi.mock('@/lib/api', () => ({ api: mocks.api }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: mocks.hasPermission }) }))
@@ -19,6 +20,7 @@ const item: MyFollowItem = {
   sourceStatus: 'ongoing',
   statusOverride: null,
   autoEnabled: true,
+  activateAfterCheck: false,
   intervalHours: 6,
   checkedAt: null,
   nextCheckAt: null,
@@ -33,7 +35,7 @@ let wrapper: VueWrapper
 let state: ReturnType<typeof useMyFollows>
 let details: ReturnType<typeof useFollowDetails>
 async function render(items: MyFollowItem[] = [item]) {
-  mocks.api.mockImplementation(async () => Response.json({ items, total: items.length, downloadEnabled: true }))
+  mocks.api.mockImplementation(async () => Response.json({ items, total: items.length, downloadEnabled: true, activeJobIds: [] }))
   wrapper = mount(
     defineComponent({
       setup() {
@@ -52,8 +54,81 @@ beforeEach(() => {
 })
 afterEach(() => {
   wrapper?.unmount()
+  vi.useRealTimers()
 })
 describe('my follows', () => {
+  it('shows the pending schedule, the latest error and any unresolved file review in the list', async () => {
+    const nextCheckAt = '2026-12-30T01:45:00Z'
+    const items = [
+      { ...item, autoEnabled: false, activateAfterCheck: true, nextCheckAt },
+      {
+        ...item,
+        bookId: 6,
+        autoEnabled: false,
+        lastJobStatus: 'failed',
+        lastError: '番茄目录访问失败 (HTTP 445)',
+        reviewReason: '写入结果未确认，请核对原书与备份',
+      },
+    ]
+    mocks.api.mockImplementation(async () => Response.json({ items, total: 2, downloadEnabled: true, activeJobIds: [] }))
+    wrapper = mount(MyFollowsView, {
+      global: { plugins: [i18n], stubs: { PageTitleRow: true, ReadingSubscriptions: true, RouterLink: true, ChoiceSelect: true } },
+    })
+    await flushPromises()
+    const [pending, review] = wrapper.findAll('article')
+    expect(pending.text()).toContain('核对后启用自动追更')
+    expect(pending.get('time').attributes('datetime')).toEqual(nextCheckAt)
+    expect(review.text()).toContain('HTTP 445')
+    expect(review.text()).toContain('backup')
+  })
+  it('tracks accepted checks outside the failed filter through transient errors and stops once all have finished', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const failed = { ...item, lastJobStatus: 'failed' }
+    await render([failed, { ...failed, bookId: 6 }, { ...failed, bookId: 7 }])
+    state.filter.value = 'failed'
+    await flushPromises()
+    state.all.value = true
+    const empty = { items: [], total: 0, downloadEnabled: true }
+    mocks.api
+      .mockResolvedValueOnce(
+        Response.json([
+          { bookId: 5, outcome: 'accepted', jobId: 42 },
+          { bookId: 6, outcome: 'accepted', jobId: 43 },
+          { bookId: 7, outcome: 'busy' },
+        ]),
+      )
+      .mockResolvedValueOnce(Response.json({ ...empty, activeJobIds: [42, 43, 77] }))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(Response.json({ ...empty, activeJobIds: [43, 77] }))
+      .mockResolvedValueOnce(Response.json({ ...empty, items: [failed], total: 1, activeJobIds: [77] }))
+    await state.check()
+    expect(state.result.value.items).toEqual([])
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(state.error.value).not.toBe('')
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(state.error.value).toBe('')
+    expect(state.result.value.items).toEqual([])
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(state.result.value.items).toEqual([failed])
+    expect(mocks.api).toHaveBeenLastCalledWith('/api/v1/book-follows?filter=failed&page=1&q=', expect.any(Object))
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(mocks.api).toHaveBeenCalledTimes(7)
+  })
+  it('continues polling a single retry across a filter change and stops on unmount', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await render()
+    mocks.api
+      .mockResolvedValueOnce(Response.json([{ bookId: 5, outcome: 'accepted', jobId: 42 }]))
+      .mockImplementation(async () => Response.json({ items: [], total: 0, downloadEnabled: true, activeJobIds: [42] }))
+    await state.retry(item)
+    state.filter.value = 'review'
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(mocks.api).toHaveBeenNthCalledWith(5, '/api/v1/book-follows?filter=review&page=1&q=', expect.any(Object))
+    wrapper.unmount()
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(mocks.api).toHaveBeenCalledTimes(5)
+  })
   it('applies a bounded interval only to editable idle rows and explains partial results', async () => {
     await render([
       item,

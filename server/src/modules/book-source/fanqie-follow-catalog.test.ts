@@ -43,6 +43,14 @@ describe('Fanqie follow catalogue contract', () => {
     expect(parseFanqieFollowCatalog(html(page, '', '<div>已完结，阅读最后一章</div>'), bookId).status).toBe('unknown');
     expect(parseFanqieFollowCatalog(html(page, '连载中', '<span class="info-label-yellow">已完结</span>'), bookId).status).toBe('unknown');
   });
+  it('does not accept a completed catalog that disagrees with the reported final chapter', () => {
+    const stale = { ...page, lastChapterTitle: '第二章' };
+    expect(() => parseFanqieFollowCatalog(html(stale, '已完结'), bookId)).toThrow('末章不一致');
+    expect(() => parseFanqieFollowCatalog(html({ ...page, lastChapterItemId: '123' }, '已完结'), bookId)).toThrow('末章不一致');
+    expect(parseFanqieFollowCatalog(html({ ...stale, lastChapterItemId: chapter.itemId }, '已完结'), bookId).status).toBe('completed');
+    expect(parseFanqieFollowCatalog(html({ ...page, lastChapterTitle: ' 第一章 ' }, '已完结'), bookId).status).toBe('completed');
+    expect(parseFanqieFollowCatalog(html(stale), bookId).status).toBe('ongoing');
+  });
   it('retains exact stable IDs and safely parses braces inside JSON strings', () => {
     const parsed = parseFanqieFollowCatalog(html({ ...page, bookName: '作品 } \\" 名称' }), bookId);
     expect(parsed.chapters).toEqual([{ id: chapter.itemId, title: chapter.title }]);
@@ -76,7 +84,10 @@ describe('Fanqie follow catalogue contract', () => {
     const data = { ...chapter, bookId, chapterWordNumber: '2382' };
     const reader = (value: object) => `<script>window.__INITIAL_STATE__=${JSON.stringify({ reader: { chapterData: value } })}</script>`;
     expect(parseFanqieChapterWordCount(reader({ ...data, isChapterLock: true }), bookId, { id: chapter.itemId, title: chapter.title })).toBe(2382);
+    expect(parseFanqieChapterWordCount(reader({ ...data, title: ' 第一章 ' }), bookId, { id: chapter.itemId, title: chapter.title })).toBe(2382);
     for (const patch of [
+      { title: '第一章 续' },
+      { title: null },
       { bookId: '9999999999999999999' },
       { needPay: 1 },
       { isPaidStory: true },

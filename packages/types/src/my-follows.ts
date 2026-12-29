@@ -11,6 +11,7 @@ export type MyFollowOutcome = "accepted" | "unavailable" | "busy" | "review" | "
 export interface MyFollowBatchResult {
   bookId: number;
   outcome: MyFollowOutcome;
+  jobId?: number;
 }
 export interface FollowUpdateTarget {
   bookId: number;
@@ -29,6 +30,7 @@ export interface MyFollowItem {
   sourceStatus: SerializationStatus;
   statusOverride: SerializationStatus | null;
   autoEnabled: boolean;
+  activateAfterCheck: boolean;
   intervalHours: number;
   checkedAt: string | null;
   nextCheckAt: string | null;
@@ -67,6 +69,7 @@ export interface FollowComparisonPreview {
 }
 export interface MyFollowsPage {
   items: MyFollowItem[];
+  activeJobIds: number[];
   total: number;
   downloadEnabled: boolean;
 }

@@ -8,6 +8,8 @@ import * as unzipper from 'unzipper';
 import type { FollowChapterSnapshot, FollowCatalog } from '@bookorbit/types';
 import { assertSourceEpub } from './validate-source-epub';
 import { appendInlineVolumeToc } from './book-follow-inline-toc';
+import { chapterBodyText, duplicateChapterPosition, removeHiddenChapterContent } from '../../common/utils/epub-validation';
+import { resolveEpubHref } from '../../common/utils/epub-navigation-path.utils';
 import { isGeneratedVolumePage } from '../../common/utils/epub-xhtml.utils';
 import { writeZipArchive, type ZipRewriteEntry } from '../../common/utils/zip-rewrite';
 
@@ -67,21 +69,49 @@ async function open(path: string) {
   return { files, read, opfPath, $, manifest, spine };
 }
 
+type FollowEpub = Awaited<ReturnType<typeof open>>;
+const fileChanged = '本地文件发生变化，请重新核对目录映射';
+
 export async function establishFollowBaseline(path: string, catalog: FollowCatalog): Promise<FollowChapterSnapshot[]> {
-  return readFollowBaseline(path, catalog, false);
+  return readFollowBaseline(await open(path), catalog);
 }
 
-export async function verifiedAppendBaseline(path: string, catalog: FollowCatalog, previous: readonly FollowChapterSnapshot[]) {
-  const changed = '本地文件发生变化，请重新核对目录映射';
-  const actual = await readFollowBaseline(path, catalog, true, previous).catch(() => {
-    throw new ConflictException(changed);
+function sameChapter(saved: FollowChapterSnapshot, found: FollowChapterSnapshot) {
+  return found.id === saved.id && found.title === saved.title && found.href === saved.href && found.sha256 === saved.sha256;
+}
+
+interface OutputChecks {
+  retainedChapters: number;
+  retainedIntroduction?: string;
+}
+
+async function verifySnapshot(path: string, catalog: FollowCatalog, expected: readonly FollowChapterSnapshot[], output?: OutputChecks) {
+  // Local XHTML has titles and paths but cannot prove the provider's chapter IDs.
+  const recorded = { ...catalog, chapters: [...expected] };
+  const ids = new Set(expected.map((chapter) => chapter.id));
+  if (ids.size !== expected.length || ids.has('')) throw new ConflictException(fileChanged);
+  const actual = await readFollowBaseline(await open(path), recorded, { verifiedReference: true, output });
+  if (actual.length !== expected.length || expected.some((chapter, index) => !sameChapter(chapter, actual[index]!)))
+    throw new ConflictException(fileChanged);
+  return recorded.chapters;
+}
+
+export async function verifiedAppliedBaseline(path: string, catalog: FollowCatalog, applied: readonly FollowChapterSnapshot[] | null | undefined) {
+  if (!applied?.length) throw new ConflictException(fileChanged);
+  return verifySnapshot(path, catalog, applied).catch(() => {
+    throw new ConflictException(fileChanged);
   });
-  if (!previous.length || actual.length <= previous.length) throw new ConflictException(changed);
-  for (const [index, saved] of previous.entries()) {
-    const found = actual[index]!;
-    if (found.id !== saved.id || found.href !== saved.href || found.sha256 !== saved.sha256) throw new ConflictException(changed);
-  }
-  return [...previous, ...actual.slice(previous.length)];
+}
+
+export async function verifiedAppendBaseline(
+  path: string,
+  catalog: FollowCatalog,
+  previous: readonly FollowChapterSnapshot[],
+  applied: readonly FollowChapterSnapshot[] | null | undefined,
+) {
+  if (!previous.length || !applied || applied.length <= previous.length || previous.some((chapter, i) => !sameChapter(chapter, applied[i]!)))
+    throw new ConflictException(fileChanged);
+  return verifiedAppliedBaseline(path, catalog, applied);
 }
 
 function relativeEpubPath(from: string, href: string) {
@@ -95,66 +125,100 @@ function relativeEpubPath(from: string, href: string) {
   return posix.join(posix.dirname(from), relative);
 }
 
-async function hasIllustration($: ReturnType<typeof load>, href: string, images: ReadonlySet<string>, read: (path: string) => Promise<Buffer>) {
-  const image = $('body img, body image').first();
-  const src = image.attr('src') ?? image.attr('href') ?? image.attr('xlink:href');
-  if (!src) return false;
-  try {
-    const path = relativeEpubPath(href, src);
-    if (!images.has(path)) return false;
-    const meta = await sharp(await read(path)).metadata();
-    return meta.width > 0 && meta.height > 0;
-  } catch {
-    return false;
+function illustrationVerifier(epub: FollowEpub) {
+  const images = new Set([...epub.manifest.values()].filter((item) => item.type?.startsWith('image/')).map((item) => item.path));
+  const verified = new Set<string>();
+  async function validImage(href: string, src: string) {
+    try {
+      const path = relativeEpubPath(href, src);
+      if (!images.has(path)) return false;
+      if (verified.has(path)) return true;
+      const meta = await sharp(await epub.read(path)).metadata();
+      if (!meta.width || !meta.height) return false;
+      verified.add(path);
+      return true;
+    } catch {
+      return false;
+    }
   }
+  return async ($: ReturnType<typeof load>, href: string, position: number) => {
+    const elements = $('body img,body image');
+    for (const element of elements) {
+      const image = $(element);
+      const src = image.attr('src') ?? image.attr('href') ?? image.attr('xlink:href');
+      if (!src || !(await validImage(href, src.trim()))) throw new ConflictException(`chapter-image:${position}`);
+    }
+    return elements.length > 0 || $('body svg').find('path,rect,circle,ellipse,line,polygon,polyline,text').length > 0;
+  };
 }
 
 type VolumePages = Map<string, { title: string; before: number }>;
 
+interface AppendChecks {
+  previous: readonly FollowChapterSnapshot[];
+  volumes: VolumePages;
+  wordCounts: ReadonlyMap<string, number>;
+  introduction?: string;
+}
+
+function checkWordCount(body: string, position: number, expected: number | undefined) {
+  if (!expected) throw new ConflictException('新增章节字数无法确认，未更新原文件');
+  // Fanqie can omit the interpunct between Han characters from its published count.
+  if (body.length !== expected && body.replace(/(\p{Script=Han})·(?=\p{Script=Han})/gu, '$1').length !== expected)
+    throw new ConflictException(['chapter-length', position, expected, body.length].join(':'));
+}
+
 async function readFollowBaseline(
-  path: string,
+  epub: FollowEpub,
   catalog: FollowCatalog,
-  verifiedReference: boolean,
-  previous?: readonly FollowChapterSnapshot[],
-  volumes?: VolumePages,
+  { verifiedReference, append, output }: { verifiedReference?: boolean; append?: AppendChecks; output?: OutputChecks } = {},
 ): Promise<FollowChapterSnapshot[]> {
-  const epub = await open(path);
   const title = epub.$('metadata').find('dc\\:title,title').first().text().trim();
   if (title !== catalog.title && /(?:第[一二三四五六七八九十百千\d]+[册部卷]|[上下中][册部卷]|vol(?:ume)?\.?\s*\d+)/i.test(title))
     throw new ConflictException('文件可能为分册，不能按整部作品自动关联');
   if (!verifiedReference && title !== catalog.title) throw new FollowBaselineReferenceRequired('文件书名与原来源不同，需要核验来源参考文件');
   const snapshot: FollowChapterSnapshot[] = [];
-  const images = new Set([...epub.manifest.values()].filter((item) => item.type?.startsWith('image/')).map((item) => item.path));
+  const verifyImages = illustrationVerifier(epub);
+  const seen = new Set<string>();
+  const bodies = new Map<string, number>();
   for (const item of epub.spine) {
+    if (seen.has(item.path)) throw new ConflictException('EPUB 阅读顺序重复引用同一章');
+    seen.add(item.path);
     const body = await epub.read(item.path);
     const $ = load(body.toString('utf8'), { xml: true });
     const title = $('h1,h2,h3').first().text().trim();
     const filename = posix.basename(item.path);
     if (isGeneratedVolumePage(filename, $, title)) {
-      if (volumes && previous && snapshot.length >= previous.length) {
-        if (volumes.has(item.path)) throw new ConflictException('新增卷目录重复');
-        volumes.set(item.path, { title, before: snapshot.length });
+      if (append && snapshot.length >= append.previous.length) {
+        append.volumes.set(item.path, { title, before: snapshot.length });
       }
       continue;
     }
-    if (
-      snapshot.length === 0 &&
-      ((filename === 'aux_00000.xhtml' && title === '简介') || (filename === 'table-of-contents.html' && title === '目录'))
-    )
+    if (!snapshot.length && filename === 'aux_00000.xhtml' && title === '简介') {
+      if (append) append.introduction = item.path;
       continue;
+    }
+    if (!snapshot.length && filename === 'table-of-contents.html' && title === '目录') continue;
     if (!title && snapshot.length === 0 && /(?:cover|title|nav|toc)/i.test(item.path)) continue;
     const chapter = catalog.chapters[snapshot.length];
-    const saved = previous?.[snapshot.length];
+    const saved = append?.previous[snapshot.length];
     const retainedHeading = saved && saved.id === chapter?.id && saved.href === item.path && saved.title === title;
     if (!chapter || (title !== chapter.title && !retainedHeading)) throw new ConflictException('目录与源章节不完全对应，需要人工核对');
-    if (previous && !saved) {
-      $('h1,h2,h3').first().remove();
-      $('script,style,[hidden]').remove();
-      const text = $('body')
-        .text()
-        .replace(/[\s\u200b-\u200d\u2060]/gu, '');
-      if ((!text || text === title.replace(/\s/g, '')) && !(await hasIllustration($, item.path, images, epub.read)))
-        throw new ConflictException(`目录第 ${snapshot.length + 1} 项缺少正文，未更新原文件`);
+    if (!saved) {
+      if (output?.retainedIntroduction && referencesPage($, item.path, output.retainedIntroduction))
+        throw new ConflictException('正文引用的简介与原有共享资源冲突，不能自动合并');
+      const position = snapshot.length + 1;
+      removeHiddenChapterContent($);
+      const text = chapterBodyText($);
+      const illustrated = await verifyImages($, item.path, position);
+      if (!illustrated) {
+        if (!text || text === title.normalize('NFC').replace(/\s/g, '')) throw new ConflictException(`chapter-empty:${position}`);
+        if (output) {
+          const prior = duplicateChapterPosition(bodies, text, position);
+          if (prior && position > output.retainedChapters) throw new ConflictException(`chapter-duplicate:${prior}:${position}`);
+        }
+      }
+      if (append && chapter.webReaderLocked) checkWordCount($('body').text().replace(/\s/g, ''), position, append.wordCounts.get(chapter.id));
     }
     snapshot.push({ ...chapter, href: item.path, sha256: createHash('sha256').update(body).digest('hex') });
   }
@@ -168,8 +232,8 @@ export async function establishFollowBaselineFromReference(
   catalog: FollowCatalog,
   verifiedImportIdentity = false,
 ) {
-  const expected = await readFollowBaseline(reference, catalog, true);
-  const actual = await readFollowBaseline(original, catalog, true);
+  const expected = await readFollowBaseline(await open(reference), catalog, { verifiedReference: true });
+  const actual = await readFollowBaseline(await open(original), catalog, { verifiedReference: true });
   if (expected.length !== catalog.chapters.length || actual.length > expected.length)
     throw new ConflictException('来源参考文件不完整，无法确认作品版本');
   for (let i = 0; i < actual.length; i++) {
@@ -197,6 +261,17 @@ export async function previewFollowTitles(path: string) {
   return links.toArray().map((node) => $(node).text().trim().slice(0, 300));
 }
 
+function referencesPage($: ReturnType<typeof load>, href: string, page: string) {
+  const base = posix.dirname(href) + '/';
+  for (const node of $('[href],[src],[data],[xlink\\:href]')) {
+    for (const key of ['href', 'src', 'data', 'xlink:href']) {
+      const target = $(node).attr(key)?.trim();
+      if (target && resolveEpubHref(target, base).split('#')[0] === page) return true;
+    }
+  }
+  return false;
+}
+
 export async function appendFollowEpub(
   original: string,
   incoming: string,
@@ -208,7 +283,8 @@ export async function appendFollowEpub(
   const old = await open(original);
   const next = await open(incoming);
   const volumes: VolumePages = new Map();
-  const nextSnapshot = await readFollowBaseline(incoming, catalog, true, baseline, volumes);
+  const append: AppendChecks = { previous: baseline, volumes, wordCounts };
+  const nextSnapshot = await readFollowBaseline(next, catalog, { verifiedReference: true, append });
   if (nextSnapshot.length !== catalog.chapters.length || nextSnapshot.length <= baseline.length || old.opfPath !== next.opfPath)
     throw new ConflictException('新文件目录不完整或 EPUB 布局发生变化');
   const renamed = new Map<string, { before: string; after: string }>();
@@ -224,18 +300,6 @@ export async function appendFollowEpub(
     )
       throw new ConflictException('已有章节身份、顺序或本地文件发生变化，需要重新核对');
     if (saved.title !== candidate.title) renamed.set(saved.href, { before: saved.title, after: candidate.title });
-  }
-  for (let i = baseline.length; i < nextSnapshot.length; i++) {
-    const chapter = nextSnapshot[i]!;
-    if (!chapter.webReaderLocked) continue;
-    const expected = wordCounts.get(chapter.id);
-    const $ = load((await next.read(chapter.href)).toString('utf8'), { xml: true });
-    $('h1,h2,h3').first().remove();
-    const body = $('body').text().replace(/\s/g, '');
-    if (!expected) throw new ConflictException('新增章节字数无法确认，未更新原文件');
-    // Fanqie can omit the interpunct between Han characters from its published count.
-    if (body.length !== expected && body.replace(/(\p{Script=Han})·(?=\p{Script=Han})/gu, '$1').length !== expected)
-      throw new ConflictException(['chapter-length', i + 1, expected, body.length].join(':'));
   }
   if (next.spine.length <= old.spine.length || old.spine.some((item, i) => next.spine[i]?.path !== item.path || next.spine[i]?.id !== item.id))
     throw new ConflictException('新文件阅读顺序不是原目录的追加');
@@ -332,11 +396,15 @@ export async function appendFollowEpub(
   }
   if (!navigationCount) throw new ConflictException('原书没有可追加的 EPUB 导航目录');
   const chapterPaths = new Set(baseline.map((chapter) => chapter.href));
+  const outputChecks: OutputChecks = { retainedChapters: baseline.length };
   for (const [name] of old.files) {
     if (changed.has(name) || chapterPaths.has(name) || !next.files.has(name)) continue;
     const before = await old.read(name);
     const after = await next.read(name);
-    if (!before.equals(after)) throw new ConflictException('已有共享资源发生变化，不能自动合并');
+    if (before.equals(after)) continue;
+    if (name !== append.introduction || load(before.toString('utf8'), { xml: true })('body h1').first().text().trim() !== '简介')
+      throw new ConflictException('已有共享资源发生变化，不能自动合并');
+    outputChecks.retainedIntroduction = name;
   }
   let writtenBytes = 0;
   const boundedStream = (entry: unzipper.File) => {
@@ -358,6 +426,5 @@ export async function appendFollowEpub(
   }
   for (const [name, entry] of next.files) if (!old.files.has(name)) entries.push({ name, source: () => boundedStream(entry) });
   await writeZipArchive(output, entries);
-  await assertSourceEpub(output);
-  return [...baseline, ...nextSnapshot.slice(baseline.length)];
+  return verifySnapshot(output, catalog, [...baseline, ...nextSnapshot.slice(baseline.length)], outputChecks);
 }

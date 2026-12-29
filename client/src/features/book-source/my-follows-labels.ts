@@ -6,7 +6,7 @@ export const followLabels = {
   filters: {
     all: '全部订阅',
     enabled: '自动追更中',
-    paused: '已暂停',
+    paused: '已暂停或待启用',
     available: '待更新',
     review: '需要核对',
     completed: '已完结',
@@ -22,6 +22,7 @@ export const followLabels = {
   setInterval: '设置周期',
   intervalHint: '周期为 1 至 168 小时，已有更早的检查计划会保留。',
   accepted: '已受理',
+  tracking: '尚未完成的检查任务',
   outcomes: {
     accepted: '已受理',
     unavailable: '书籍或来源不可用',
@@ -49,6 +50,7 @@ export const followLabels = {
   checkAgain: '重新检查',
   operations: { check: '检查目录', update: '手动更新', automatic: '自动追更' },
   active: '自动追更',
+  pending: '核对后启用自动追更',
   paused: '已暂停',
   restore: '恢复来源状态',
   reopen: '改为连载中',

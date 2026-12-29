@@ -96,6 +96,7 @@ export interface JobExtra {
   nextFollowCheckAt?: string;
   /** First conflicting entry in the source directory, counting from one. */
   chapterPosition?: number;
+  duplicateChapterPosition?: number;
   expectedLength?: number;
   actualLength?: number;
   failed?: number;

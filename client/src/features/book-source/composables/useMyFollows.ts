@@ -1,8 +1,6 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import {
   Permission,
-  followReviewDetail,
   type BookFollowSettings,
   type MyFollowAction,
   type MyFollowBatch,
@@ -36,7 +34,9 @@ export function useMyFollows() {
   const draft = ref('')
   const search = ref('')
   const page = ref(1)
-  const result = ref<MyFollowsPage>({ items: [], total: 0, downloadEnabled: false })
+  const result = ref<MyFollowsPage>({ items: [], activeJobIds: [], total: 0, downloadEnabled: false })
+  const submitted = ref(new Set<number>())
+  const pendingChecks = computed(() => submitted.value.size)
   const pages = computed(() => Math.max(1, Math.ceil(result.value.total / pageSize)))
   const interval = ref(6)
   const validInterval = computed(() => Number.isInteger(interval.value) && interval.value >= 1 && interval.value <= 168)
@@ -71,6 +71,9 @@ export function useMyFollows() {
     controller?.abort()
     clearTimeout(timer)
   })
+  function pollWhileActive() {
+    if (!unmounted && (pendingChecks.value || result.value.items.some(isActive))) timer = setTimeout(load, 4000)
+  }
   async function load() {
     clearTimeout(timer)
     controller?.abort()
@@ -83,17 +86,22 @@ export function useMyFollows() {
       const data = await request<MyFollowsPage>(`${base}?${params}`, { signal: active.signal })
       if (active.signal.aborted) return
       result.value = data
+      for (const id of submitted.value) {
+        if (!data.activeJobIds.includes(id)) submitted.value.delete(id)
+      }
       checked.value = checked.value.filter((id) => selectable.value.includes(id))
       if (page.value > pages.value) {
         page.value = pages.value
         void load()
         return
       }
-      if (data.items.some(isActive)) timer = setTimeout(load, 4000)
     } catch (cause) {
       if (!active.signal.aborted) error.value = sourceErrorMessage(cause, 'bookFollow.loadError')
     } finally {
-      if (!active.signal.aborted) loading.value = false
+      if (!active.signal.aborted) {
+        loading.value = false
+        pollWhileActive()
+      }
     }
   }
   onMounted(load)
@@ -101,7 +109,7 @@ export function useMyFollows() {
     checked.value = []
     feedback.value = []
     page.value = n
-    result.value = { items: [], total: 0, downloadEnabled: false }
+    result.value = { items: [], activeJobIds: [], total: 0, downloadEnabled: false }
     void load()
   }
   function submit() {
@@ -127,6 +135,7 @@ export function useMyFollows() {
       if (!unmounted) await load()
     } catch (cause) {
       error.value = sourceErrorMessage(cause, 'bookFollow.saveError')
+      pollWhileActive()
     } finally {
       busy.value = false
     }
@@ -142,6 +151,9 @@ export function useMyFollows() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       })
+      for (const row of outcomes) {
+        if (row.outcome === 'accepted' && row.jobId !== undefined) submitted.value.add(row.jobId)
+      }
       const skipped = outcomes.filter((row) => row.outcome !== 'accepted')
       return [
         `${labels.accepted} ${outcomes.length - skipped.length}/${outcomes.length}`,
@@ -191,6 +203,7 @@ export function useMyFollows() {
     canEnable,
     error,
     feedback,
+    pendingChecks,
     load,
     submit,
     previous,
@@ -201,18 +214,6 @@ export function useMyFollows() {
     enable,
     setIntervalHours,
     correct,
-  }
-}
-
-export function useFollowReviewMessage() {
-  const { t } = useI18n()
-  return (message: string | null | undefined) => {
-    if (message === '下载期间源目录已变化，请重新检查') return t('bookFollow.catalogChanged')
-    const detail = followReviewDetail(message)
-    if (!detail) return message
-    if (detail.expected) return t('bookFollow.lengthAt', { position: detail.position, expected: detail.expected, actual: detail.actual })
-    if (detail.position) return t('bookFollow.conflictAt', { position: detail.position })
-    return t(`jobsArea.types.book-follow.reasons.${detail.reason}`)
   }
 }
 

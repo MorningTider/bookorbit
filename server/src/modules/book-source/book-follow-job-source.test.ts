@@ -108,6 +108,7 @@ describe('book follow job API', () => {
     ['番茄下载器请求失败 (HTTP 502)', 'fanqie-download-http', { httpStatus: 502 }],
     ['追更任务在写入原书前中断，未修改原书', 'interrupted', null],
     ['番茄目录数量不完整', 'catalog-incomplete', null],
+    ['番茄完结信息与末章不一致，稍后重新检查', 'catalog-final-mismatch', null],
   ] as const)('maps the known failure %s', async (message, reason, extra) => {
     expect(await read('failed', message)).toMatchObject({ reason, extra });
   });
@@ -126,6 +127,10 @@ describe('book follow job API', () => {
   });
 
   it('preserves review details and uses updatedAt only for legacy terminal jobs', async () => {
+    expect(await read('needs-you', 'chapter-duplicate:2:6', { status: 'needs-you' })).toMatchObject({
+      reason: 'chapter-duplicate',
+      extra: { chapterPosition: 2, duplicateChapterPosition: 6 },
+    });
     expect(await read('needs-you', 'chapter-length:3:21:12', { status: 'needs-you', startedAt: null, endedAt: null })).toMatchObject({
       reason: 'chapter-length',
       extra: { chapterPosition: 3, expectedLength: 21, actualLength: 12 },

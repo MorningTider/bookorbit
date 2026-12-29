@@ -1135,6 +1135,20 @@
       "when": 1798302285148,
       "tag": "0189_index_duplicate_references",
       "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1798567509679,
+      "tag": "0190_follow_verified_chapters",
+      "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1798567767121,
+      "tag": "0191_follow_pending_due_index",
+      "breakpoints": true
     }
   ]
 }

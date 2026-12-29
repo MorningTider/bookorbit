@@ -25,7 +25,11 @@ function jobDetail({ job, followRecovered, nextFollowCheckAt }: FollowPageRow, v
     return {
       reason: review?.reason ?? 'review',
       extra: review?.position
-        ? { chapterPosition: review.position, ...(review.expected ? { expectedLength: review.expected, actualLength: review.actual } : {}) }
+        ? {
+            chapterPosition: review.position,
+            ...(review.duplicatePosition ? { duplicateChapterPosition: review.duplicatePosition } : {}),
+            ...(review.expected ? { expectedLength: review.expected, actualLength: review.actual } : {}),
+          }
         : null,
     };
   }
@@ -42,6 +46,7 @@ function jobDetail({ job, followRecovered, nextFollowCheckAt }: FollowPageRow, v
     if (reason) return { reason, extra: { ...extra, httpStatus: Number(http[2]) } };
   }
   if (job.error === '追更任务在写入原书前中断，未修改原书') return { reason: 'interrupted', extra };
+  if (job.error === '番茄完结信息与末章不一致，稍后重新检查') return { reason: 'catalog-final-mismatch', extra };
   if (job.error === '番茄目录不完整' || job.error === '番茄目录数量不完整') return { reason: 'catalog-incomplete', extra };
   return { reason: 'failed', extra };
 }

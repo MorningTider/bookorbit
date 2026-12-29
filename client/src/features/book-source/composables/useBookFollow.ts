@@ -1,11 +1,10 @@
 import { computed, onUnmounted, ref, watch, type Ref } from 'vue'
-import { followReviewDetail, Permission, type BookFollowResponse, type SerializationStatus } from '@bookorbit/types'
+import { followReviewDetail, Permission, type BookFollowResponse, type BookFollowSettings, type SerializationStatus } from '@bookorbit/types'
 import { api } from '@/lib/api'
+import { describeFollowReview, legacyCatalogChange } from '@/lib/follow-review'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useI18n } from 'vue-i18n'
 import { sourceErrorMessage } from './source-errors'
-
-const legacyCatalogChange = '下载期间源目录已变化，请重新检查'
 
 export function useBookFollow(bookId: Ref<number>) {
   const { t } = useI18n()
@@ -25,14 +24,10 @@ export function useBookFollow(bookId: Ref<number>) {
   const active = computed(() => ['queued', 'running'].includes(response.value?.job?.status ?? ''))
   const review = computed(() => followReviewDetail(response.value?.follow?.reviewReason))
   const keepMapping = computed(() => review.value?.reason !== 'file-changed' && review.value?.reason !== 'missing-baseline')
-  const reviewMessage = computed(() => {
-    const message = response.value?.job?.error || response.value?.follow?.reviewReason
-    if (message === legacyCatalogChange) return t('bookFollow.catalogChanged')
-    const detail = followReviewDetail(message)
-    if (!detail) return message
-    if (detail.expected) return t('bookFollow.lengthAt', { position: detail.position, expected: detail.expected, actual: detail.actual })
-    if (detail.position) return t('bookFollow.conflictAt', { position: detail.position })
-    return t(`jobsArea.types.book-follow.reasons.${detail.reason}`)
+  const reviewMessage = computed(() => describeFollowReview(response.value?.job?.error, response.value?.follow?.reviewReason))
+  const scheduled = computed(() => {
+    const follow = response.value?.follow
+    return follow?.autoEnabled || (follow?.activateAfterCheck && !!follow.nextCheckAt)
   })
   const visible = computed(() => {
     const data = response.value
@@ -40,6 +35,8 @@ export function useBookFollow(bookId: Ref<number>) {
     return (
       data.follow?.effectiveStatus !== 'completed' ||
       active.value ||
+      data.job?.status === 'failed' ||
+      data.follow.activateAfterCheck ||
       !data.follow.checkedAt ||
       !!data.follow.availableChapters ||
       !!data.follow.reviewReason
@@ -49,7 +46,12 @@ export function useBookFollow(bookId: Ref<number>) {
     const saved = response.value?.follow
     return saved && saved.sourceBookId === sourceBookId.value && String(saved.fileId) === fileId.value ? saved : null
   })
+  const settingsChanged = computed(() => {
+    const saved = savedTarget.value
+    return !saved || (saved.statusOverride ?? 'source') !== statusOverride.value || saved.autoEnabled !== autoEnabled.value
+  })
   const canAuto = computed(() => {
+    if (review.value?.reason === 'commit-uncertain') return false
     if (statusOverride.value !== 'source') return statusOverride.value === 'ongoing'
     const saved = savedTarget.value
     return (
@@ -111,19 +113,20 @@ export function useBookFollow(bookId: Ref<number>) {
         (data.job.id !== previous.job?.id || data.job.status !== previous.job?.status)
       )
         revision.value++
+      const resetForm = !previous || !settingsChanged.value || (preserveError && !error.value)
       response.value = data
-      if (!busy.value) {
+      if (!busy.value && resetForm) {
         fileId.value = String(data.follow?.fileId ?? data.files[0]?.id ?? '')
         sourceBookId.value = data.follow?.sourceBookId ?? data.candidates[0]?.sourceBookId ?? ''
         statusOverride.value = data.follow?.statusOverride ?? 'source'
         autoEnabled.value = data.follow?.autoEnabled ?? false
       }
       if (active.value && !disposed) timer = setTimeout(load, 3000)
-      else if (data.follow?.autoEnabled && !disposed) timer = setTimeout(load, 60000)
+      else if (scheduled.value && !disposed) timer = setTimeout(load, 60000)
     } catch (cause) {
       if (!own.signal.aborted && !disposed) {
         error.value = sourceErrorMessage(cause, 'bookFollow.loadError')
-        if (active.value || response.value?.follow?.autoEnabled) timer = setTimeout(load, 5000)
+        if (active.value || scheduled.value || preserveError) timer = setTimeout(load, 5000)
       }
     }
   }
@@ -136,19 +139,23 @@ export function useBookFollow(bookId: Ref<number>) {
     error.value = ''
     const id = bookId.value
     try {
-      const settingsResponse = await api(`/api/v1/books/${id}/follow`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const resetBaseline = operation === 'recheck' && !keepMapping.value
+      if (operation === 'save' || settingsChanged.value || resetBaseline) {
+        const settings: BookFollowSettings = {
           fileId: Number(fileId.value),
           sourceBookId: sourceBookId.value,
           statusOverride: statusOverride.value === 'source' ? null : (statusOverride.value as SerializationStatus),
           autoEnabled: !response.value?.readOnly && canAuto.value && autoEnabled.value,
-          ...(operation === 'recheck' && !keepMapping.value ? { resetBaseline: true } : {}),
-        }),
-      })
-      if (!settingsResponse.ok) throw new Error(t('bookFollow.saveError'))
-      if (id === bookId.value && !disposed) revision.value++
+          ...(resetBaseline ? { resetBaseline: true } : {}),
+        }
+        const settingsResponse = await api(`/api/v1/books/${id}/follow`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(settings),
+        })
+        if (!settingsResponse.ok) throw new Error(t('bookFollow.saveError'))
+        if (id === bookId.value && !disposed) revision.value++
+      }
       if (operation !== 'save') {
         const result = await api(`/api/v1/books/${id}/follow/jobs`, {
           method: 'POST',

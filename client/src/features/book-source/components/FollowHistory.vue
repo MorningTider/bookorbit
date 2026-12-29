@@ -2,10 +2,10 @@
 import { useI18n } from 'vue-i18n'
 import { formatDateTime } from '@/i18n/formatters'
 import { followLabels as labels } from '../my-follows-labels'
-import { pageSize, useFollowDetails, useFollowReviewMessage } from '../composables/useMyFollows'
+import { pageSize, useFollowDetails } from '../composables/useMyFollows'
+import { describeFollowReview } from '@/lib/follow-review'
 const props = defineProps<{ bookId: number; canCompare: boolean }>()
 const { t } = useI18n()
-const describeError = useFollowReviewMessage()
 const { opened, records, comparison, loading, error, page, history, compare, previous, next } = useFollowDetails(props.bookId)
 function operation(value: string) {
   return labels.operations[value as keyof typeof labels.operations] ?? value
@@ -34,7 +34,7 @@ function operation(value: string) {
           <span v-if="run.availableChapters">{{ t('bookFollow.available', { count: run.availableChapters }) }}</span>
           <span v-if="run.durationMs !== null" class="text-muted-foreground">{{ run.durationMs }} ms</span>
           <span v-if="run.firstAddedTitle" class="wrap-anywhere">{{ run.firstAddedTitle }}</span>
-          <p v-if="run.error" class="w-full wrap-anywhere text-destructive">{{ describeError(run.error) }}</p>
+          <p v-if="run.error" class="w-full wrap-anywhere text-destructive">{{ describeFollowReview(run.error) }}</p>
         </li>
       </ol>
       <div v-if="page > 1 || records.length === pageSize" class="mt-2 flex items-center gap-3">

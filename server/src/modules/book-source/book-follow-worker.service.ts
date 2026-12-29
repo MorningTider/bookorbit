@@ -1,12 +1,14 @@
-import { BadGatewayException, ConflictException, Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
+import { BadGatewayException, ConflictException, ForbiddenException, Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { libraryFilePolicy } from '../../common/services/library-file-policy';
 import type { ConfigType } from '@nestjs/config';
-import { createHash, randomUUID } from 'node:crypto';
-import { chmod, copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createReadStream } from 'node:fs';
-import { mapWithConcurrency } from '../../common/utils/batch.utils';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { FollowChapter } from '@bookorbit/types';
+import { fullFileSha256 } from '../../common/utils/full-file-sha256.utils';
+import { stageFollowBackup } from './book-follow-backup';
 import { storageConfig } from '../../config/config';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AuthService } from '../auth/auth.service';
@@ -28,6 +30,7 @@ import {
   establishFollowBaselineFromReference,
   followEpubTitle,
   FollowBaselineReferenceRequired,
+  verifiedAppliedBaseline,
   verifiedAppendBaseline,
 } from './book-follow-epub';
 
@@ -56,7 +59,7 @@ export class BookFollowWorker implements OnModuleDestroy {
 
   private async user(userId: number, bookId: number) {
     const user = await this.auth.findActingUser(userId);
-    if (!user) throw new ConflictException('账号已停用');
+    if (!user) throw new ForbiddenException('账号已停用');
     requireFollowPermission(user);
     await this.books.verifyBookAccess(bookId, user, 'editor');
     await this.policy.assertEnabled('fanqie');
@@ -77,7 +80,10 @@ export class BookFollowWorker implements OnModuleDestroy {
       this.logger.log(`[book_follow.schedule] [start] batchSize=${due.length} - scheduling due subscriptions`);
       for (const follow of due) {
         try {
-          if (!shouldScheduleFollow(follow.sourceStatus, follow.statusOverride, follow.autoEnabled, follow.availableChapters)) {
+          if (
+            !follow.activateAfterCheck &&
+            !shouldScheduleFollow(follow.sourceStatus, follow.statusOverride, follow.autoEnabled, follow.availableChapters)
+          ) {
             await this.repository.rescheduleDue(follow, 'disable');
             disabled++;
             continue;
@@ -89,7 +95,7 @@ export class BookFollowWorker implements OnModuleDestroy {
             disabled++;
             continue;
           }
-          await this.repository.enqueue(follow, 'automatic');
+          await this.repository.enqueue(follow, follow.activateAfterCheck ? 'check' : 'automatic');
           queued++;
           this.changes.notify({ type: 'book-follow', ownerId: follow.userId, state: true });
         } catch (error) {
@@ -126,6 +132,10 @@ export class BookFollowWorker implements OnModuleDestroy {
       if (this.tomato.isDownloading) return;
       const job = await this.repository.claim(this.workerId);
       if (!job) return;
+      if (this.stopping) {
+        await this.repository.defer(job.id, this.workerId);
+        return;
+      }
       const controller = new AbortController();
       const promise = this.run(job, controller.signal)
         .catch((error: unknown) => {
@@ -151,6 +161,8 @@ export class BookFollowWorker implements OnModuleDestroy {
     const startedAt = Date.now();
     let directory: string | null = null;
     let committing = false;
+    let cancelled = false;
+    let backup: Awaited<ReturnType<typeof stageFollowBackup>> | undefined;
     this.logger.log(
       `[book_follow.job] [start] jobId=${job.id} bookId=${job.bookId} userId=${job.userId} operation=${job.operation} - follow task started`,
     );
@@ -173,12 +185,8 @@ export class BookFollowWorker implements OnModuleDestroy {
       signal.throwIfAborted();
       await this.user(job.userId, job.bookId);
       signal.throwIfAborted();
-      if (catalog.status === 'unknown' && follow.sourceStatus !== 'unknown' && !follow.statusOverride && follow.autoEnabled)
+      if (catalog.status === 'unknown' && !follow.statusOverride && (follow.activateAfterCheck || follow.autoEnabled))
         throw new BadGatewayException('未能确认来源的连载状态，已保留原状态和自动追更计划');
-      const observed = await this.serialization.observe(job.bookId, follow.fileId, catalog, version.sha256);
-      // Unknown is absence of evidence, not evidence that a previously completed book reopened.
-      if (catalog.status !== 'unknown')
-        await this.metadata.synchronizeSerializationTags(job.bookId, effectiveSerializationStatus(catalog.status, follow.statusOverride));
       const status = {
         sourceStatus: catalog.status,
         statusEvidence: catalog.statusEvidence,
@@ -186,21 +194,35 @@ export class BookFollowWorker implements OnModuleDestroy {
       };
       const patch = (values: Parameters<BookFollowRepository['patch']>[2]) =>
         this.repository.patch(follow.id, job.userId, values, { id: job.id, workerId: this.workerId });
+      const applied =
+        !follow.chapters.length || follow.baselineSha256 !== version.sha256
+          ? await this.serialization.verifiedChapters(job.bookId, follow.fileId, catalog, version.sha256)
+          : null;
       if (
         job.operation === 'check' &&
+        !applied &&
         !follow.autoEnabled &&
         !follow.chapters.length &&
         !follow.availableChapters &&
         !follow.reviewReason &&
         effectiveSerializationStatus(catalog.status, follow.statusOverride) === 'completed'
       ) {
-        await patch({ ...status, reviewReason: null, autoEnabled: false, activateAfterCheck: false, nextCheckAt: null });
-        await this.repository.finish(job.id, this.workerId, 'completed');
+        if (catalog.status !== 'unknown') await this.metadata.synchronizeSerializationTags(job.bookId, 'completed');
+        await this.repository.finish(job.id, this.workerId, 'completed', null, {
+          ...status,
+          reviewReason: null,
+          autoEnabled: false,
+          activateAfterCheck: false,
+          nextCheckAt: null,
+        });
         return;
       }
       let baseline = follow.chapters;
       let referencePath: string | undefined;
-      if (!baseline.length) {
+      let aliasTitle: string | undefined;
+      if (!baseline.length && applied) {
+        baseline = await verifiedAppliedBaseline(file.absolutePath, catalog, applied);
+      } else if (!baseline.length) {
         try {
           baseline = await establishFollowBaseline(file.absolutePath, catalog);
         } catch (error) {
@@ -218,19 +240,24 @@ export class BookFollowWorker implements OnModuleDestroy {
           referencePath = join(directory, 'reference.epub');
           await writeFile(referencePath, reference.content, { mode: 0o600 });
           baseline = await establishFollowBaselineFromReference(file.absolutePath, referencePath, catalog, true);
-          await this.serialization.rememberAlias(job.bookId, follow.fileId, follow.sourceBookId, await followEpubTitle(file.absolutePath));
+          aliasTitle = await followEpubTitle(file.absolutePath);
         }
       } else if (follow.baselineSha256 !== version.sha256) {
-        if (!observed?.matchesAppliedRevision) throw new ConflictException('本地文件发生变化，请重新核对目录映射');
-        baseline = await verifiedAppendBaseline(file.absolutePath, catalog, baseline);
+        if (!applied) throw new ConflictException('本地文件发生变化，请重新核对目录映射');
+        baseline = await verifiedAppendBaseline(file.absolutePath, catalog, baseline, applied);
       }
       if (baseline !== follow.chapters) {
         if ((await this.versions.fileVersion(follow.fileId, user)).sha256 !== version.sha256)
           throw new ConflictException('建立目录映射时文件发生变化');
-        await patch({ chapters: baseline, baselineSha256: version.sha256 });
       }
       const comparison = compareFollowCatalog(baseline, catalog);
       if (comparison.state === 'needs-review') throw new ConflictException([comparison.reason, comparison.position].filter(Boolean).join(':'));
+      signal.throwIfAborted();
+      const manualMapping = job.operation === 'check' && !follow.activateAfterCheck && !follow.chapters.length;
+      await this.serialization.observe(job.bookId, follow.fileId, catalog, version.sha256, baseline, manualMapping);
+      if (aliasTitle) await this.serialization.rememberAlias(job.bookId, follow.fileId, follow.sourceBookId, aliasTitle);
+      if (catalog.status !== 'unknown')
+        await this.metadata.synchronizeSerializationTags(job.bookId, effectiveSerializationStatus(catalog.status, follow.statusOverride));
       const completed = effectiveSerializationStatus(catalog.status, follow.statusOverride) === 'completed';
       const checkOnly = !comparison.added.length || job.operation === 'check';
       const activate =
@@ -238,8 +265,9 @@ export class BookFollowWorker implements OnModuleDestroy {
         catalog.status === 'ongoing' &&
         !follow.statusOverride &&
         !libraryFilePolicy.isReadOnly(file.libraryId, file.readOnly);
-      await patch({
+      const values = {
         ...status,
+        ...(baseline !== follow.chapters ? { chapters: baseline, baselineSha256: version.sha256 } : {}),
         ...(follow.activateAfterCheck
           ? {
               activateAfterCheck: false,
@@ -250,22 +278,21 @@ export class BookFollowWorker implements OnModuleDestroy {
         availableChapters: comparison.added.length,
         ...(checkOnly ? { reviewReason: null } : {}),
         ...(completed && !comparison.added.length ? { autoEnabled: false, nextCheckAt: null } : {}),
-      });
+      };
       if (checkOnly) {
-        await this.repository.finish(job.id, this.workerId, 'completed');
+        await this.repository.finish(job.id, this.workerId, 'completed', null, values);
         return;
       }
+      await patch(values);
       if (
         comparison.added.some((chapter) => chapter.restricted) ||
         (catalog.restrictedChapters && !catalog.chapters.some((chapter) => chapter.restricted !== undefined))
       )
         throw new ConflictException('新增目录包含受限章节，未更新原文件');
-      const wordCounts = new Map(
-        await mapWithConcurrency(
-          comparison.added.filter((chapter) => chapter.webReaderLocked),
-          3,
-          async (chapter) => [chapter.id, await this.catalogs.chapterWordCount(follow.sourceBookId, chapter, signal)] as const,
-        ),
+      const wordCounts = await this.chapterWordCounts(
+        follow.sourceBookId,
+        comparison.added.filter((chapter) => chapter.webReaderLocked),
+        signal,
       );
       const parent = join(this.storage.appDataPath, 'follow-staging');
       await mkdir(parent, { recursive: true, mode: 0o700 });
@@ -300,58 +327,80 @@ export class BookFollowWorker implements OnModuleDestroy {
       const currentJob = await this.repository.heartbeat(job.id, this.workerId);
       if (!currentJob || currentJob.cancelRequested) {
         signal.throwIfAborted();
+        cancelled = true;
         throw new DOMException('任务已取消', 'AbortError');
       }
       const backupRoot = join(this.storage.appDataPath, 'follow-backups', `${job.bookId}-${follow.fileId}`);
-      await mkdir(backupRoot, { recursive: true, mode: 0o700 });
-      const backup = join(backupRoot, 'previous.epub');
-      const temporaryBackup = join(backupRoot, 'pending.epub');
-      await copyFile(file.absolutePath, temporaryBackup);
-      await chmod(temporaryBackup, 0o600);
-      const hash = createHash('sha256');
-      for await (const chunk of createReadStream(temporaryBackup)) hash.update(chunk as Buffer);
-      if (hash.digest('hex') !== version.sha256) throw new ConflictException('备份期间文件发生变化，未更新原书');
-      await rename(temporaryBackup, backup);
-      if (!(await this.repository.beginCommit(job.id, this.workerId))) throw new DOMException('任务已取消', 'AbortError');
+      const expectedOutput = await fullFileSha256(output);
+      backup = await stageFollowBackup(backupRoot, file.absolutePath, version.sha256, job.id);
+      signal.throwIfAborted();
+      if (!(await this.repository.beginCommit(job.id, this.workerId))) {
+        cancelled = true;
+        throw new DOMException('任务已取消', 'AbortError');
+      }
       committing = true;
       await this.commits.replace(
         { bookId: job.bookId, fileId: follow.fileId, expectedSha256: version.sha256, incoming: output, format: 'epub' },
         currentUser,
       );
       const updated = await this.versions.fileVersion(follow.fileId, currentUser);
-      await this.serialization.applied(job.bookId, follow.fileId, updated.sha256);
-      await patch({
+      if (updated.sha256 !== expectedOutput) throw new ConflictException('写入后文件与已验证的 EPUB 不一致');
+      await backup.promote();
+      await this.serialization.applied(job.bookId, follow.fileId, updated.sha256, snapshot);
+      await this.repository.finish(job.id, this.workerId, 'completed', null, {
         chapters: snapshot,
         baselineSha256: updated.sha256,
         availableChapters: 0,
         reviewReason: null,
         ...(completed ? { autoEnabled: false, nextCheckAt: null } : {}),
       });
-      await this.repository.finish(job.id, this.workerId, 'completed');
     } catch (error) {
-      if (error instanceof TomatoBusyException) {
+      if (!committing && (error instanceof TomatoBusyException || (this.stopping && signal.aborted))) {
         await this.repository.defer(job.id, this.workerId);
         return;
       }
       const heartbeatFailed = signal.aborted && signal.reason instanceof Error && signal.reason.name !== 'AbortError';
       const message = heartbeatFailed ? signal.reason.message : error instanceof Error ? error.message : '追更失败';
       const status =
-        committing || error instanceof ConflictException
-          ? 'needs-you'
-          : !heartbeatFailed && (signal.aborted || (error instanceof Error && error.name === 'AbortError'))
-            ? 'cancelled'
-            : 'failed';
-      await this.repository.finish(job.id, this.workerId, status, sanitizeLogValue(message).slice(0, 500));
+        committing || error instanceof ConflictException ? 'needs-you' : !heartbeatFailed && (signal.aborted || cancelled) ? 'cancelled' : 'failed';
+      await this.repository.finish(
+        job.id,
+        this.workerId,
+        status,
+        committing ? '写入结果未确认，请核对原书与备份' : sanitizeLogValue(message).slice(0, 500),
+      );
       this.logger.warn(
         `[book_follow.job] [fail] jobId=${job.id} bookId=${job.bookId} userId=${job.userId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(message)}" - follow task did not complete`,
       );
     } finally {
+      if (!committing) await backup?.discard();
       if (directory) await rm(directory, { recursive: true, force: true });
       this.changes.notify({ type: 'book-follow', ownerId: job.userId, state: true });
       this.logger.log(
         `[book_follow.job] [end] jobId=${job.id} bookId=${job.bookId} userId=${job.userId} durationMs=${Date.now() - startedAt} fileCommitStarted=${committing} - follow task finished`,
       );
     }
+  }
+
+  private async chapterWordCounts(sourceBookId: string, chapters: FollowChapter[], signal: AbortSignal) {
+    const counts = new Map<string, number>();
+    const controller = new AbortController();
+    const batch = AbortSignal.any([signal, controller.signal]);
+    let next = 0;
+    const verify = async () => {
+      try {
+        while (!batch.aborted && next < chapters.length) {
+          const chapter = chapters[next++]!;
+          counts.set(chapter.id, await this.catalogs.chapterWordCount(sourceBookId, chapter, batch));
+          if (next < chapters.length) await delay(500, undefined, { signal: batch });
+        }
+      } catch (error) {
+        controller.abort(error);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, chapters.length) }, verify));
+    batch.throwIfAborted();
+    return counts;
   }
 
   private async downloadWithProgress(sourceBookId: string, jobId: number, total: number, signal: AbortSignal) {

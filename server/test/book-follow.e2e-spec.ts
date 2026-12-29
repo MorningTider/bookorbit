@@ -8,6 +8,8 @@ import { bookImportIdentities, bookFollows } from '../src/db/schema';
 import { FanqieFollowCatalog } from '../src/modules/book-source/fanqie-follow-catalog';
 import { TomatoRuntimeService } from '../src/modules/book-source/tomato-runtime.service';
 import { DownloadSourcePolicy } from '../src/modules/book-source/download-source-policy.service';
+import { AuthService } from '../src/modules/auth/auth.service';
+import { BookFollowService } from '../src/modules/book-source/book-follow.service';
 import { BookFollowWorker } from '../src/modules/book-source/book-follow-worker.service';
 import { establishFollowBaseline } from '../src/modules/book-source/book-follow-epub';
 import { catalog, writeBook } from './e2e/follow-fixture';
@@ -80,12 +82,27 @@ test(
       );
       return (await read(token)).follow!;
     }
-    const tokens = [primary.accessToken, editor.accessToken];
+    const actor = await ctx.app.get(AuthService).findActingUser(primary.userId);
+    fetch.mockRejectedValueOnce(new Error('番茄目录请求失败 (HTTP 445)'));
+    await ctx.app.get(BookFollowService).afterImport(bookId, original.sourceBookId, actor!, true);
+    const interrupted = await settle(primary.accessToken, 'failed');
+    expect(interrupted).toMatchObject({ chapterCount: 0, autoEnabled: false, activateAfterCheck: true });
+    expect(new Date(interrupted.nextCheckAt!).getTime() - Date.now()).toBeGreaterThan(14 * 60000);
+    expect(new Date(interrupted.nextCheckAt!).getTime() - Date.now()).toBeLessThanOrEqual(15 * 60000);
+    await ctx.db
+      .update(bookFollows)
+      .set({ nextCheckAt: new Date(0) })
+      .where(eq(bookFollows.id, interrupted.id));
+    await worker.schedule();
+    expect(await settle(primary.accessToken, 'completed')).toMatchObject({ chapterCount: 1, autoEnabled: true, activateAfterCheck: false });
+    expect(download).not.toHaveBeenCalled();
+    await settings(primary.accessToken, false);
     const center = '/api/v1/book-follows';
     const getCenter = (token: string, path = '') => ctx.app.inject({ method: 'GET', url: center + path, headers: authHeader(token) });
     const batch = (token: string, action: string, extra: object = {}) =>
       ctx.app.inject({ method: 'POST', url: center + '/batch', headers: authHeader(token), payload: { action, bookIds: [bookId], ...extra } });
-    for (const token of tokens) {
+    {
+      const token = editor.accessToken;
       await settings(token, false);
       const queued = await ctx.app.inject({ method: 'POST', url: url + '/jobs', headers: authHeader(token), payload: { operation: 'check' } });
       expect(queued.statusCode, queued.body).toBe(202);
@@ -107,8 +124,12 @@ test(
     });
     expect((await getCenter(editor.accessToken)).json()).toMatchObject({ total: 1, items: [{ bookId, intervalHours: 6, autoEnabled: false }] });
     expect((await batch(primary.accessToken, 'pause')).json()).toEqual([{ bookId, outcome: 'accepted' }]);
-    expect((await batch(primary.accessToken, 'check')).json()).toEqual([{ bookId, outcome: 'accepted' }]);
+    const accepted = (await batch(primary.accessToken, 'check')).json();
+    expect(accepted).toEqual([{ bookId, outcome: 'accepted', jobId: expect.any(Number) }]);
+    expect((await getCenter(primary.accessToken, '?filter=failed')).json()).toMatchObject({ items: [], activeJobIds: [accepted[0].jobId] });
+    expect((await getCenter(editor.accessToken)).json().activeJobIds).toEqual([]);
     await settle(primary.accessToken, 'completed');
+    expect((await getCenter(primary.accessToken, '?filter=failed')).json().activeJobIds).toEqual([]);
     fetch.mockResolvedValue(catalog(3));
     expect((await getCenter(primary.accessToken, `/${bookId}/compare`)).json()).toMatchObject({
       localCount: 1,
@@ -160,6 +181,9 @@ test(
     });
     expect((await getCenter(editor.accessToken, `/${bookId}/update`)).statusCode).toBe(404);
     expect((await read(editor.accessToken)).follow?.chapterCount).toBe(1);
+    const renamed = structuredClone(final);
+    renamed.chapters[1]!.title = '第二章新标题';
+    fetch.mockResolvedValue(renamed);
     await settings(editor.accessToken, true);
     await worker.schedule();
     expect(await settle(editor.accessToken, 'completed')).toMatchObject({ chapterCount: 3, autoEnabled: false, reviewReason: null });
@@ -169,5 +193,17 @@ test(
     const mapped = await establishFollowBaseline(path, final);
     expect(mapped).toHaveLength(3);
     expect(mapped[0]).toEqual(first);
+    const changed = structuredClone(final);
+    changed.chapters[1]!.id = '389';
+    fetch.mockResolvedValue(changed);
+    const another = await createUserAndLogin(ctx, {
+      permissions: [Permission.LibraryUpload, Permission.BookRequestAccess, Permission.BookRequestSelfFulfill, Permission.LibraryEditMetadata],
+    });
+    await grantLibraryAccess(ctx, another.userId, library.libraryId, 'editor');
+    await settings(another.accessToken, false);
+    await batch(another.accessToken, 'check');
+    expect(await settle(another.accessToken, 'needs-you')).toMatchObject({ chapterCount: 0, autoEnabled: false });
+    expect(await hash()).toBe(applied);
+    expect(download).toHaveBeenCalledTimes(1);
   },
 );

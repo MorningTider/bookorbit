@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { integer, jsonb, pgTable, primaryKey, timestamp, varchar, index } from 'drizzle-orm/pg-core';
-import type { SerializationStatus } from '@bookorbit/types';
+import type { FollowChapterSnapshot, SerializationStatus } from '@bookorbit/types';
 import { books, bookFiles } from './books';
 import { users } from './auth';
 
@@ -19,6 +19,7 @@ export const bookSerialization = pgTable(
     aliases: jsonb('aliases').$type<string[]>().notNull().default([]),
     status: varchar('status', { length: 20 }).$type<SerializationStatus>().notNull().default('unknown'),
     revision: integer('revision').notNull().default(0),
+    verifiedChapters: jsonb('verified_chapters').$type<FollowChapterSnapshot[]>(),
     fileHash: varchar('file_hash', { length: 64 }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

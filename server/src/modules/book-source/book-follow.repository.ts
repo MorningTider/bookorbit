@@ -1,10 +1,10 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { followReviewDetail } from '@bookorbit/types';
-import { and, eq, exists, gt, inArray, ne, notExists, or, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { and, eq, exists, getTableColumns, inArray, ne, notExists, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { RequestUser } from '../../common/types/request-user';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
+import { laterFollowSuccess } from '../../common/utils/book-follow-recovery.utils';
 import { DB } from '../../db/db.module';
 import * as schema from '../../db/schema';
 import {
@@ -24,21 +24,18 @@ const nextInterval = sql`now() + ${follows.intervalHours} * interval '1 hour'`;
 const subscription = sql`${follows.id} = ${jobs.followId} and ${follows.userId} = ${jobs.userId} and ${follows.bookId} = ${jobs.bookId}`;
 const mappedCount = sql`(select jsonb_array_length(${follows.chapters}) from ${follows} where ${subscription})`;
 const subscriptionStatus = sql`(select ${follows.sourceStatus} from ${follows} where ${subscription})`;
-const earlyRetry = sql`least(${follows.nextCheckAt}, now() + interval '15 minutes')`;
-const laterJob = alias(jobs, 'later_follow_job');
-
-function earlyRetryTarget(job: Pick<typeof jobs.$inferSelect, 'id' | 'userId' | 'followId' | 'fileId'>) {
-  return and(
-    eq(follows.id, job.followId),
-    eq(follows.userId, job.userId),
-    sql`${follows.fileId} = ${job.fileId}`,
-    eq(follows.autoEnabled, true),
-    sql`(select ${jobs.status} from ${jobs}
-      where ${jobs.followId} = ${job.followId} and ${jobs.userId} = ${job.userId}
-        and ${jobs.fileId} is not distinct from ${job.fileId} and ${jobs.operation} = 'automatic' and ${jobs.id} < ${job.id}
-      order by ${jobs.id} desc limit 1) is distinct from 'failed'`,
-  );
-}
+const earlyRetry = sql`now() + interval '15 minutes'`;
+// Older imports may have been cancelled without clearing the pending flag.
+export const pendingActivation = sql<boolean>`(${follows.activateAfterCheck} and not ${follows.autoEnabled}
+  and ${follows.statusOverride} is null and ${follows.reviewReason} is null
+  and (${follows.nextCheckAt} is not null
+    or (select 1 from ${jobs} where ${subscription} and ${jobs.cancelRequested} limit 1) is null))`;
+const followFields = { ...getTableColumns(follows), activateAfterCheck: pendingActivation };
+const pendingDue = sql`(${pendingActivation} and (${follows.nextCheckAt} <= now()
+  or (${follows.nextCheckAt} is null and greatest(${follows.updatedAt},
+    (select ${jobs.updatedAt} from ${jobs} where ${subscription} order by ${jobs.id} desc limit 1))
+      + ${follows.intervalHours} * interval '1 hour' <= now())))`;
+const automaticDue = and(eq(follows.autoEnabled, true), sql`${follows.nextCheckAt} <= now()`);
 
 @Injectable()
 export class BookFollowRepository {
@@ -46,7 +43,7 @@ export class BookFollowRepository {
 
   async get(userId: number, bookId: number) {
     const [row] = await this.db
-      .select()
+      .select(followFields)
       .from(follows)
       .where(and(eq(follows.userId, userId), eq(follows.bookId, bookId)))
       .limit(1);
@@ -55,7 +52,7 @@ export class BookFollowRepository {
 
   async target(id: number, userId: number) {
     const [row] = await this.db
-      .select()
+      .select(followFields)
       .from(follows)
       .where(and(eq(follows.id, id), eq(follows.userId, userId)))
       .limit(1);
@@ -122,26 +119,36 @@ export class BookFollowRepository {
         .limit(1);
       if (active) throw new ConflictException('追更任务正在执行，请先等待或取消');
       const [existing] = await tx
-        .select()
+        .select(followFields)
         .from(follows)
         .where(and(eq(follows.bookId, bookId), eq(follows.userId, userId)))
         .limit(1);
       if (existing && input.activateAfterCheck !== undefined) throw new ConflictException('此书已配置追更');
+      if (existing?.fileId === input.fileId && existing.chapters.length && existing.sourceBookId !== input.sourceBookId)
+        throw new ConflictException('文件已有不同的原始来源，需要核对后关联');
       const review = followReviewDetail(existing?.reviewReason);
+      const uncertain = review?.reason === 'commit-uncertain' && existing?.fileId === input.fileId;
+      if (uncertain && input.autoEnabled) throw new ConflictException('请先核对原书与备份，再开启自动追更');
       const keepMapping = !!existing?.chapters.length && review?.reason !== 'file-changed' && review?.reason !== 'missing-baseline';
       const differentTarget = existing && (existing.fileId !== input.fileId || existing.sourceBookId !== input.sourceBookId);
       const changed = (resetBaseline && !keepMapping) || differentTarget;
+      const preserve = !changed && !resetBaseline && !input.statusOverride && input.autoEnabled === undefined;
+      const autoEnabled = input.autoEnabled ?? (preserve && !uncertain && !!existing?.autoEnabled);
+      const activateAfterCheck = input.activateAfterCheck ?? (preserve && !!existing?.activateAfterCheck);
+      const automaticDeadline = !changed && existing?.autoEnabled && existing.nextCheckAt ? existing.nextCheckAt : sql`now()`;
+      const nextCheckAt = autoEnabled ? automaticDeadline : activateAfterCheck ? (existing?.nextCheckAt ?? earlyRetry) : null;
       const values = {
-        activateAfterCheck: false,
         ...input,
+        autoEnabled,
+        activateAfterCheck,
         updatedAt: sql`clock_timestamp()`,
-        nextCheckAt: input.autoEnabled ? (!changed && existing?.autoEnabled && existing.nextCheckAt ? existing.nextCheckAt : sql`now()`) : null,
+        nextCheckAt,
         ...(changed
           ? {
               chapters: [],
               baselineSha256: null,
               availableChapters: 0,
-              reviewReason: !differentTarget && existing?.reviewReason ? 'missing-baseline' : null,
+              reviewReason: uncertain ? existing.reviewReason : !differentTarget && existing?.reviewReason ? 'missing-baseline' : null,
               sourceStatus: 'unknown' as const,
               statusEvidence: null,
               checkedAt: null,
@@ -172,26 +179,23 @@ export class BookFollowRepository {
     if (job && !updated) throw new DOMException('追更任务已取消或已失去执行权', 'AbortError');
   }
 
-  private stillDue(id: number, userId: number, version: string) {
-    return and(
-      eq(follows.id, id),
-      eq(follows.userId, userId),
-      eq(follows.autoEnabled, true),
-      sql`${follows.nextCheckAt} <= now()`,
-      sql`${follows.updatedAt}::text = ${version}`,
-    );
+  private stillDue(id: number, userId: number, version: string, pending: boolean) {
+    return and(eq(follows.id, id), eq(follows.userId, userId), pending ? pendingDue : automaticDue, sql`${follows.updatedAt}::text = ${version}`);
   }
 
   async rescheduleDue(follow: Awaited<ReturnType<BookFollowRepository['due']>>[number], action: 'disable' | 'busy' | 'defer') {
     const nextCheckAt = action === 'busy' ? sql`now() + interval '5 minutes'` : nextInterval;
     await this.db
       .update(follows)
-      .set({ updatedAt: new Date(), ...(action === 'disable' ? { autoEnabled: false, nextCheckAt: null } : { nextCheckAt }) })
-      .where(this.stillDue(follow.id, follow.userId, follow.scheduleVersion));
+      .set({
+        updatedAt: sql`clock_timestamp()`,
+        ...(action === 'disable' ? { autoEnabled: false, activateAfterCheck: false, nextCheckAt: null } : { nextCheckAt }),
+      })
+      .where(this.stillDue(follow.id, follow.userId, follow.scheduleVersion, follow.activateAfterCheck));
   }
 
   async enqueue(
-    follow: Pick<typeof follows.$inferSelect, 'id' | 'bookId' | 'userId'> & { scheduleVersion?: string },
+    follow: Pick<typeof follows.$inferSelect, 'id' | 'bookId' | 'userId'> & { scheduleVersion?: string; activateAfterCheck?: boolean },
     operation: 'check' | 'update' | 'automatic',
   ) {
     return this.db.transaction(async (tx) => {
@@ -207,12 +211,12 @@ export class BookFollowRepository {
         if (active.operation !== operation) throw new ConflictException('此书已有其他追更操作，请等待当前任务完成');
         return active;
       }
-      if (operation === 'automatic') {
+      if (operation === 'automatic' || (operation === 'check' && follow.activateAfterCheck && follow.scheduleVersion !== undefined)) {
         if (!follow.scheduleVersion) throw new ConflictException('追更排期已变化');
         const [reserved] = await tx
           .update(follows)
-          .set({ nextCheckAt: nextInterval })
-          .where(and(this.stillDue(follow.id, follow.userId, follow.scheduleVersion), eq(follows.bookId, follow.bookId)))
+          .set({ nextCheckAt: nextInterval, updatedAt: sql`clock_timestamp()` })
+          .where(and(this.stillDue(follow.id, follow.userId, follow.scheduleVersion, operation === 'check'), eq(follows.bookId, follow.bookId)))
           .returning({ id: follows.id });
         if (!reserved) throw new ConflictException('追更排期已变化');
       }
@@ -246,14 +250,14 @@ export class BookFollowRepository {
         sourceStatus: follows.sourceStatus,
         statusOverride: follows.statusOverride,
         autoEnabled: follows.autoEnabled,
+        activateAfterCheck: sql<boolean>`${follows.activateAfterCheck} and not ${follows.autoEnabled}`,
         availableChapters: follows.availableChapters,
         scheduleVersion: sql<string>`${follows.updatedAt}::text`,
       })
       .from(follows)
       .where(
         and(
-          eq(follows.autoEnabled, true),
-          sql`${follows.nextCheckAt} <= now()`,
+          or(automaticDue, pendingDue),
           notExists(
             this.db
               .select({ id: jobs.id })
@@ -262,8 +266,34 @@ export class BookFollowRepository {
           ),
         ),
       )
-      .orderBy(follows.nextCheckAt, follows.id)
+      .orderBy(sql`coalesce(${follows.nextCheckAt}, ${follows.updatedAt})`, follows.id)
       .limit(10);
+  }
+
+  private async retryFailure(
+    tx: NodePgDatabase<typeof schema>,
+    job: Pick<typeof jobs.$inferSelect, 'id' | 'userId' | 'followId' | 'fileId' | 'operation'>,
+  ) {
+    if (!job.fileId || (job.operation !== 'automatic' && job.operation !== 'check')) return;
+    const pending = job.operation === 'check';
+    const repeated = sql`(select ${jobs.status} from ${jobs}
+      where ${jobs.followId} = ${job.followId} and ${jobs.userId} = ${job.userId}
+        and ${jobs.fileId} = ${job.fileId} and ${jobs.operation} = ${job.operation} and ${jobs.id} < ${job.id}
+      order by ${jobs.id} desc limit 1) = 'failed'`;
+    const nextCheckAt = pending
+      ? sql`case when ${repeated} then ${nextInterval} else ${earlyRetry} end`
+      : sql`case when ${repeated} then ${follows.nextCheckAt} else least(${follows.nextCheckAt}, ${earlyRetry}) end`;
+    await tx
+      .update(follows)
+      .set({ nextCheckAt, updatedAt: sql`clock_timestamp()` })
+      .where(
+        and(
+          eq(follows.id, job.followId),
+          eq(follows.userId, job.userId),
+          eq(follows.fileId, job.fileId),
+          pending ? pendingActivation : eq(follows.autoEnabled, true),
+        ),
+      );
   }
 
   async claim(workerId: string) {
@@ -296,16 +326,11 @@ export class BookFollowRepository {
       if (uncertain.length) {
         await tx
           .update(follows)
-          .set({ reviewReason: interrupted, autoEnabled: false, nextCheckAt: null, updatedAt: new Date() })
+          .set({ reviewReason: interrupted, autoEnabled: false, activateAfterCheck: false, nextCheckAt: null, updatedAt: new Date() })
           .where(or(...uncertain.map((row) => and(eq(follows.id, row.followId), eq(follows.userId, row.userId)))));
       }
-      const retry = expired.filter((row) => row.status === 'failed' && row.operation === 'automatic');
-      if (retry.length) {
-        await tx
-          .update(follows)
-          .set({ nextCheckAt: earlyRetry })
-          .where(or(...retry.map(earlyRetryTarget)));
-      }
+      // The global claim lock permits only one running follow job at a time.
+      for (const job of expired) if (job.status === 'failed') await this.retryFailure(tx, job);
       const [running] = await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.status, 'running')).limit(1);
       if (running) return null;
       const [queued] = await tx.select().from(jobs).where(eq(jobs.status, 'queued')).orderBy(jobs.id).for('update', { skipLocked: true }).limit(1);
@@ -383,17 +408,61 @@ export class BookFollowRepository {
         total: null,
         updatedAt: new Date(),
       })
-      .where(and(eq(jobs.id, id), eq(jobs.workerId, workerId), eq(jobs.status, 'running'), sql`${jobs.leaseUntil} > now()`));
+      .where(
+        and(eq(jobs.id, id), eq(jobs.workerId, workerId), eq(jobs.status, 'running'), ne(jobs.phase, 'committing'), sql`${jobs.leaseUntil} > now()`),
+      );
   }
 
-  async finish(id: number, workerId: string, status: 'completed' | 'failed' | 'needs-you' | 'cancelled', error: string | null = null) {
-    await this.db.transaction(async (tx) => {
+  async finish(
+    id: number,
+    workerId: string,
+    outcome: 'completed' | 'failed' | 'needs-you' | 'cancelled',
+    error: string | null = null,
+    checked?: Partial<
+      Pick<
+        typeof follows.$inferInsert,
+        | 'sourceStatus'
+        | 'statusEvidence'
+        | 'checkedAt'
+        | 'autoEnabled'
+        | 'activateAfterCheck'
+        | 'availableChapters'
+        | 'reviewReason'
+        | 'nextCheckAt'
+        | 'chapters'
+        | 'baselineSha256'
+      >
+    >,
+  ) {
+    return this.db.transaction(async (tx) => {
       const [finished] = await tx
+        .select({
+          id: jobs.id,
+          userId: jobs.userId,
+          followId: jobs.followId,
+          fileId: jobs.fileId,
+          operation: jobs.operation,
+          cancelRequested: jobs.cancelRequested,
+          phase: jobs.phase,
+        })
+        .from(jobs)
+        .where(and(eq(jobs.id, id), eq(jobs.workerId, workerId), eq(jobs.status, 'running'), sql`${jobs.leaseUntil} > now()`))
+        .for('update');
+      if (!finished) return;
+      const status = finished.phase === 'committing' && outcome !== 'completed' ? 'needs-you' : finished.cancelRequested ? 'cancelled' : outcome;
+      const target = and(eq(follows.id, finished.followId), eq(follows.userId, finished.userId));
+      if (status === 'completed' && checked) {
+        await tx
+          .update(follows)
+          .set({ ...checked, updatedAt: sql`clock_timestamp()` })
+          .where(and(target, checked.autoEnabled ? pendingActivation : undefined));
+      }
+      await tx
         .update(jobs)
         .set({
           status,
           result: status,
-          error,
+          error: status === 'cancelled' ? null : error,
           workerId: null,
           leaseUntil: null,
           updatedAt: new Date(),
@@ -408,12 +477,9 @@ export class BookFollowRepository {
               }
             : {}),
         })
-        .where(and(eq(jobs.id, id), eq(jobs.workerId, workerId), eq(jobs.status, 'running'), sql`${jobs.leaseUntil} > now()`))
-        .returning({ id: jobs.id, userId: jobs.userId, followId: jobs.followId, fileId: jobs.fileId, operation: jobs.operation });
-      if (finished?.operation === 'automatic' && status === 'failed') {
-        await tx.update(follows).set({ nextCheckAt: earlyRetry }).where(earlyRetryTarget(finished));
-      }
-      if (finished && status === 'needs-you') {
+        .where(eq(jobs.id, id));
+      if (status === 'failed') await this.retryFailure(tx, finished);
+      if (status === 'needs-you') {
         await tx
           .update(follows)
           .set({
@@ -423,52 +489,43 @@ export class BookFollowRepository {
             nextCheckAt: null,
             updatedAt: new Date(),
           })
-          .where(and(eq(follows.id, finished.followId), eq(follows.userId, finished.userId)));
+          .where(target);
       }
-      if (finished && (status === 'completed' || status === 'needs-you')) {
+      if (status === 'completed' || status === 'needs-you') {
         await tx
           .update(jobs)
           .set({ status: 'cancelled', updatedAt: new Date() })
           .where(and(eq(jobs.userId, finished.userId), eq(jobs.followId, finished.followId), eq(jobs.status, 'needs-you'), sql`${jobs.id} < ${id}`));
       }
+      return status;
     });
   }
 
   async cancel(id: number, userId: number) {
-    const [row] = await this.db
-      .update(jobs)
-      .set({
-        cancelRequested: true,
-        updatedAt: new Date(),
-        status: sql`case when ${jobs.status} = 'queued' then 'cancelled' else ${jobs.status} end`,
-        result: sql`case when ${jobs.status}='queued' then 'cancelled' else ${jobs.result} end`,
-        endedAt: sql`case when ${jobs.status}='queued' then clock_timestamp() else ${jobs.endedAt} end`,
-      })
-      .where(and(eq(jobs.id, id), eq(jobs.userId, userId), inArray(jobs.status, ['queued', 'running']), sql`${jobs.phase} <> 'committing'`))
-      .returning();
-    return row;
-  }
-
-  private laterSuccess() {
-    return this.db
-      .select({ id: laterJob.id })
-      .from(laterJob)
-      .where(
-        and(
-          eq(laterJob.followId, jobs.followId),
-          eq(laterJob.userId, jobs.userId),
-          eq(laterJob.bookId, jobs.bookId),
-          eq(laterJob.fileId, jobs.fileId),
-          gt(laterJob.id, jobs.id),
-          eq(laterJob.status, 'completed'),
-          // Checking a completed book without a mapping only observes its status.
-          or(eq(jobs.operation, 'check'), ne(laterJob.operation, 'check'), and(gt(laterJob.chapterCountAfter, 0), eq(laterJob.availableChapters, 0))),
-        ),
-      );
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(jobs)
+        .set({
+          cancelRequested: true,
+          updatedAt: new Date(),
+          status: sql`case when ${jobs.status} = 'queued' then 'cancelled' else ${jobs.status} end`,
+          result: sql`case when ${jobs.status}='queued' then 'cancelled' else ${jobs.result} end`,
+          endedAt: sql`case when ${jobs.status}='queued' then clock_timestamp() else ${jobs.endedAt} end`,
+        })
+        .where(and(eq(jobs.id, id), eq(jobs.userId, userId), inArray(jobs.status, ['queued', 'running']), sql`${jobs.phase} <> 'committing'`))
+        .returning();
+      if (row) {
+        await tx
+          .update(follows)
+          .set({ activateAfterCheck: false, nextCheckAt: null, updatedAt: sql`clock_timestamp()` })
+          .where(and(eq(follows.id, row.followId), eq(follows.userId, userId), eq(follows.activateAfterCheck, true), eq(follows.autoEnabled, false)));
+      }
+      return row;
+    });
   }
 
   private unresolvedFailure(cutoffAt: Date) {
-    return sql`(${jobs.status} = 'failed' and ${jobs.updatedAt} > ${cutoffAt} and ${notExists(this.laterSuccess())})`;
+    return sql`(${jobs.status} = 'failed' and ${jobs.updatedAt} > ${cutoffAt} and ${notExists(laterFollowSuccess(this.db))})`;
   }
 
   private viewWhere(query: SourceCountQuery, view: SourceListQuery['view']) {
@@ -502,12 +559,14 @@ export class BookFollowRepository {
         name: users.username,
         followRecovered:
           query.view === 'history'
-            ? sql<boolean>`case when ${jobs.status} = 'failed' then ${exists(this.laterSuccess())} else false end`
+            ? sql<boolean>`case when ${jobs.status} = 'failed' then ${exists(laterFollowSuccess(this.db))} else false end`
             : sql<boolean>`false`,
         nextFollowCheckAt:
           query.view === 'failed'
             ? sql`(select ${follows.nextCheckAt} from ${follows} where ${subscription}
-              and ${follows.fileId} = ${jobs.fileId} and ${follows.autoEnabled} and ${follows.nextCheckAt} > now())`.mapWith(follows.nextCheckAt)
+              and ${follows.fileId} = ${jobs.fileId} and (${follows.autoEnabled} or ${pendingActivation}) and ${follows.nextCheckAt} > now())`.mapWith(
+                follows.nextCheckAt,
+              )
             : sql<null>`null`,
         createdMicros: microseconds(sql`${jobs.createdAt}`),
         updatedMicros: microseconds(sql`${jobs.updatedAt}`),

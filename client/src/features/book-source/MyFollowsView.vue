@@ -4,13 +4,13 @@ import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import { useI18n } from 'vue-i18n'
 import { formatDateTime } from '@/i18n/formatters'
 import ChoiceSelect from '@/components/ui/select/ChoiceSelect.vue'
-import { filters, isActive, useMyFollows, useFollowReviewMessage } from './composables/useMyFollows'
+import { filters, isActive, useMyFollows } from './composables/useMyFollows'
+import { describeFollowReview } from '@/lib/follow-review'
 import { updateRoute } from './composables/follow-update-route'
 import FollowHistory from './components/FollowHistory.vue'
 import ReadingSubscriptions from '@/features/reading-subscriptions/ReadingSubscriptions.vue'
 import { followLabels as labels } from './my-follows-labels'
 const { t } = useI18n()
-const describeError = useFollowReviewMessage()
 const {
   filter,
   draft,
@@ -29,6 +29,7 @@ const {
   canEnable,
   error,
   feedback,
+  pendingChecks,
   load,
   submit,
   previous,
@@ -93,6 +94,7 @@ const button = 'rounded-md border border-input bg-background px-3 py-2 text-sm h
     <ul v-if="feedback.length" role="status" class="text-sm">
       <li v-for="(line, index) in feedback" :key="index">{{ line }}</li>
     </ul>
+    <p v-if="pendingChecks" role="status" class="text-sm text-muted-foreground">{{ labels.tracking }} {{ pendingChecks }}</p>
     <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
     <p v-else-if="!result.items.length" class="py-8 text-center text-muted-foreground">{{ loading ? labels.loading : labels.empty }}</p>
     <article v-for="item in result.items" :key="item.bookId" class="grid min-w-0 gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground">
@@ -113,7 +115,8 @@ const button = 'rounded-md border border-input bg-background px-3 py-2 text-sm h
           }}<template v-if="item.statusOverride"> · {{ labels.override }}</template></span
         >
         <span class="sm:ml-auto" :class="item.autoEnabled ? 'text-primary' : 'text-muted-foreground'"
-          >{{ item.autoEnabled ? labels.active : labels.paused }} · {{ item.intervalHours }} {{ labels.hours }}</span
+          >{{ item.autoEnabled ? labels.active : item.activateAfterCheck ? labels.pending : labels.paused }} · {{ item.intervalHours }}
+          {{ labels.hours }}</span
         >
       </div>
       <div class="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
@@ -125,12 +128,12 @@ const button = 'rounded-md border border-input bg-background px-3 py-2 text-sm h
           t('bookFollow.lastCheck', { time: formatDateTime(new Date(item.checkedAt)) })
         }}</time>
         <span v-else>{{ labels.never }}</span>
-        <time v-if="item.autoEnabled && item.nextCheckAt" :datetime="item.nextCheckAt">{{
+        <time v-if="(item.autoEnabled || item.activateAfterCheck) && item.nextCheckAt" :datetime="item.nextCheckAt">{{
           t('bookFollow.nextCheck', { time: formatDateTime(new Date(item.nextCheckAt)) })
         }}</time>
       </div>
-      <p v-if="item.reviewReason || item.lastError" class="wrap-anywhere text-destructive">
-        {{ describeError(item.reviewReason || item.lastError) }}
+      <p v-if="!isActive(item) && (item.reviewReason || item.lastError)" class="wrap-anywhere text-destructive">
+        {{ describeFollowReview(item.lastError, item.reviewReason) }}
       </p>
       <RouterLink
         v-if="item.update"
@@ -144,6 +147,8 @@ const button = 'rounded-md border border-input bg-background px-3 py-2 text-sm h
             (item.statusOverride ?? item.sourceStatus) !== 'completed' ||
             item.reviewReason ||
             item.availableChapters ||
+            item.activateAfterCheck ||
+            item.lastJobStatus === 'failed' ||
             !item.checkedAt ||
             isActive(item)
           "

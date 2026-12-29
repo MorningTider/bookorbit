@@ -86,26 +86,39 @@ test(
     expect((await call('PUT', '/alerts', other.accessToken, options)).statusCode).toBe(403);
     expect((await call('PUT', '/alerts', owner.accessToken, { ...options, userId: other.userId })).statusCode).toBe(400);
     expect((await call('PUT', '/alerts', owner.accessToken, options)).statusCode).toBe(200);
-    await addBook('Two');
-    const [file] = await ctx.db
-      .insert(bookFiles)
-      .values({
-        bookId: first.id,
-        libraryFolderId: library.libraryFolderId,
-        absolutePath: first.folderPath + '/book.epub',
-        ino: 123n,
-        format: 'epub',
-      })
-      .returning();
-    const [follow] = await ctx.db
-      .insert(bookFollows)
-      .values({ userId: owner.userId, bookId: first.id, fileId: file.id, provider: 'fanqie', sourceBookId: '1234567890123456' })
-      .returning();
-    const base = { userId: owner.userId, followId: follow.id, bookId: first.id, operation: 'automatic', endedAt: new Date() };
+    const second = await addBook('Two');
+    async function followBook(book: typeof first) {
+      const [file] = await ctx.db
+        .insert(bookFiles)
+        .values({
+          bookId: book.id,
+          libraryFolderId: library.libraryFolderId,
+          absolutePath: book.folderPath + '/book.epub',
+          ino: BigInt(book.id),
+          format: 'epub',
+        })
+        .returning();
+      const [follow] = await ctx.db
+        .insert(bookFollows)
+        .values({ userId: owner.userId, bookId: book.id, fileId: file.id, provider: 'fanqie', sourceBookId: '1234567890123456' })
+        .returning();
+      return { userId: owner.userId, followId: follow.id, bookId: book.id, fileId: file.id, operation: 'automatic', endedAt: new Date() };
+    }
+    const base = await followBook(first);
+    const pending = await followBook(second);
+    const check = { ...pending, status: 'completed', result: 'completed', operation: 'check', chapterCountAfter: 5, availableChapters: 0 };
     await ctx.db.insert(bookFollowJobs).values([
+      { ...base, status: 'cancelled', result: 'needs-you' },
       { ...base, status: 'failed', result: 'failed' },
       { ...base, status: 'failed', result: 'failed' },
       { ...base, status: 'completed', result: 'completed', previousStatus: 'ongoing', sourceStatus: 'completed', firstAddedHref: 'one.xhtml' },
+      { ...pending, status: 'failed', result: 'failed' },
+      { ...pending, status: 'failed', result: 'failed' },
+      { ...check, availableChapters: 1 },
+      { ...check, chapterCountAfter: 0 },
+      { ...check, fileId: base.fileId },
+      { ...check, userId: other.userId },
+      { ...check, status: 'cancelled', result: 'cancelled' },
     ]);
     await ctx.db
       .update(readingAlertPreferences)
@@ -138,16 +151,26 @@ test(
     await run();
     const events = await alerts(owner.userId);
     expect(events.map((item) => item.title)).toHaveLength(4);
-    expect(events.filter((item) => item.message === 'Two')).toHaveLength(1);
-    expect(events.filter((item) => item.type === NotificationType.ReadingSubscriptionFailure)).toHaveLength(1);
+    expect(events.filter((item) => item.message === 'Two' && item.type === NotificationType.ReadingSubscription)).toHaveLength(1);
+    expect(events.filter((item) => item.type === NotificationType.ReadingSubscriptionFailure)).toMatchObject([{ message: 'Two' }]);
+    expect(events).toContainEqual(expect.objectContaining({ meta: expect.objectContaining({ kind: 'digest', failures: 2, unresolved: 1 }) }));
+    expect(mail).toHaveBeenLastCalledWith(expect.any(String), expect.stringContaining('其中 1 本仍待处理'));
     expect(mail).toHaveBeenCalledTimes(2);
     expect(await alerts(other.userId)).toHaveLength(0);
+    const repo = ctx.app.get(ReadingSubscriptionsRepository);
+    const digest = () => repo.digest(owner.userId, new Date(0), new Date(), sql`true`);
+    const failures = () => repo.followEvents(owner.userId, new Date(0), new Date(), sql`true`, { ...options, updates: false, completions: false });
+    await ctx.db.insert(bookFollowJobs).values(check);
+    expect(await digest()).toMatchObject({ failures: 2, unresolved: 0 });
+    expect(await failures()).toEqual([]);
+    await ctx.db.insert(bookFollowJobs).values({ ...base, status: 'needs-you', result: 'needs-you' });
+    expect(await digest()).toMatchObject({ failures: 2, unresolved: 1 });
+    expect(await failures()).toMatchObject([{ bookId: first.id, failed: true }]);
     await ctx.db.delete(userLibraryAccess).where(eq(userLibraryAccess.userId, owner.userId));
     expect((await call('GET')).json()).toMatchObject({ total: 0, items: [] });
     await addBook('Three');
     await run();
     expect(await alerts(owner.userId)).toHaveLength(4);
-    const repo = ctx.app.get(ReadingSubscriptionsRepository);
     async function claim() {
       await ctx.db
         .update(readingAlertPreferences)

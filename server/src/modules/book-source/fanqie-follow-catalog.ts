@@ -128,6 +128,16 @@ export function parseFanqieFollowCatalog(html: string, sourceBookId: string): Fo
     }
   }
   if (!chapters.length || page.chapterTotal !== chapters.length) throw new BadGatewayException('番茄目录数量不完整');
+  if (statusEvidence === '已完结') {
+    const last = chapters[chapters.length - 1]!;
+    const lastId = [page.lastChapterItemId, page.lastChapterId, page.lastItemId].find(
+      (value): value is string => typeof value === 'string' && /^[1-9]\d*$/.test(value),
+    );
+    const titleKey = (value: string) => value.normalize('NFC').replace(/\s+/gu, '');
+    const lastTitle = typeof page.lastChapterTitle === 'string' ? titleKey(page.lastChapterTitle) : '';
+    if (lastId ? lastId !== last.id : lastTitle && lastTitle !== titleKey(last.title))
+      throw new BadGatewayException('番茄完结信息与末章不一致，稍后重新检查');
+  }
   return {
     provider: 'fanqie',
     sourceBookId,
@@ -146,7 +156,7 @@ export function parseFanqieChapterWordCount(html: string, sourceBookId: string, 
     .filter((node) => $(node).text().includes('window.__INITIAL_STATE__='));
   if (script.length !== 1) throw new BadGatewayException('章节访问状态无法确认');
   const data = record(record(initialState($(script[0]!).text()).reader).chapterData);
-  if (data.bookId !== sourceBookId || data.itemId !== chapter.id || data.title !== chapter.title)
+  if (data.bookId !== sourceBookId || data.itemId !== chapter.id || typeof data.title !== 'string' || data.title.trim() !== chapter.title.trim())
     throw new BadGatewayException('章节访问信息与来源不匹配');
   if (data.needPay !== 0 || data.isPaidPublication !== false || data.isPaidStory !== false || typeof data.isChapterLock !== 'boolean')
     throw new BadGatewayException('新增章节需要额外访问权限，未更新原文件');

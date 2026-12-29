@@ -45,7 +45,7 @@ export class BookFollowCenterService {
       nextCheckAt: row.nextCheckAt?.toISOString() ?? null,
       update: update ? { ...update, bookId: row.bookId, fileId: row.fileId } : null,
     }));
-    return { items, total: page.total, downloadEnabled };
+    return { items, total: page.total, activeJobIds: page.activeJobIds, downloadEnabled };
   }
 
   async batch(user: RequestUser, dto: FollowBatchDto) {

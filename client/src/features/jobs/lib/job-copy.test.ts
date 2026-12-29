@@ -44,6 +44,7 @@ describe('job copy', () => {
       expect(message('fanqie-catalog-http')).toBe('番茄目录请求失败（HTTP 445）。')
       expect(message('interrupted')).toContain('原书未修改')
       expect(message('catalog-incomplete')).toContain('目录不完整')
+      expect(message('catalog-final-mismatch')).toContain('末章')
       expect(message('failed')).toContain('执行记录')
     } finally {
       await setI18nLocale('en')
@@ -78,6 +79,7 @@ describe('job copy', () => {
       expect(planned).toContain(schedule)
       expect(planned).toContain(localTime)
       expect(planned).not.toContain(recovery)
+      expect(message({ nextFollowCheckAt }, 'catalog-final-mismatch')).toContain(localTime)
       const expired = message({ httpStatus: 445, followRecovered: false })
       expect(expired).not.toContain(recovery)
       expect(expired).not.toContain(schedule)
@@ -103,6 +105,13 @@ describe('job copy', () => {
       '456',
     )
     expect(jobReasonText(job({ type: 'book-follow', status: 'needs-you', reason: 'chapter-changed' }))).toContain('Check for updates')
+    const review = (reason: string) =>
+      jobReasonText(job({ type: 'book-follow', status: 'needs-you', reason, extra: { chapterPosition: 41, duplicateChapterPosition: 52 } }))
+    expect(review('chapter-duplicate')).toContain('41 and 52')
+    expect(review('chapter-image')).toContain('41')
+    expect(review('chapter-empty')).toContain('41')
+    expect(review('commit-uncertain')).toContain('backup')
+    expect(review('source-conflict')).toContain('original')
   })
   it('names a known type and falls back for one this version does not know', () => {
     expect(jobTypeLabel('story-guide')).toBe('Story guide')

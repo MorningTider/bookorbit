@@ -39,6 +39,7 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
     for (const statement of extension.split('--> statement-breakpoint')) {
       if (/\b(?:TABLE|ON) "book_follow(?:s|_jobs)"/.test(statement)) await pool.query(statement);
     }
+    await pool.query(await readFile(join(__dirname, '../../db/migrations/0191_follow_pending_due_index.sql'), 'utf8'));
     expect((await pool.query('SELECT origin FROM book_tags')).rows[0].origin).toBe('manual');
     const migrated = (await pool.query('SELECT * FROM book_follows ORDER BY user_id')).rows;
     expect(migrated).toMatchObject([
@@ -83,6 +84,163 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
     await repository.patch(row.id, 1, { autoEnabled: true, sourceStatus: 'ongoing', nextCheckAt: new Date(0) });
     return (await repository.due())[0]!;
   }
+  async function awaitingActivation() {
+    return repository.save(1, 10, { fileId: 20, sourceBookId: '1234567890123456', autoEnabled: false, activateAfterCheck: true });
+  }
+  const activation = {
+    autoEnabled: true,
+    activateAfterCheck: false,
+    sourceStatus: 'ongoing' as const,
+    chapters: [{ id: '1', href: '1.xhtml', sha256: 'chapter-hash', title: '第一章' }],
+    baselineSha256: 'verified-file',
+    availableChapters: 2,
+    nextCheckAt: new Date(0),
+  };
+  it.each(['failed', 'expired'])('retries an opted-in first check once early, then on the normal cycle after %s', async (first) => {
+    const row = await awaitingActivation();
+    const initial = await repository.enqueue(row, 'check');
+    await repository.claim('worker');
+    if (first === 'expired') {
+      await pool.query("UPDATE book_follow_jobs SET lease_until = now() - interval '1 minute' WHERE id=$1", [initial.id]);
+      expect(await repository.claim('recovery')).toBeNull();
+    } else {
+      await repository.finish(initial.id, 'worker', 'failed', '番茄目录访问失败 (HTTP 445)');
+    }
+    const failed = await repository.get(1, 10);
+    expect(failed).toMatchObject({ autoEnabled: false, activateAfterCheck: true });
+    expect(failed!.nextCheckAt!.getTime() - Date.now()).toBeGreaterThan(14 * 60000);
+    expect(failed!.nextCheckAt!.getTime() - Date.now()).toBeLessThan(16 * 60000);
+    expect(await repository.pageForJobs(failures)).toMatchObject([{ nextFollowCheckAt: failed?.nextCheckAt }]);
+    expect(await repository.due()).toEqual([]);
+    await repository.patch(row.id, 1, { nextCheckAt: new Date(0) });
+    const [due] = await repository.due();
+    expect(due).toMatchObject({ id: row.id, autoEnabled: false, activateAfterCheck: true });
+    await expect(repository.enqueue(due!, 'automatic')).rejects.toThrow('排期');
+    const retry = await repository.enqueue(due!, 'check');
+    await repository.claim('worker');
+    await repository.finish(retry.id, 'worker', 'failed', 'still offline');
+    const second = await repository.get(1, 10);
+    expect(second!.nextCheckAt!.getTime() - Date.now()).toBeGreaterThan(5.9 * 3600000);
+    expect(second!.nextCheckAt!.getTime() - Date.now()).toBeLessThan(6.1 * 3600000);
+    await expect(repository.enqueue(due!, 'check')).rejects.toThrow('排期');
+    const manual = await repository.enqueue(row, 'check');
+    await repository.claim('worker');
+    expect(await repository.finish(manual.id, 'worker', 'completed', null, activation)).toBe('completed');
+    expect(await repository.get(1, 10)).toMatchObject(activation);
+    expect(await repository.latest(1, 10)).toMatchObject({ sourceStatus: 'ongoing', availableChapters: 2, chapterCountAfter: 1 });
+    expect(await repository.due()).toMatchObject([{ id: row.id, autoEnabled: true, activateAfterCheck: false }]);
+  });
+  it('recovers legacy unscheduled checks after a normal interval but never revives an accepted cancellation', async () => {
+    const row = await awaitingActivation();
+    const job = await repository.enqueue(row, 'check');
+    await repository.claim('worker');
+    await repository.finish(job.id, 'worker', 'failed');
+    await pool.query("UPDATE book_follows SET next_check_at=null, updated_at=now()-interval '1 day'");
+    expect(await repository.due()).toEqual([]);
+    await pool.query("UPDATE book_follow_jobs SET ended_at=now()-interval '1 day', updated_at=now()-interval '1 day'");
+    expect(await repository.due()).toMatchObject([{ id: row.id, autoEnabled: false, activateAfterCheck: true }]);
+    await pool.query('UPDATE book_follow_jobs SET cancel_requested=true');
+    expect(await repository.due()).toEqual([]);
+    expect((await repository.target(row.id, 1)).activateAfterCheck).toBe(false);
+  });
+  it('does not lose an initial opt-in when the import is interrupted before enqueue', async () => {
+    const row = await awaitingActivation();
+    expect(row.nextCheckAt).toBeInstanceOf(Date);
+    await repository.patch(row.id, 1, { nextCheckAt: new Date(0) });
+    const [due] = await repository.due();
+    await repository.rescheduleDue(due!, 'defer');
+    expect((await repository.get(1, 10))!.nextCheckAt!.getTime() - Date.now()).toBeGreaterThan(5.9 * 3600000);
+    await expect(repository.enqueue(due!, 'check')).rejects.toThrow('排期');
+  });
+  it('isolates pending checks from another reader cancelling a check on the same book', async () => {
+    const first = await follow(2);
+    const cancelled = await repository.enqueue(first, 'check');
+    await repository.cancel(cancelled.id, 2);
+    const row = await awaitingActivation();
+    await repository.patch(row.id, 1, { nextCheckAt: new Date(0) });
+    expect(await repository.get(1, 10)).toMatchObject({ activateAfterCheck: true });
+    const [due] = await repository.due();
+    expect(due).toMatchObject({ userId: 1, activateAfterCheck: true });
+    const job = await repository.enqueue(due!, 'check');
+    await repository.claim('worker');
+    expect(await repository.cancel(job.id, 2)).toBeUndefined();
+    expect(await repository.finish(job.id, 'worker', 'completed', null, activation)).toBe('completed');
+    expect(await repository.get(1, 10)).toMatchObject(activation);
+    expect(await repository.get(2, 10)).toMatchObject({ autoEnabled: false, nextCheckAt: null });
+  });
+  it.each(['disabled', 'review', 'changed'] as const)('stops pending checks for %s subscriptions', async (stop) => {
+    const row = await awaitingActivation();
+    await repository.patch(row.id, 1, { nextCheckAt: new Date(0) });
+    const [due] = await repository.due();
+    if (stop === 'disabled') await repository.rescheduleDue(due!, 'disable');
+    if (stop === 'review') {
+      const job = await repository.enqueue(due!, 'check');
+      await repository.claim('worker');
+      await repository.finish(job.id, 'worker', 'needs-you', 'chapter-changed');
+    }
+    if (stop === 'changed') await repository.save(1, 10, { fileId: 21, sourceBookId: row.sourceBookId });
+    await expect(repository.enqueue(due!, 'check')).rejects.toThrow('排期');
+    expect(await repository.get(1, 10)).toMatchObject({ autoEnabled: false, activateAfterCheck: false, nextCheckAt: null });
+    expect(await repository.due()).toEqual([]);
+  });
+  it('preserves pending checks across partial settings saves but invalidates an old reservation on explicit opt-out', async () => {
+    const row = await awaitingActivation();
+    await repository.patch(row.id, 1, { nextCheckAt: new Date(0) });
+    const settings = { fileId: row.fileId, sourceBookId: row.sourceBookId };
+    expect(await repository.save(1, 10, settings)).toMatchObject({ activateAfterCheck: true, nextCheckAt: new Date(0) });
+    const [due] = await repository.due();
+    expect(await repository.save(1, 10, { ...settings, autoEnabled: false })).toMatchObject({ activateAfterCheck: false, nextCheckAt: null });
+    await expect(repository.enqueue(due!, 'check')).rejects.toThrow('排期');
+    await repository.rescheduleDue(due!, 'busy');
+    expect(await repository.due()).toEqual([]);
+  });
+  it.each(['queued', 'deferred', 'failed', 'needs-you', 'completed', 'expired'] as const)(
+    'cancels an opt-in and blocks later activation or retries (%s)',
+    async (outcome) => {
+      const row = await awaitingActivation();
+      const job = await repository.enqueue(row, 'check');
+      if (outcome !== 'queued') await repository.claim('worker');
+      if (outcome === 'deferred') await repository.defer(job.id, 'worker');
+      await repository.cancel(job.id, 1);
+      if (outcome === 'expired') {
+        await pool.query("UPDATE book_follow_jobs SET lease_until = now() - interval '1 minute' WHERE id=$1", [job.id]);
+      } else if (outcome !== 'queued' && outcome !== 'deferred') {
+        expect(await repository.finish(job.id, 'worker', outcome, 'late error', outcome === 'completed' ? activation : undefined)).toBe('cancelled');
+      }
+      expect(await repository.claim('restarted')).toBeNull();
+      expect(await repository.latest(1, 10)).toMatchObject({ status: 'cancelled', result: 'cancelled', error: null });
+      expect(await repository.get(1, 10)).toMatchObject({
+        autoEnabled: false,
+        activateAfterCheck: false,
+        nextCheckAt: null,
+        sourceStatus: 'unknown',
+        chapters: [],
+        baselineSha256: null,
+        reviewReason: null,
+      });
+    },
+  );
+  it('preserves the normal deadline when a cancelled automatic check reports a source error', async () => {
+    const row = await dueFollow();
+    const job = await repository.enqueue(row, 'automatic');
+    await repository.claim('worker');
+    const deadline = (await repository.get(1, 10))?.nextCheckAt;
+    await repository.cancel(job.id, 1);
+    await repository.finish(job.id, 'worker', 'failed', 'source unavailable');
+    expect(await repository.latest(1, 10)).toMatchObject({ status: 'cancelled', error: null });
+    expect(await repository.get(1, 10)).toMatchObject({ autoEnabled: true, nextCheckAt: deadline });
+  });
+  it('resumes the same deferred check after restart and never requeues a file commit', async () => {
+    const row = await awaitingActivation();
+    const job = await repository.enqueue(row, 'check');
+    await repository.claim('worker');
+    await repository.defer(job.id, 'worker');
+    expect(await repository.claim('restarted')).toMatchObject({ id: job.id, operation: 'check', status: 'running' });
+    expect(await repository.get(1, 10)).toMatchObject({ autoEnabled: false, activateAfterCheck: true });
+    await repository.beginCommit(job.id, 'restarted');
+    await repository.defer(job.id, 'restarted');
+    expect(await repository.latest(1, 10)).toMatchObject({ status: 'running', phase: 'committing' });
+  });
   it('keeps the original automatic deadline through settings saves and manual checks', async () => {
     const due = await dueFollow();
     const job = await repository.enqueue(due, 'automatic');
@@ -186,6 +344,22 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
     const reset = await repository.save(1, 10, { fileId: 20, sourceBookId: '1234567890123456', autoEnabled: false }, true);
     expect(reset).toMatchObject({ chapters: [], baselineSha256: null, reviewReason: 'missing-baseline' });
   });
+  it('protects legacy mapped files from source changes while permitting rechecks and new targets', async () => {
+    const row = await follow();
+    const original = { fileId: 20, sourceBookId: row.sourceBookId };
+    const alternate = { ...original, sourceBookId: '1234567890123457' };
+    expect(await repository.save(1, 10, alternate)).toMatchObject({ ...alternate, chapters: [] });
+    await repository.patch(row.id, 1, { chapters: activation.chapters, baselineSha256: 'old', reviewReason: '本地文件发生变化，请重新核对目录映射' });
+    for (const reset of [false, true]) await expect(repository.save(1, 10, original, reset)).rejects.toThrow('不同的原始来源');
+    expect(await repository.get(1, 10)).toMatchObject({ ...alternate, chapters: activation.chapters, baselineSha256: 'old' });
+    expect(await repository.save(1, 10, alternate, true)).toMatchObject({ ...alternate, chapters: [], reviewReason: 'missing-baseline' });
+    await repository.patch(row.id, 1, { chapters: activation.chapters, baselineSha256: 'rechecked', reviewReason: null });
+    expect(await repository.save(1, 10, { ...original, fileId: 21 })).toMatchObject({
+      fileId: 21,
+      sourceBookId: original.sourceBookId,
+      chapters: [],
+    });
+  });
 
   it('deduplicates concurrent enqueue, enforces ownership and prevents simultaneous workers', async () => {
     const row = await follow();
@@ -210,6 +384,23 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
     expect((await repository.latest(1, 10))?.status).toBe('needs-you');
     expect(await repository.get(1, 10)).toMatchObject({ autoEnabled: false, nextCheckAt: null, reviewReason: expect.stringContaining('任务中断') });
   });
+  it.each(['上次任务中断，请检查文件后重新发起', '写入结果未确认，请核对原书与备份'])(
+    'requires a successful check before re-enabling a disputed commit (%s)',
+    async (reviewReason) => {
+      const row = await follow();
+      await repository.patch(row.id, 1, { sourceStatus: 'ongoing', reviewReason });
+      const settings = { fileId: row.fileId, sourceBookId: row.sourceBookId };
+      await expect(repository.save(1, 10, { ...settings, autoEnabled: true })).rejects.toThrow('核对');
+      expect(await repository.save(1, 10, { ...settings, autoEnabled: false }, true)).toMatchObject({ reviewReason, autoEnabled: false });
+      const changed = { ...settings, sourceBookId: '1234567890123457' };
+      expect(await repository.save(1, 10, { ...changed, autoEnabled: false })).toMatchObject({ reviewReason, autoEnabled: false });
+      await expect(repository.save(1, 10, { ...changed, autoEnabled: true })).rejects.toThrow('核对');
+      const job = await repository.enqueue(row, 'check');
+      await repository.claim('worker');
+      await repository.finish(job.id, 'worker', 'completed', null, { sourceStatus: 'ongoing', chapters: activation.chapters, reviewReason: null });
+      expect(await repository.save(1, 10, { ...changed, autoEnabled: true })).toMatchObject({ reviewReason: null, autoEnabled: true });
+    },
+  );
   it('makes cancellation and the file commit gate mutually exclusive', async () => {
     const row = await follow();
     const job = await repository.enqueue(row, 'update');

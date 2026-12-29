@@ -18,6 +18,7 @@ import {
 } from '../../db/schema';
 import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import type { RequestUser } from '../../common/types/request-user';
+import { laterFollowSuccess } from '../../common/utils/book-follow-recovery.utils';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 import type { ReadingTargetDto } from './dto/reading-subscriptions.dto';
 
@@ -224,11 +225,15 @@ export class ReadingSubscriptionsRepository {
       .orderBy(books.addedAt, books.id)
       .limit(50);
   }
+  private unresolved() {
+    // A review archived by a later run keeps its original result for the digest.
+    return or(eq(jobs.status, 'needs-you'), and(eq(jobs.status, 'failed'), notExists(laterFollowSuccess(this.db))));
+  }
   async followEvents(userId: number, since: Date, until: Date, visible: SQL, options: ReadingAlertOptions) {
     const valid = or(
       options.updates ? jobUpdate : undefined,
       options.completions ? jobCompletion : undefined,
-      options.failures ? jobFailure : undefined,
+      options.failures ? and(jobFailure, this.unresolved()) : undefined,
     );
     if (!valid) return [];
     return this.db
@@ -258,6 +263,7 @@ export class ReadingSubscriptionsRepository {
           updates: sql<number>`count(distinct ${jobs.bookId}) filter (where ${jobUpdate})::int`,
           completions: sql<number>`count(distinct ${jobs.bookId}) filter (where ${jobCompletion})::int`,
           failures: sql<number>`count(distinct ${jobs.bookId}) filter (where ${jobFailure})::int`,
+          unresolved: sql<number>`count(distinct ${jobs.bookId}) filter (where ${jobFailure} and ${this.unresolved()})::int`,
         })
         .from(jobs)
         .innerJoin(books, eq(books.id, jobs.bookId))

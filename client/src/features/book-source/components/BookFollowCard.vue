@@ -69,12 +69,19 @@ const statusOverrideChoices = computed(() => [
       <time v-if="response.follow.checkedAt" :datetime="response.follow.checkedAt">
         {{ t('bookFollow.lastCheck', { time: formatDateTime(new Date(response.follow.checkedAt)) }) }}
       </time>
-      <time v-if="response.follow.autoEnabled && response.follow.nextCheckAt" :datetime="response.follow.nextCheckAt">
+      <time
+        v-if="(response.follow.autoEnabled || response.follow.activateAfterCheck) && response.follow.nextCheckAt"
+        :datetime="response.follow.nextCheckAt"
+      >
         {{ t('bookFollow.nextCheck', { time: formatDateTime(new Date(response.follow.nextCheckAt)) }) }}
       </time>
     </div>
+    <p v-if="response?.follow?.activateAfterCheck" class="mt-2 text-sm text-muted-foreground">
+      {{ t('bookFollow.pending') }}
+      <template v-if="canEdit && props.editable">{{ t('bookFollow.cancelPending') }}</template>
+    </p>
     <p
-      v-if="completed && response?.follow?.autoEnabled && response.follow.availableChapters && !response.follow.reviewReason"
+      v-else-if="completed && response?.follow?.autoEnabled && response.follow.availableChapters && !response.follow.reviewReason"
       class="mt-2 text-sm text-muted-foreground"
     >
       {{ t('bookFollow.finalAuto') }}

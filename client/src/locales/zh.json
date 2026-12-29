@@ -15840,7 +15840,8 @@
       "completions": "追更书籍已完结",
       "failures": "追更失败或需要核对",
       "digest": "BookOrbit 订阅日报",
-      "summary": "过去 24 小时，订阅新书 {added} 本，新增章节 {updates} 本，完结 {completions} 本，追更异常 {failures} 本。"
+      "summary": "过去 24 小时，订阅新书 {added} 本，新增章节 {updates} 本，完结 {completions} 本，追更异常 {failures} 本。",
+      "summaryWithStatus": "过去 24 小时，订阅新书 {added} 本，新增章节 {updates} 本，完结 {completions} 本。{failures} 本出现过追更异常，其中 {unresolved} 本仍待处理。"
     },
     "title": "通知",
     "description": "查看和管理您的通知。",
@@ -21131,6 +21132,9 @@
           "fanqie-download-http": "番茄下载器请求失败（HTTP {status}）。",
           "interrupted": "追更在写入前中断，原书未修改。",
           "catalog-incomplete": "番茄返回的目录不完整。",
+          "catalog-final-mismatch": "番茄的完结信息与目录末章不一致，暂缓确认完结。",
+          "source-conflict": "文件已关联其他来源。请在追更设置中核对番茄原书编号和 EPUB，再检查更新。已验证的来源不能替换。",
+          "commit-uncertain": "无法确认写入结果。请比对原书和备份，确认文件内容后再检查目录。",
           "failed": "追更失败，请在「我的追更」中查看该书的「执行记录」。",
           "restricted": "来源目录包含受限章节，未更新本地文件。书籍完结状态不受影响，请到书籍详情核对。"
         }
@@ -21835,6 +21839,11 @@
     "sectionsLabel": "AI 功能"
   },
   "bookFollow": {
+    "pending": "自动追更待启用。可点击“检查更新”，核对文件并确认连载后自动开启。",
+    "cancelPending": "如需取消，请保持自动追更未勾选并保存设置。",
+    "duplicateAt": "第 {position} 项和第 {duplicate} 项正文重复，未删除任何章节。请核对书源和 EPUB 后再试。",
+    "emptyAt": "第 {position} 项缺少正文。请核对书源和 EPUB 后再试。",
+    "imageAt": "第 {position} 项插图缺失或无法读取。请核对书源和 EPUB 后再试。",
     "lastCheck": "上次检查 {time}",
     "nextCheck": "下次自动检查 {time}",
     "resume": "恢复自动追更",

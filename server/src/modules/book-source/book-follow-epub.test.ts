@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,7 +7,15 @@ import * as unzipper from 'unzipper';
 import { load } from 'cheerio';
 import type { FollowCatalog } from '@bookorbit/types';
 import { writeZipArchive } from '../../common/utils/zip-rewrite';
-import { appendFollowEpub, establishFollowBaseline, establishFollowBaselineFromReference, verifiedAppendBaseline } from './book-follow-epub';
+import { assertSourceEpub } from './validate-source-epub';
+import { compareFollowCatalog } from './book-follow-policy';
+import {
+  appendFollowEpub,
+  establishFollowBaseline,
+  establishFollowBaselineFromReference,
+  verifiedAppendBaseline,
+  verifiedAppliedBaseline,
+} from './book-follow-epub';
 
 const catalog: FollowCatalog = {
   provider: 'fanqie',
@@ -27,6 +36,8 @@ async function fixture(
   count: number,
   options: {
     revised?: boolean;
+    bodies?: string[];
+    intro?: string;
     lastBody?: string;
     title?: string;
     identifier?: string;
@@ -67,7 +78,7 @@ async function fixture(
     ...chapters.map((chapter, i) => ({
       name: `OEBPS/${chapter.id}.xhtml`,
       source: Buffer.from(
-        `<html><head><link href="style.css"/></head><body><h1>${chapter.title}</h1><p id="anchor-${chapter.id}">${options.revised && i === 0 ? '修订正文' : i === 2 && options.lastBody !== undefined ? options.lastBody : '原始正文'}</p></body></html>`,
+        `<html><head><link href="style.css"/></head><body><h1>${chapter.title}</h1><p id="anchor-${chapter.id}">${options.bodies?.[i] ?? (options.revised && i === 0 ? '修订正文' : i === 2 && options.lastBody !== undefined ? options.lastBody : '原始正文')}</p></body></html>`,
       ),
     })),
   ];
@@ -116,12 +127,26 @@ async function fixture(
     });
   }
   if (options.legacyImage) {
-    entries[2]!.source = Buffer.from(opf.replace('</manifest>', '<item id="legacy-image" href="legacy.png" media-type="image/png"/></manifest>'));
+    entries[2]!.source = Buffer.from(
+      entries[2]!.source.toString().replace('</manifest>', '<item id="legacy-image" href="legacy.png" media-type="image/png"/></manifest>'),
+    );
     const chapter = entries.find((entry) => entry.name === 'OEBPS/101.xhtml')!;
     chapter.source = Buffer.from(chapter.source.toString().replace('</p>', '<img src="legacy.png"/></p>'));
     entries.push({
       name: 'OEBPS/legacy.png',
       source: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=', 'base64'),
+    });
+  }
+  if (options.intro !== undefined) {
+    entries[2]!.source = Buffer.from(
+      entries[2]!.source
+        .toString()
+        .replace('</manifest>', '<item id="intro" href="aux_00000.xhtml" media-type="application/xhtml+xml"/></manifest>')
+        .replace('<spine toc="ncx">', '<spine toc="ncx"><itemref idref="intro"/>'),
+    );
+    entries.push({
+      name: 'OEBPS/aux_00000.xhtml',
+      source: Buffer.from(`<html><head><title>简介</title></head><body><h1>简介</h1><p>${options.intro}</p></body></html>`),
     });
   }
   await writeZipArchive(path, entries);
@@ -135,12 +160,109 @@ afterEach(async () => {
 });
 
 describe('EPUB follow append integrity', () => {
+  it('catches a duplicate introduced only by joining a local chapter and a new chapter', async () => {
+    const same = '保留的旧正文'.repeat(50);
+    const original = await fixture('before.epub', 1, { bodies: [same] });
+    const incoming = await fixture('incoming.epub', 3, { bodies: ['修订正文', same, '新内容'] });
+    const bytes = await readFile(original);
+    const previous = await establishFollowBaseline(original, catalog);
+    await assertSourceEpub(original, { expectedChapters: 1 });
+    await assertSourceEpub(incoming, { expectedChapters: 3 });
+    await expect(appendFollowEpub(original, incoming, join(directory, 'out.epub'), previous, catalog)).rejects.toThrow('chapter-duplicate:1:2');
+    expect(await readFile(original)).toEqual(bytes);
+  });
+  it('keeps pre-existing identical chapters but rejects a further copy of their text', async () => {
+    const text = '旧正文'.repeat(50);
+    const original = await fixture('old.epub', 2, { bodies: [text, text] });
+    const previous = await establishFollowBaseline(original, catalog);
+    const incoming = await fixture('incoming.epub', 3);
+    const output = join(directory, 'out.epub');
+    const actual = await appendFollowEpub(original, incoming, output, previous, catalog);
+    expect(actual.slice(0, 2)).toEqual(previous);
+    const duplicate = await fixture('again.epub', 3, { lastBody: '<i hidden="hidden">附注</i>' + text });
+    await expect(appendFollowEpub(original, duplicate, join(directory, 'bad.epub'), previous, catalog)).rejects.toThrow('chapter-duplicate:1:3');
+  });
+
+  it('keeps identical captions with real illustrations out of text-only duplication checks', async () => {
+    const caption = '插图说明'.repeat(50);
+    const original = await fixture('old.epub', 1, { bodies: [caption], legacyImage: true });
+    const previous = await establishFollowBaseline(original, catalog);
+    const incoming = await fixture('incoming.epub', 3, { lastBody: caption, legacyImage: true });
+    expect(await appendFollowEpub(original, incoming, join(directory, 'out.epub'), previous, catalog)).toHaveLength(3);
+  });
+
+  it('rechecks an empty local chapter even when a legacy mapping recorded its exact bytes', async () => {
+    const original = await fixture('old.epub', 2, { bodies: ['正文', ''] });
+    const previous = await establishFollowBaseline(await fixture('valid.epub', 2, { bodies: ['正文', '第二章内容'] }), catalog);
+    const bytes = await readFile(original);
+    const old = await unzipper.Open.buffer(bytes);
+    const empty = old.files.find((entry) => entry.path === previous[1]!.href)!;
+    previous[1]!.sha256 = createHash('sha256')
+      .update(await empty.buffer())
+      .digest('hex');
+    const incoming = await fixture('incoming.epub', 3);
+    await expect(appendFollowEpub(original, incoming, join(directory, 'out.epub'), previous, catalog)).rejects.toThrow('chapter-empty:2');
+    expect(await readFile(original)).toEqual(bytes);
+  });
+
+  it.each([
+    ['', 'chapter-empty:2'],
+    ['第二章', 'chapter-empty:2'],
+    ['<span hidden="hidden">原文</span>', 'chapter-empty:2'],
+    ['<span style="display: none">原文</span>', 'chapter-empty:2'],
+    ['<script>原文</script>', 'chapter-empty:2'],
+    ['<img src="missing.png"/>', 'chapter-image:2'],
+    ['<img src="legacy.png"/><img src="missing.png"/>', 'chapter-image:2'],
+    ['插图正文<img src="missing.png"/>', 'chapter-image:2'],
+    ['<img hidden="hidden" src="legacy.png"/>', 'chapter-empty:2'],
+    ['<svg><image xlink:href="missing.png"/></svg>', 'chapter-image:2'],
+  ])('requires real content before mapping the original and a renamed reference: %j', async (body, error) => {
+    const file = await fixture('bad.epub', 2, { bodies: ['第一章内容', body], legacyImage: true });
+    const reference = await fixture('reference.epub', 3);
+    await expect(establishFollowBaseline(file, catalog)).rejects.toThrow(error);
+    await expect(establishFollowBaselineFromReference(file, reference, catalog, true)).rejects.toThrow(error);
+    await expect(establishFollowBaselineFromReference(reference, file, catalog, true)).rejects.toThrow(error);
+  });
+
+  it.each(['<img src="legacy.png"/>', '<svg><image xlink:href="legacy.png"/></svg>'])(
+    'allows a real illustration across volume dividers: %s',
+    async (body) => {
+      const original = await fixture('old.epub', 2, { bodies: ['正文', body], volumeText: '', legacyImage: true });
+      const previous = await establishFollowBaseline(original, catalog);
+      expect(previous.map((item) => item.id)).toEqual(['101', '102']);
+      const incoming = await fixture('new.epub', 3, { volumeText: '', legacyImage: true });
+      const output = join(directory, 'out.epub');
+      expect(await appendFollowEpub(original, incoming, output, previous, catalog)).toHaveLength(3);
+      expect((await establishFollowBaseline(output, catalog)).slice(0, 2)).toEqual(previous);
+    },
+  );
+
+  it('retains a standalone local introduction and still blocks conflicts in shared files', async () => {
+    const original = await fixture('before.epub', 1, { intro: '原简介' });
+    const incoming = await fixture('incoming.epub', 3, { intro: '新简介' });
+    const previous = await establishFollowBaseline(original, catalog);
+    const output = join(directory, 'out.epub');
+    expect(await appendFollowEpub(original, incoming, output, previous, catalog)).toHaveLength(3);
+    const zip = await unzipper.Open.file(output);
+    const intro = zip.files.find((file) => file.path.endsWith('aux_00000.xhtml'))!;
+    expect((await intro.buffer()).toString()).toContain('原简介');
+    const changed = await fixture('changed.epub', 3, { intro: '新简介', asset: 'body {}' });
+    await expect(appendFollowEpub(original, changed, output, previous, catalog)).rejects.toThrow('共享资源');
+    const linked = await fixture('linked.epub', 3, { intro: '<a id="more">新简介</a>', lastBody: '<a href="aux_00000.xhtml#more">详见</a>' });
+    await expect(appendFollowEpub(original, linked, output, previous, catalog)).rejects.toThrow('共享资源');
+    const linkedOld = await fixture('linked-old.epub', 1, { intro: '原简介', bodies: ['<a href="./aux_00000.xhtml">详见</a>'] });
+    await expect(appendFollowEpub(linkedOld, incoming, output, await establishFollowBaseline(linkedOld, catalog), catalog)).rejects.toThrow(
+      '共享资源',
+    );
+  });
+
   it('accepts an independently applied append and preserves the mapped local title when the source renames it', async () => {
     const local = { headings: ['原始章名'] };
-    const oldCatalog = { ...catalog, chapters: [{ id: '101', title: '原始章名' }] };
+    const oldCatalog = { ...catalog, chapters: [{ id: '101', title: '原始章名' }, ...catalog.chapters.slice(1)] };
     const previous = await establishFollowBaseline(await fixture('before.epub', 1, local), oldCatalog);
     const grown = await fixture('applied.epub', 2, local);
-    const next = await verifiedAppendBaseline(grown, catalog, previous);
+    const applied = await establishFollowBaseline(grown, oldCatalog);
+    const next = await verifiedAppendBaseline(grown, catalog, previous, applied);
     expect(next).toHaveLength(2);
     expect(next[0]).toEqual(previous[0]);
     expect(next[1]).toMatchObject({ id: '102', title: '第二章', href: 'OEBPS/102.xhtml' });
@@ -148,17 +270,42 @@ describe('EPUB follow append integrity', () => {
     expect(updated.slice(0, 2)).toEqual(next);
   });
 
+  it('compares the applied identity with live metadata even when an intervening rename or replacement has the same title', async () => {
+    const previous = await establishFollowBaseline(await fixture('old.epub', 1), catalog);
+    const grown = await fixture('applied.epub', 2);
+    const applied = await establishFollowBaseline(grown, catalog);
+    for (const edit of [{ title: '源站修订名' }, { id: '999' }]) {
+      const live = { ...catalog, chapters: [catalog.chapters[0]!, { ...catalog.chapters[1]!, ...edit }] };
+      const next = await verifiedAppendBaseline(grown, live, previous, applied);
+      expect(next).toEqual(applied);
+      expect(await verifiedAppliedBaseline(grown, live, applied)).toEqual(applied);
+      expect(compareFollowCatalog(next, live)).toMatchObject('id' in edit ? { state: 'needs-review', position: 2 } : { state: 'current' });
+    }
+    for (const invalid of [
+      null,
+      undefined,
+      previous,
+      [...applied, applied[1]!],
+      [applied[0]!, { ...applied[1]!, sha256: 'invalid' }],
+      [applied[0]!, { ...applied[1]!, id: '101' }],
+    ]) {
+      await expect(verifiedAppendBaseline(grown, catalog, previous, invalid)).rejects.toThrow('本地文件发生变化');
+      await expect(verifiedAppliedBaseline(grown, catalog, invalid)).rejects.toThrow('本地文件发生变化');
+    }
+  });
+
   it('refuses to adopt a changed baseline, an unchanged length or an unverified chapter path', async () => {
     const before = await fixture('before.epub', 2);
     const previous = await establishFollowBaseline(before, catalog);
     const grown = await fixture('applied.epub', 3);
+    const applied = await establishFollowBaseline(grown, catalog);
     const changed = '本地文件发生变化，请重新核对目录映射';
-    await expect(verifiedAppendBaseline(grown, catalog, [])).rejects.toThrow(changed);
-    await expect(verifiedAppendBaseline(before, catalog, previous)).rejects.toThrow(changed);
-    await expect(verifiedAppendBaseline(await fixture('short.epub', 1), catalog, previous)).rejects.toThrow(changed);
-    await expect(verifiedAppendBaseline(await fixture('edited.epub', 3, { revised: true }), catalog, previous)).rejects.toThrow(changed);
+    await expect(verifiedAppendBaseline(grown, catalog, [], applied)).rejects.toThrow(changed);
+    await expect(verifiedAppendBaseline(before, catalog, previous, applied)).rejects.toThrow(changed);
+    await expect(verifiedAppendBaseline(await fixture('short.epub', 1), catalog, previous, applied)).rejects.toThrow(changed);
+    await expect(verifiedAppendBaseline(await fixture('edited.epub', 3, { revised: true }), catalog, previous, applied)).rejects.toThrow(changed);
     for (const mismatch of [{ id: '987' }, { href: 'wrong.xhtml' }, { sha256: 'stale' }]) {
-      await expect(verifiedAppendBaseline(grown, catalog, [previous[0]!, { ...previous[1]!, ...mismatch }])).rejects.toThrow(changed);
+      await expect(verifiedAppendBaseline(grown, catalog, [previous[0]!, { ...previous[1]!, ...mismatch }], applied)).rejects.toThrow(changed);
     }
   });
 
@@ -262,8 +409,11 @@ describe('EPUB follow append integrity', () => {
       const original = await fixture('old.epub', 2);
       const previous = await establishFollowBaseline(original, catalog);
       const incoming = await fixture('bad.epub', 3, { lastBody });
-      await expect(appendFollowEpub(original, incoming, join(directory, 'out.epub'), previous, catalog)).rejects.toThrow('缺少正文');
-      await expect(verifiedAppendBaseline(incoming, catalog, previous)).rejects.toThrow('本地文件发生变化');
+      await expect(appendFollowEpub(original, incoming, join(directory, 'out.epub'), previous, catalog)).rejects.toThrow(
+        lastBody.includes('img') ? 'chapter-image:3' : 'chapter-empty:3',
+      );
+      const applied = await establishFollowBaseline(await fixture('valid.epub', 3), catalog);
+      await expect(verifiedAppendBaseline(incoming, catalog, previous, applied)).rejects.toThrow('本地文件发生变化');
     },
   );
   it('accepts a picture-only chapter when the referenced image exists in the EPUB', async () => {

@@ -8,6 +8,12 @@ const copy = (type: string, meta: Record<string, unknown> | null, message: strin
   systemNotificationCopy({ type, meta, message }, i18n.global.t, i18n.global.te)
 
 describe('systemNotificationCopy', () => {
+  it('distinguishes past follow errors from unresolved books without guessing counts in legacy digests', () => {
+    const digest = { kind: 'digest', added: 4, updates: 2, completions: 1, failures: 3 }
+    expect(copy(NotificationType.ReadingSubscription, { ...digest, unresolved: 0 })?.message).toContain('3 had problems. 0 still need attention.')
+    expect(copy(NotificationType.ReadingSubscription, { ...digest, unresolved: 2 })?.message).toContain('3 had problems. 2 still need attention.')
+    expect(copy(NotificationType.ReadingSubscription, digest)?.message).toContain('3 updates had problems.')
+  })
   it('sums up a full scan and what the file watcher saw', () => {
     expect(copy(NotificationType.ScanCompleted, { addedCount: 1, updatedCount: 3, missingCount: 0 })).toEqual({
       title: 'Library scan completed',

@@ -35,6 +35,7 @@ function state(row: Awaited<ReturnType<BookFollowRepository['target']>>): BookFo
     effectiveStatus: effectiveSerializationStatus(row.sourceStatus, row.statusOverride),
     statusEvidence: row.statusEvidence,
     autoEnabled: row.autoEnabled,
+    activateAfterCheck: row.activateAfterCheck,
     checkedAt: row.checkedAt?.toISOString() ?? null,
     nextCheckAt: row.nextCheckAt?.toISOString() ?? null,
     chapterCount: row.chapters.length,
@@ -105,6 +106,8 @@ export class BookFollowService {
       const canAuto = shouldScheduleFollow(target?.sourceStatus ?? 'unknown', override, true, pending);
       if (dto.autoEnabled && !canAuto) throw new BadRequestException('仅明确连载中的书籍可开启自动追更');
       if (dto.autoEnabled || activateAfterCheck) await this.policy.assertEnabled('fanqie');
+      const writable = !libraryFilePolicy.isReadOnly(file.libraryId, file.readOnly);
+      const keepPending = target?.activateAfterCheck && dto.autoEnabled === undefined && writable && !dto.resetBaseline && !override;
       const saved = await this.repository.save(
         user.id,
         bookId,
@@ -113,11 +116,7 @@ export class BookFollowService {
           sourceBookId: dto.sourceBookId,
           ...(activateAfterCheck === undefined ? {} : { activateAfterCheck }),
           statusOverride: override,
-          autoEnabled:
-            !libraryFilePolicy.isReadOnly(file.libraryId, file.readOnly) &&
-            !dto.resetBaseline &&
-            canAuto &&
-            (dto.autoEnabled ?? target?.autoEnabled ?? false),
+          autoEnabled: keepPending ? undefined : writable && !dto.resetBaseline && canAuto && (dto.autoEnabled ?? target?.autoEnabled ?? false),
         },
         dto.resetBaseline,
       );

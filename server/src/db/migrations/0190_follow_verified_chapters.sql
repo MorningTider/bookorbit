@@ -1,0 +1,1 @@
+ALTER TABLE "book_serialization" ADD COLUMN "verified_chapters" jsonb;

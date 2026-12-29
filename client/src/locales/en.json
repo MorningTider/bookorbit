@@ -16087,7 +16087,8 @@
       "completions": "A book you follow is complete",
       "failures": "A book update failed or needs your attention",
       "digest": "BookOrbit daily digest",
-      "summary": "In the last 24 hours, {added} new books arrived, {updates} books gained chapters, {completions} were completed and {failures} updates had problems."
+      "summary": "In the last 24 hours, {added} new books arrived, {updates} books gained chapters, {completions} were completed and {failures} updates had problems.",
+      "summaryWithStatus": "In the last 24 hours, {added} new books arrived, {updates} gained chapters and {completions} reached the end. Of the books you follow, {failures} had problems. {unresolved} still need attention."
     },
     "title": "Notifications",
     "description": "Review and manage your notifications.",
@@ -19854,6 +19855,9 @@
           "fanqie-download-http": "Fanqie downloader request failed (HTTP {status}).",
           "interrupted": "The update stopped before writing. The original book is unchanged.",
           "catalog-incomplete": "Fanqie returned an incomplete catalogue.",
+          "catalog-final-mismatch": "Fanqie's completion notice and final chapter disagree. Check again later.",
+          "source-conflict": "The file is linked to a different source. Check the original book ID and EPUB in Follow settings. A verified source cannot be replaced.",
+          "commit-uncertain": "The update may have changed the file. Compare the book with its backup before checking the chapter list again.",
           "failed": "Update failed. Check this book’s run history in My subscriptions.",
           "restricted": "The source catalog contains restricted chapters. The local file was not updated; completion status is unaffected. Review the book details."
         }
@@ -22304,6 +22308,11 @@
     "description": "Append categories and subject terms supplied by configured metadata providers or imported files. Existing tags and locked fields are preserved. No text inference is used."
   },
   "bookFollow": {
+    "pending": "Automatic updates are pending. Check for updates to verify the file and confirm that the book is ongoing.",
+    "cancelPending": "To cancel, save the settings with automatic updates unchecked.",
+    "duplicateAt": "Entries {position} and {duplicate} have identical text. Check the source and EPUB before retrying. No chapters were removed.",
+    "emptyAt": "Entry {position} has no content. Check the source and EPUB before retrying.",
+    "imageAt": "Entry {position} contains a missing or unreadable image. Check the source and EPUB before retrying.",
     "lastCheck": "Last checked {time}",
     "nextCheck": "Next automatic check {time}",
     "resume": "Resume automatic updates",

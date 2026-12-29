@@ -1,0 +1,1 @@
+CREATE INDEX "book_follows_pending_due_idx" ON "book_follows" USING btree ("next_check_at","id") WHERE "book_follows"."activate_after_check" = true;

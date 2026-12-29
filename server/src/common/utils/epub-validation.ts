@@ -3,7 +3,7 @@ import * as unzipper from 'unzipper';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { posix } from 'node:path';
 import { createHash } from 'node:crypto';
-import { load } from 'cheerio';
+import { load, type CheerioAPI } from 'cheerio';
 import { isGeneratedVolumePage } from './epub-xhtml.utils';
 
 const MAX_XML_BYTES = 1024 * 1024;
@@ -87,6 +87,29 @@ export async function assertSourceEpub(bytes: Buffer | string, checks?: ChapterC
   }
 }
 
+export function removeHiddenChapterContent($: CheerioAPI) {
+  $('script,style,[hidden],nav,template').remove();
+  $('[style]')
+    .filter((_, el) => /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?:;|$)/i.test($(el).attr('style')!))
+    .remove();
+}
+
+export function chapterBodyText($: CheerioAPI): string {
+  $('body h1,body h2,body h3').first().remove();
+  return $('body')
+    .text()
+    .normalize('NFC')
+    .replace(/[\s\u200b-\u200d\u2060]/gu, '');
+}
+
+export function duplicateChapterPosition(bodies: Map<string, number>, text: string, position: number) {
+  if (text.length < 100) return;
+  const digest = createHash('sha256').update(text).digest('hex');
+  const prior = bodies.get(digest);
+  if (!prior) bodies.set(digest, position);
+  return prior;
+}
+
 async function verifyChapters(paths: string[], read: (path: string, limit: number) => Promise<string>, { expectedChapters, signal }: ChapterChecks) {
   const seen = new Set<string>();
   const bodies = new Map<string, number>();
@@ -99,26 +122,19 @@ async function verifyChapters(paths: string[], read: (path: string, limit: numbe
     if (!/\.x?html?$/i.test(path) && expectedChapters == null) continue;
     if (/^(?:cover|titlepage|nav|toc|table-of-contents)\.x?html?$/i.test(filename)) continue;
     const $ = load(await read(path, expectedChapters == null ? 8 * 1024 * 1024 : 2 * 1024 * 1024));
-    $('script,style,[hidden],nav').remove();
-    const heading = $('body h1,body h2,body h3').first();
-    const title = heading.text().trim();
+    removeHiddenChapterContent($);
+    const title = $('body h1,body h2,body h3').first().text().trim();
     if ((filename === 'aux_00000.xhtml' && title === '简介') || isGeneratedVolumePage(filename, $, title)) continue;
-    heading.remove();
-    const text = $('body')
-      .text()
-      .normalize('NFC')
-      .replace(/[\s\u200b-\u200d\u2060]/gu, '');
+    const text = chapterBodyText($);
     const illustrated = $('body img[src],body svg,body image,body video').length > 0;
     if (!text && !illustrated) {
       if (expectedChapters == null && title) continue;
       throw new BadGatewayException(`EPUB 第 ${count + 1} 项为空章，未入库`);
     }
     count++;
-    if (illustrated || text.length < 100) continue;
-    const digest = createHash('sha256').update(text).digest('hex');
-    const prior = bodies.get(digest);
+    if (illustrated) continue;
+    const prior = duplicateChapterPosition(bodies, text, count);
     if (prior) throw new BadGatewayException(`EPUB 第 ${prior} 和 ${count} 项正文完全重复，请核对书源，未入库`);
-    bodies.set(digest, count);
   }
   if (expectedChapters != null && count !== expectedChapters)
     throw new BadGatewayException(`EPUB 章节数量不符，目录 ${expectedChapters} 章，实际 ${count} 章，未入库`);

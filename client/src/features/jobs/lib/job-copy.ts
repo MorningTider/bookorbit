@@ -1,6 +1,7 @@
 import type { JobActionKind, JobListItem, JobStatus } from '@bookorbit/types'
 
 import { i18n } from '@/i18n'
+import { followChapterMessage } from '@/lib/follow-review'
 import { formatDate, formatNumber } from '@/i18n/formatters'
 import { quotaResetTime } from '@/features/ai/lib/ai-format'
 import { jobErrorMessageKey, stageLabelKey } from '@/features/read-aloud/lib/read-aloud'
@@ -117,7 +118,8 @@ function followFailureText(reason: string | null, extra: JobListItem['extra']): 
   let detail: string | undefined
   if (reason && FOLLOW_HTTP_REASONS.has(reason) && status != null && Number.isInteger(status) && status >= 400 && status < 600)
     detail = t(`jobsArea.types.book-follow.reasons.${reason}`, { status })
-  else if (reason === 'interrupted' || reason === 'catalog-incomplete') detail = t(`jobsArea.types.book-follow.reasons.${reason}`)
+  else if (reason === 'interrupted' || reason === 'catalog-incomplete' || reason === 'catalog-final-mismatch')
+    detail = t(`jobsArea.types.book-follow.reasons.${reason}`)
 
   if (extra?.followRecovered === true)
     return t('jobsArea.types.book-follow.recovered', { detail: detail ?? t('jobsArea.types.book-follow.failedShort') })
@@ -138,10 +140,10 @@ export function jobReasonText(item: Pick<JobListItem, 'type' | 'shape' | 'status
   if (item.shape === 'queue') return summaryReasonText(item)
   if (item.status !== 'paused' && item.status !== 'failed' && item.status !== 'needs-you') return null
   if (item.type === 'book-follow' && item.status === 'failed') return followFailureText(item.reason, item.extra)
-  if (item.type === 'book-follow' && item.reason === 'chapter-length' && item.extra?.chapterPosition && item.extra.expectedLength)
-    return t('bookFollow.lengthAt', { position: item.extra.chapterPosition, expected: item.extra.expectedLength, actual: item.extra.actualLength })
-  if (item.type === 'book-follow' && item.extra?.chapterPosition && (item.reason === 'chapter-changed' || item.reason === 'catalog-shrank'))
-    return t('bookFollow.conflictAt', { position: item.extra.chapterPosition })
+  if (item.type === 'book-follow') {
+    const chapter = followChapterMessage(item.reason, item.extra)
+    if (chapter) return chapter
+  }
   if (item.type === 'story-guide' && item.status === 'failed' && item.reason === 'error' && item.extra?.providerMessage) {
     return t('aiArea.activity.reasons.providerRefused')
   }

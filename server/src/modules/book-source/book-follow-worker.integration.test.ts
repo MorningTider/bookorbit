@@ -54,7 +54,9 @@ it('keeps a subscription across a moving catalog and stops only after committing
     claim.mockResolvedValueOnce(job);
     return job;
   });
-  const finish = vi.fn();
+  const finish = vi.fn((_id: number, _worker: string, status: string, _message?: string, values?: Partial<typeof follow>) => {
+    if (status === 'completed' && values) Object.assign(follow, values);
+  });
   const repo = {
     claim,
     enqueue,
@@ -64,7 +66,7 @@ it('keeps a subscription across a moving catalog and stops only after committing
     patch: (_id: number, _userId: number, changes: Partial<typeof follow>) => Object.assign(follow, changes),
     progress: vi.fn(),
     heartbeat: () => ({ cancelRequested: false }),
-    beginCommit: () => true,
+    beginCommit: vi.fn(() => true),
   };
   const fetch = vi.fn();
   const download = vi.fn(async () => ({ content: await readFile(incoming) }));
@@ -93,7 +95,7 @@ it('keeps a subscription across a moving catalog and stops only after committing
       { provide: DownloadSourcePolicy, useValue: { assertEnabled: vi.fn() } },
       { provide: FanqieFollowCatalog, useValue: { fetch } },
       { provide: TomatoRuntimeService, useValue: { download } },
-      { provide: BookSerializationService, useValue: { observe: vi.fn(), applied } },
+      { provide: BookSerializationService, useValue: { observe: vi.fn(), applied, verifiedChapters: vi.fn().mockResolvedValue(null) } },
       { provide: storageConfig.KEY, useValue: { appDataPath: root } },
     ],
   }).compile();
@@ -132,6 +134,34 @@ it('keeps a subscription across a moving catalog and stops only after committing
   expect(await readFile(backup)).toEqual(original);
   expect(replace).toHaveBeenCalledTimes(1);
 
+  repo.beginCommit.mockReturnValueOnce(false);
+  expect(await run(final)).toBe('cancelled');
+  expect(await readFile(backup)).toEqual(original);
+  expect(await readFile(path)).toEqual(firstUpdate);
+  expect(await readdir(join(root, 'follow-backups', '10-20'))).toEqual(['previous.epub']);
+  expect(replace).toHaveBeenCalledTimes(1);
+  replace.mockRejectedValueOnce(new Error('replacement failed'));
+  expect(await run(final)).toBe('needs-you');
+  expect(finish.mock.lastCall?.[3]).toContain('写入结果未确认');
+  expect(await readFile(backup)).toEqual(original);
+  expect(await readFile(path)).toEqual(firstUpdate);
+  const folder = join(root, 'follow-backups', '10-20');
+  const staged = (await readdir(folder)).filter((name) => name.startsWith('pending-'));
+  expect(staged).toHaveLength(1);
+  expect(await readFile(join(folder, staged[0]!))).toEqual(firstUpdate);
+  replace.mockImplementationOnce(async ({ incoming }) => {
+    await copyFile(incoming, path);
+    throw new Error('simulated interruption after rename');
+  });
+  expect(await run(final)).toBe('needs-you');
+  expect(await readFile(backup)).toEqual(original);
+  expect(await readFile(path)).not.toEqual(firstUpdate);
+  expect(follow.chapters).toHaveLength(2);
+  expect(applied).toHaveBeenCalledTimes(1);
+  const secondPending = (await readdir(folder)).find((name) => name.startsWith('pending-') && !staged.includes(name));
+  expect(secondPending).toBeDefined();
+  await copyFile(join(folder, secondPending!), path);
+  expect(await readFile(path)).toEqual(firstUpdate);
   expect(await run(final)).toBe('completed');
   expect(await readFile(backup)).toEqual(firstUpdate);
   expect(follow.chapters).toEqual(await establishFollowBaseline(path, final));
@@ -145,8 +175,9 @@ it('keeps a subscription across a moving catalog and stops only after committing
   });
   expect(synchronizeSerializationTags).toHaveBeenLastCalledWith(10, 'completed');
   expect(applied).toHaveBeenCalledTimes(2);
-  expect(download).toHaveBeenCalledTimes(3);
-  expect(replace).toHaveBeenCalledTimes(2);
+  expect(download).toHaveBeenCalledTimes(6);
+  expect(replace).toHaveBeenCalledTimes(4);
+  expect(applied).toHaveBeenLastCalledWith(10, 20, await digest(), follow.chapters);
   await worker.schedule();
-  expect(enqueue).toHaveBeenCalledTimes(4);
+  expect(enqueue).toHaveBeenCalledTimes(7);
 });

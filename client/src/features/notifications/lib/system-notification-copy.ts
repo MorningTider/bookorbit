@@ -48,7 +48,10 @@ export function systemNotificationCopy(
       if (!kind || !['newBooks', 'updates', 'completions', 'failures', 'digest'].includes(kind)) return null
       const copy = titleOnly(`readingSubscriptions.${kind}`)
       if (kind === 'digest' && ['added', 'updates', 'completions', 'failures'].every((key) => count(meta, key) !== null))
-        copy.message = t('notifications.readingSubscriptions.summary', meta)
+        copy.message = t(
+          count(meta, 'unresolved') === null ? 'notifications.readingSubscriptions.summary' : 'notifications.readingSubscriptions.summaryWithStatus',
+          meta,
+        )
       return copy
     }
     case NotificationType.ScanCompleted:

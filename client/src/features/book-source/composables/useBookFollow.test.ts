@@ -42,6 +42,110 @@ afterEach(() => {
 })
 
 describe('book follow settings and jobs', () => {
+  it.each([
+    ['chapter-duplicate:3:6', '3 and 6'],
+    ['chapter-empty:3', 'Entry 3'],
+    ['chapter-image:9', 'Entry 9'],
+    ['上次任务中断，请检查文件后重新发起', 'backup'],
+    ['写入结果未确认，请核对原书与备份', 'backup'],
+    ['文件已有不同的原始来源，需要核对后关联', 'original'],
+  ])('explains how to handle %s and preserves the mapping', async (reviewReason, expected) => {
+    const follow = { fileId: 20, sourceBookId: response.candidates[0]!.sourceBookId, reviewReason, autoEnabled: false }
+    mocks.api.mockImplementation(async () => Response.json({ ...response, follow }))
+    await render()
+    expect(state.reviewMessage.value).toContain(expected)
+    expect(state.keepMapping.value).toBe(true)
+    expect(state.canResume.value).toBe(false)
+  })
+  it('still warns about an uncertain write after a later request fails, and requires review before enabling updates', async () => {
+    const follow = {
+      fileId: 20,
+      sourceBookId: response.candidates[0]!.sourceBookId,
+      sourceStatus: 'ongoing',
+      reviewReason: '写入结果未确认，请核对原书与备份',
+      statusOverride: null,
+      autoEnabled: false,
+    }
+    const job = { status: 'failed', error: '番茄目录访问失败 (HTTP 445)' }
+    mocks.api.mockImplementation(async () => Response.json({ ...response, follow, job }))
+    await render(true)
+    const alert = wrapper!.get('[role="alert"]').text()
+    expect(alert).toContain('HTTP 445')
+    expect(alert).toContain('backup')
+    expect(state.autoDisabled.value).toBe(true)
+    state.statusOverride.value = 'ongoing'
+    expect(state.canAuto.value).toBe(false)
+    expect(state.checkDisabled.value).toBe(false)
+    await state.check()
+    const settings = mocks.api.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(String(settings?.[1]?.body))).toMatchObject({ autoEnabled: false, statusOverride: 'ongoing' })
+  })
+  it('keeps the import request pending on a plain retry and lets the user cancel it with an explicit save', async () => {
+    const follow = {
+      fileId: 20,
+      sourceBookId: response.candidates[0]!.sourceBookId,
+      sourceStatus: 'unknown',
+      statusOverride: null,
+      autoEnabled: false,
+      activateAfterCheck: true,
+      nextCheckAt: '2026-01-01T03:15:00Z',
+    }
+    const job = { id: 1, status: 'failed', error: '番茄目录访问失败 (HTTP 445)' }
+    mocks.api.mockImplementation(async () => Response.json({ ...response, follow, job }))
+    await render(true)
+    expect(wrapper!.get('time').attributes('datetime')).toBe(follow.nextCheckAt)
+    expect(wrapper!.text()).toContain('Automatic updates are pending')
+    await state.check()
+    const writes = mocks.api.mock.calls.filter(([, init]) => init?.method)
+    expect(writes.map(([path, init]) => [path, init?.method, JSON.parse(String(init?.body))])).toEqual([
+      ['/api/v1/books/10/follow/jobs', 'POST', { operation: 'check' }],
+    ])
+    await state.save()
+    const settings = mocks.api.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(String(settings?.[1]?.body))).toEqual({
+      fileId: 20,
+      sourceBookId: follow.sourceBookId,
+      statusOverride: null,
+      autoEnabled: false,
+    })
+  })
+  it('saves a changed target before checking, even if the original source needs review', async () => {
+    const follow = {
+      fileId: 20,
+      sourceBookId: response.candidates[0]!.sourceBookId,
+      sourceStatus: 'unknown',
+      reviewReason: 'chapter-changed',
+      statusOverride: null,
+      autoEnabled: false,
+    }
+    const replacement = { sourceBookId: '9876543210123456' }
+    mocks.api.mockImplementation(async () => Response.json({ ...response, follow, candidates: [...response.candidates, replacement] }))
+    await render()
+    state.sourceBookId.value = replacement.sourceBookId
+    await state.check()
+    const writes = mocks.api.mock.calls.filter(([, init]) => init?.method)
+    expect(writes.map(([, init]) => init?.method)).toEqual(['PUT', 'POST'])
+    expect(JSON.parse(String(writes[0]![1]?.body))).toMatchObject({ sourceBookId: replacement.sourceBookId, autoEnabled: false })
+  })
+  it('keeps pending changes across a scheduled refresh and saves them before a check', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const follow = {
+      fileId: 20,
+      sourceBookId: response.candidates[0]!.sourceBookId,
+      sourceStatus: 'ongoing',
+      statusOverride: null,
+      autoEnabled: true,
+    }
+    mocks.api.mockImplementation(async () => Response.json({ ...response, follow }))
+    await render()
+    state.autoEnabled.value = false
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(state.autoEnabled.value).toBe(false)
+    await state.check()
+    const writes = mocks.api.mock.calls.filter(([, init]) => init?.method)
+    expect(writes.map(([, init]) => init?.method)).toEqual(['PUT', 'POST'])
+    expect(JSON.parse(String(writes[0]![1]?.body))).toMatchObject({ autoEnabled: false })
+  })
   it.each([true, false])('shows the persisted check time and only shows the next date for active subscriptions (enabled=%s)', async (autoEnabled) => {
     const follow = {
       fileId: 20,
@@ -63,16 +167,21 @@ describe('book follow settings and jobs', () => {
     expect(wrapper!.get('[role="alert"]').text()).toContain(job.error)
   })
   it.each(['chapter-changed', 'chapter-changed:456', 'catalog-shrank:10'])('keeps a verified mapping when rechecking %s', async (reviewReason) => {
-    mocks.api.mockImplementation(() =>
-      Promise.resolve(new Response(JSON.stringify({ ...response, follow: { reviewReason, chapterCount: 458, sourceStatus: 'ongoing' } }))),
-    )
+    const follow = {
+      fileId: 20,
+      sourceBookId: response.candidates[0]!.sourceBookId,
+      reviewReason,
+      chapterCount: 458,
+      sourceStatus: 'ongoing',
+      autoEnabled: false,
+    }
+    mocks.api.mockImplementation(async () => Response.json({ ...response, follow }))
     await render()
     expect(state.keepMapping.value).toBe(true)
     expect(state.reviewMessage.value).not.toContain(reviewReason)
     expect(state.reviewMessage.value).toContain(reviewReason.split(':')[1] ?? 'Check for updates')
     await state.recheck()
-    const settings = mocks.api.mock.calls.find(([, init]) => init?.method === 'PUT')
-    expect(JSON.parse(String(settings?.[1]?.body))).not.toHaveProperty('resetBaseline')
+    expect(mocks.api.mock.calls.flatMap(([, init]) => init?.method ?? [])).toEqual(['POST'])
   })
   it.each(['chapter-changed', '新增章节正文与来源字数不符，可能为预览或不完整内容，未更新原文件', '下载期间源目录已变化，请重新检查'])(
     'offers explicit resume without resetting chapters or changing file for %s',
@@ -118,8 +227,8 @@ describe('book follow settings and jobs', () => {
       expect(mocks.api.mock.calls.every(([, init]) => !init?.method)).toBe(true)
       await state.recheck()
       const writes = mocks.api.mock.calls.filter(([, init]) => init?.method)
-      expect(JSON.parse(String(writes[0]![1]?.body))).not.toHaveProperty('resetBaseline')
-      expect(JSON.parse(String(writes[1]![1]?.body))).toEqual({ operation: 'check' })
+      expect(writes.map(([, init]) => init?.method)).toEqual(['POST'])
+      expect(JSON.parse(String(writes[0]![1]?.body))).toEqual({ operation: 'check' })
     },
   )
   it.each([
@@ -144,7 +253,7 @@ describe('book follow settings and jobs', () => {
     state.statusOverride.value = 'completed'
     expect(state.canAuto.value).toBe(false)
     state.statusOverride.value = 'source'
-    await state.check()
+    await state.save()
     const settings = mocks.api.mock.calls.find(([, init]) => init?.method === 'PUT')
     expect(JSON.parse(String(settings?.[1]?.body)).autoEnabled).toBe(keepEnabled)
   })
@@ -215,13 +324,16 @@ describe('book follow settings and jobs', () => {
   it.each(['本地文件发生变化，请重新核对目录映射', 'missing-baseline'])(
     'only resets chapter mapping on explicit local recheck for %s',
     async (reviewReason) => {
-      const follow = { reviewReason, fileId: 20, sourceBookId: response.candidates[0]!.sourceBookId, sourceStatus: 'ongoing' }
+      const follow = { reviewReason, fileId: 20, sourceBookId: response.candidates[0]!.sourceBookId, sourceStatus: 'ongoing', autoEnabled: false }
       mocks.api.mockImplementation(() => Promise.resolve(Response.json({ ...response, follow })))
       await render()
       expect(state.keepMapping.value).toBe(false)
       await state.check()
+      expect(mocks.api.mock.calls.flatMap(([, init]) => init?.method ?? [])).toEqual(['POST'])
+      mocks.api.mockClear()
+      await state.recheck()
       const settings = mocks.api.mock.calls.find(([, init]) => init?.method === 'PUT')
-      expect(JSON.parse(String(settings?.[1]?.body))).not.toHaveProperty('resetBaseline')
+      expect(JSON.parse(String(settings?.[1]?.body))).toMatchObject({ resetBaseline: true })
       mocks.api.mockClear()
       state.statusOverride.value = 'ongoing'
       state.autoEnabled.value = true

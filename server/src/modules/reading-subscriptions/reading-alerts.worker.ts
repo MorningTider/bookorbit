@@ -148,7 +148,7 @@ export class ReadingAlertsWorker {
     const key = `digest:${options.lastDigestAt.getTime()}`;
     let count = 0;
     if (summary.added || summary.updates || summary.failures || summary.completions) {
-      const body = `过去 24 小时，订阅新书 ${summary.added} 本，新增章节 ${summary.updates} 本，完结 ${summary.completions} 本，追更异常 ${summary.failures} 本。`;
+      const body = `过去 24 小时，订阅新书 ${summary.added} 本，新增章节 ${summary.updates} 本，完结 ${summary.completions} 本。${summary.failures} 本出现过追更异常，其中 ${summary.unresolved} 本仍待处理。`;
       if (options.inApp || options.desktop)
         count += await this.sendOnce(options, [key], () => this.notify(options, 'digest', body, key, '/my-follows', summary));
       if (options.digestEmail && mayEmail(user) && user.email && (await this.mail.isConfigured())) {

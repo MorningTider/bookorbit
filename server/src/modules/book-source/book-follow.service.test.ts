@@ -45,6 +45,28 @@ describe('manual follow status metadata synchronization', () => {
     expect(repository.save).not.toHaveBeenCalled();
     expect(repository.enqueue).not.toHaveBeenCalled();
   });
+  it('exposes unconfirmed opt-in, preserves it on ordinary checks and honors explicit opt-out', async () => {
+    repository.get.mockResolvedValue({
+      id: 2,
+      bookId: 10,
+      fileId: 20,
+      sourceBookId,
+      sourceStatus: 'unknown',
+      statusOverride: null,
+      autoEnabled: false,
+      activateAfterCheck: true,
+      chapters: [],
+    });
+    repository.enqueue.mockResolvedValue({ id: 5, status: 'queued' });
+    expect((await service.get(10, user)).follow).toMatchObject({ activateAfterCheck: true, autoEnabled: false });
+    await service.enqueue(10, 'check', user);
+    expect(repository.save).not.toHaveBeenCalled();
+    expect(repository.enqueue).toHaveBeenCalledWith(expect.objectContaining({ activateAfterCheck: true }), 'check');
+    await service.save(10, { fileId: 20, sourceBookId }, user);
+    expect(repository.save.mock.calls[0]![2].autoEnabled).toBeUndefined();
+    await service.save(10, { fileId: 20, sourceBookId, autoEnabled: false }, user);
+    expect(repository.save.mock.calls[1]![2].autoEnabled).toBe(false);
+  });
   it.each([true, false])('defers activation after import until the baseline check (requested=%s)', async (requested) => {
     repository.get.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
     repository.files.mockResolvedValue([{ id: 20 }]);
