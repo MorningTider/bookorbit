@@ -236,6 +236,41 @@ describe('JobsActivityView', () => {
     expect(toast.info).toHaveBeenCalledWith("You can't change this job.")
   })
 
+  it('clears the failed row and badge after a follow retry and keeps the error in history', async () => {
+    vi.useFakeTimers()
+    mocks.route!.query = { view: 'failed' }
+    const failed = item({
+      id: 'book-follow:160',
+      type: 'book-follow',
+      kind: 'automatic',
+      status: 'failed',
+      reason: 'fanqie-catalog-http',
+      extra: { httpStatus: 445 },
+      position: null,
+      actions: [],
+      finishedAt: new Date().toISOString(),
+    })
+    const list = vi.spyOn(jobsApi, 'listJobs').mockResolvedValue(page([failed], null, { failed: 1, queue: 0 }))
+    const wrapper = await mountView()
+    const badge = () => wrapper.get('[data-testid="jobs-view-failed"]').text()
+    expect(badge()).toContain('1')
+    expect(rows(wrapper)[0]!.text()).toContain('HTTP 445')
+
+    list.mockResolvedValue(page([]))
+    mocks.listeners[0]!.changed({ type: 'book-follow', state: true })
+    await vi.advanceTimersByTimeAsync(JOBS_REFRESH_GAP_MS)
+    await flushPromises()
+    expect(rows(wrapper)).toHaveLength(0)
+    expect(badge()).not.toContain('1')
+
+    list.mockResolvedValue(page([{ ...failed, extra: { httpStatus: 445, followRecovered: true } }], null, { queue: 0 }))
+    await wrapper.get('[data-testid="jobs-view-history"]').trigger('click')
+    await flushPromises()
+    expect(rows(wrapper)[0]!.text()).toContain('HTTP 445')
+    expect(rows(wrapper)[0]!.text()).toContain('A later update succeeded.')
+    expect(badge()).not.toContain('1')
+  })
+
   it('rereads on a status change, but progress only while the page shows that type running', async () => {
     vi.useFakeTimers()
     const list = vi.spyOn(jobsApi, 'listJobs').mockResolvedValue(page([item()]))

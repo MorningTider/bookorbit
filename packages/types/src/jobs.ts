@@ -88,6 +88,12 @@ export interface JobSubject {
 
 /** What a type shows beside its row. */
 export interface JobExtra {
+  /** HTTP error status for a recognized serial update request. */
+  httpStatus?: number;
+  /** A later run resolved this failed serial update. */
+  followRecovered?: boolean;
+  /** Next scheduled check for the failed subscription, in ISO 8601 UTC. */
+  nextFollowCheckAt?: string;
   /** First conflicting entry in the source directory, counting from one. */
   chapterPosition?: number;
   expectedLength?: number;

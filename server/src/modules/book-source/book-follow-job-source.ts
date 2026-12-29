@@ -1,14 +1,49 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { followReviewDetail, Permission, type JobActionKind, type JobStatus, type JobSubject } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
-import type { JobSource, JobViewer, SourceActionResult, SourceCountQuery, SourceListQuery, SourceRow } from '../jobs/job-source';
+import type { JobSource, JobViewer, SourceActionResult, SourceCountQuery, SourceItem, SourceListQuery, SourceRow } from '../jobs/job-source';
 import { JobSourceRegistry } from '../jobs/job-source.registry';
 import { JobChangesService } from '../jobs/job-changes.service';
 import { BookJobSubjects } from '../book/book-job-subjects.service';
 import { BookFollowRepository } from './book-follow.repository';
 
+type FollowPageRow = Awaited<ReturnType<BookFollowRepository['pageForJobs']>>[number];
+
 interface FollowJobRow extends SourceRow {
-  job: Awaited<ReturnType<BookFollowRepository['pageForJobs']>>[number]['job'];
+  job: FollowPageRow['job'];
+}
+
+const requestFailures = new Map([
+  ['番茄目录访问失败', 'fanqie-catalog-http'],
+  ['章节访问检查失败', 'fanqie-chapter-http'],
+  ['番茄下载器请求失败', 'fanqie-download-http'],
+]);
+
+function jobDetail({ job, followRecovered, nextFollowCheckAt }: FollowPageRow, view: SourceListQuery['view']): Pick<SourceItem, 'reason' | 'extra'> {
+  if (job.status === 'needs-you') {
+    const review = followReviewDetail(job.error);
+    return {
+      reason: review?.reason ?? 'review',
+      extra: review?.position
+        ? { chapterPosition: review.position, ...(review.expected ? { expectedLength: review.expected, actualLength: review.actual } : {}) }
+        : null,
+    };
+  }
+  if (job.status !== 'failed') return { reason: null, extra: null };
+  const extra =
+    view === 'history' && followRecovered === true
+      ? { followRecovered: true }
+      : view === 'failed' && nextFollowCheckAt instanceof Date && nextFollowCheckAt.getTime() > Date.now()
+        ? { nextFollowCheckAt: nextFollowCheckAt.toISOString() }
+        : null;
+  const http = /^(.+) \(HTTP ([45]\d{2})\)$/.exec(job.error ?? '');
+  if (http) {
+    const reason = requestFailures.get(http[1]!);
+    if (reason) return { reason, extra: { ...extra, httpStatus: Number(http[2]) } };
+  }
+  if (job.error === '追更任务在写入原书前中断，未修改原书') return { reason: 'interrupted', extra };
+  if (job.error === '番茄目录不完整' || job.error === '番茄目录数量不完整') return { reason: 'catalog-incomplete', extra };
+  return { reason: 'failed', extra };
 }
 
 @Injectable()
@@ -36,8 +71,8 @@ export class BookFollowJobSource implements JobSource<FollowJobRow>, OnModuleIni
     };
   }
   async list(query: SourceListQuery): Promise<FollowJobRow[]> {
-    return (await this.repository.pageForJobs(query)).map(({ job, key, name }) => {
-      const review = job.status === 'needs-you' ? followReviewDetail(job.error) : null;
+    return (await this.repository.pageForJobs(query)).map((row) => {
+      const { job, key, name } = row;
       return {
         nativeId: String(job.id),
         key,
@@ -46,7 +81,7 @@ export class BookFollowJobSource implements JobSource<FollowJobRow>, OnModuleIni
           kind: job.operation,
           shape: 'job',
           status: job.status as JobStatus,
-          reason: job.status === 'needs-you' ? (review?.reason ?? 'review') : job.status === 'failed' ? 'failed' : null,
+          ...jobDetail(row, query.view),
           phase: job.status === 'running' ? job.phase : null,
           done: job.done,
           total: job.total,
@@ -55,12 +90,9 @@ export class BookFollowJobSource implements JobSource<FollowJobRow>, OnModuleIni
           requester: { id: job.userId, name },
           cost: null,
           createdAt: job.createdAt.toISOString(),
-          startedAt: null,
+          startedAt: job.startedAt?.toISOString() ?? null,
           pausedAt: null,
-          finishedAt: ['completed', 'failed', 'needs-you', 'cancelled'].includes(job.status) ? job.updatedAt.toISOString() : null,
-          extra: review?.position
-            ? { chapterPosition: review.position, ...(review.expected ? { expectedLength: review.expected, actualLength: review.actual } : {}) }
-            : null,
+          finishedAt: ['completed', 'failed', 'needs-you', 'cancelled'].includes(job.status) ? (job.endedAt ?? job.updatedAt).toISOString() : null,
         },
       };
     });

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { JobListItem } from '@bookorbit/types'
+import { setI18nLocale } from '@/i18n'
 
 import {
   jobActionLabel,
@@ -33,6 +34,60 @@ function job(fields: Partial<CopyFields> & Pick<JobListItem, 'type' | 'status'>)
 }
 
 describe('job copy', () => {
+  it('shows the Fanqie request type and HTTP status in both languages', async () => {
+    const message = (reason: string) => jobReasonText(job({ type: 'book-follow', status: 'failed', reason, extra: { httpStatus: 445 } }))
+    expect(message('fanqie-catalog-http')).toBe('Fanqie catalogue request failed (HTTP 445).')
+    expect(message('fanqie-chapter-http')).toContain('chapter access check')
+    expect(message('fanqie-download-http')).toContain('downloader request')
+    try {
+      await setI18nLocale('zh')
+      expect(message('fanqie-catalog-http')).toBe('番茄目录请求失败（HTTP 445）。')
+      expect(message('interrupted')).toContain('原书未修改')
+      expect(message('catalog-incomplete')).toContain('目录不完整')
+      expect(message('failed')).toContain('执行记录')
+    } finally {
+      await setI18nLocale('en')
+    }
+  })
+  it('falls back to run history for unknown follow failures or invalid HTTP statuses', () => {
+    const message = (reason: string, httpStatus?: number) =>
+      jobReasonText(job({ type: 'book-follow', status: 'failed', reason, extra: httpStatus == null ? null : { httpStatus } }))
+    const fallback = message('failed')
+    expect(fallback).toContain('run history')
+    expect(message('unknown', 445)).toBe(fallback)
+    for (const status of [undefined, 200, 445.5, 600]) expect(message('fanqie-catalog-http', status)).toBe(fallback)
+  })
+  it.each(['en', 'zh'] as const)('distinguishes a confirmed recovery from a planned local check in %s', async (locale) => {
+    const next = new Date(2099, 5, 5, 15, 26)
+    const nextFollowCheckAt = next.toISOString()
+    const message = (extra: JobListItem['extra'], reason = 'fanqie-catalog-http') =>
+      jobReasonText(job({ type: 'book-follow', status: 'failed', reason, extra }))
+    try {
+      await setI18nLocale(locale)
+      const recovery = locale === 'zh' ? '后续追更已成功' : 'A later update succeeded'
+      const schedule = locale === 'zh' ? '计划于' : 'The next check is scheduled for'
+      const localTime = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(next)
+      const resolved = message({ httpStatus: 445, followRecovered: true })
+      expect(resolved).toContain('HTTP 445')
+      expect(resolved).toContain(recovery)
+      const generic = message({ followRecovered: true }, 'failed')
+      expect(generic).toContain(recovery)
+      expect(generic).not.toMatch(/执行记录|run history/)
+      const planned = message({ httpStatus: 445, nextFollowCheckAt })
+      expect(planned).toContain('HTTP 445')
+      expect(planned).toContain(schedule)
+      expect(planned).toContain(localTime)
+      expect(planned).not.toContain(recovery)
+      const expired = message({ httpStatus: 445, followRecovered: false })
+      expect(expired).not.toContain(recovery)
+      expect(expired).not.toContain(schedule)
+      for (const value of [new Date(0).toISOString(), 'invalid', '2099-02-30T00:00:00.000Z']) {
+        expect(message({ httpStatus: 445, nextFollowCheckAt: value })).toBe(expired)
+      }
+    } finally {
+      await setI18nLocale('en')
+    }
+  })
   it('shows the specific follow review status and conflict without leaking the error code', () => {
     const length = jobReasonText(
       job({

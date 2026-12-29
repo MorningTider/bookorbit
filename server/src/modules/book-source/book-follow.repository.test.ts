@@ -134,6 +134,28 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
     await repository.finish(second.id, 'worker', 'failed', 'source unavailable');
     expect((await repository.get(1, 10))!.nextCheckAt!.getTime() - Date.now()).toBeGreaterThan(5.9 * 3600000);
   });
+  it.each([
+    ['expired', 'expired'],
+    ['expired', 'failed'],
+    ['failed', 'expired'],
+  ])('schedules only one early retry across automatic interruptions: %s then %s', async (first, second) => {
+    const follow = await dueFollow();
+    for (const [index, outcome] of [first, second].entries()) {
+      await repository.patch(follow.id, 1, { nextCheckAt: new Date(0) });
+      const job = await repository.enqueue((await repository.due())[0]!, 'automatic');
+      await repository.claim('worker');
+      if (outcome === 'expired') {
+        await pool.query("UPDATE book_follow_jobs SET lease_until = now() - interval '1 minute' WHERE id=$1", [job.id]);
+        expect(await repository.claim('recovery')).toBeNull();
+      } else {
+        await repository.finish(job.id, 'worker', 'failed', 'source unavailable');
+      }
+      const delay = (await repository.get(1, 10))!.nextCheckAt!.getTime() - Date.now();
+      const minutes = index === 0 ? 15 : 360;
+      expect(delay).toBeGreaterThan((minutes - 1) * 60000);
+      expect(delay).toBeLessThan((minutes + 1) * 60000);
+    }
+  });
   it('rejects stale writes and recovers an interrupted download without touching an active subscription', async () => {
     const due = await dueFollow();
     const job = await repository.enqueue(due, 'automatic');
@@ -208,6 +230,82 @@ describe.skipIf(!url)('book follow PostgreSQL integration', () => {
     await repository.defer(job.id, 'worker');
     expect((await repository.latest(1, 10))?.status).toBe('cancelled');
     expect(await repository.claim('other-worker')).toBeNull();
+  });
+  const failures = { view: 'failed' as const, owner: { id: 1, ownerless: false }, cutoffAt: new Date(0), after: null, typeIndex: 11, limit: 10 };
+  const history = { ...failures, view: 'history' as const };
+  it('archives recovered automatic failures without changing their outcome, error or timestamps', async () => {
+    const row = await dueFollow();
+    const failed = await repository.enqueue(row, 'automatic');
+    await repository.claim('worker');
+    await repository.finish(failed.id, 'worker', 'failed', 'source unavailable');
+    const original = await repository.latest(1, 10);
+    expect(original).toMatchObject({ result: 'failed', status: 'failed', error: 'source unavailable' });
+    const schedule = (await repository.get(1, 10))!.nextCheckAt;
+    expect(schedule).toBeInstanceOf(Date);
+    expect(await repository.pageForJobs(failures)).toMatchObject([{ followRecovered: false, nextFollowCheckAt: schedule }]);
+    const cancelled = await repository.enqueue(row, 'update');
+    await repository.cancel(cancelled.id, 1);
+    await repository.patch(row.id, 1, { nextCheckAt: new Date(0) });
+    const retry = await repository.enqueue((await repository.due())[0]!, 'automatic');
+    expect(await repository.countForJobs(failures)).toMatchObject({ queue: 1, failed: 1 });
+    await repository.claim('worker');
+    expect((await repository.pageForJobs(failures)).map((r) => r.job.id)).toEqual([failed.id]);
+    await repository.finish(retry.id, 'worker', 'completed');
+    expect(await repository.pageForJobs(failures)).toEqual([]);
+    expect(await repository.countForJobs(failures)).toMatchObject({ queue: 0, failed: 0 });
+    const recovered = (await repository.pageForJobs(history)).find((r) => r.job.id === failed.id);
+    expect(recovered).toMatchObject({ followRecovered: true, nextFollowCheckAt: null });
+    expect(recovered?.job).toEqual(original);
+    const later = await repository.enqueue(row, 'update');
+    await repository.claim('worker');
+    await repository.finish(later.id, 'worker', 'failed', 'failed again');
+    expect((await repository.pageForJobs(failures)).map((r) => r.job.id)).toEqual([later.id]);
+    expect((await repository.countForJobs(failures)).failed).toBe(1);
+  });
+  it('only resolves an update failure by checking a mapped book with no missing chapters', async () => {
+    const row = await follow();
+    const update = await repository.enqueue(row, 'update');
+    await repository.claim('worker');
+    await repository.finish(update.id, 'worker', 'failed', 'download failed');
+    const check = await repository.enqueue(row, 'check');
+    await repository.claim('worker');
+    await repository.finish(check.id, 'worker', 'failed', 'catalog failed');
+    const mapped = [{ id: '101', title: '第一章', href: '1.xhtml', sha256: 'abc' }];
+    for (const { chapters, availableChapters, resolved } of [
+      { chapters: [], availableChapters: 0, resolved: false },
+      { chapters: mapped, availableChapters: 2, resolved: false },
+      { chapters: mapped, availableChapters: 0, resolved: true },
+    ]) {
+      const retry = await repository.enqueue(row, 'check');
+      await repository.claim('worker');
+      await repository.patch(row.id, 1, { chapters, availableChapters });
+      await repository.finish(retry.id, 'worker', 'completed');
+      const visible = resolved ? [] : [update.id];
+      expect((await repository.pageForJobs(failures)).map((r) => r.job.id)).toEqual(visible);
+      expect((await repository.countForJobs(failures)).failed).toBe(visible.length);
+      const archived = (await repository.pageForJobs(history)).map((r) => r.job.id);
+      expect(archived).toContain(check.id);
+      expect(archived.includes(update.id)).toBe(resolved);
+    }
+  });
+  it('keeps failures scoped to the subscription and target file until the exact history cutoff', async () => {
+    const one = await follow();
+    const failed = await repository.enqueue(one, 'update');
+    await repository.claim('worker');
+    await repository.finish(failed.id, 'worker', 'failed', 'source unavailable');
+    for (const row of [await follow(2, 10, 20), await follow(1, 11, 20), await follow(1, 10, 21)]) {
+      const other = await repository.enqueue(row, 'update');
+      await repository.claim('worker');
+      await repository.finish(other.id, 'worker', 'completed');
+    }
+    expect((await repository.pageForJobs(failures)).map((r) => r.job.id)).toEqual([failed.id]);
+    expect((await repository.countForJobs({ ...failures, owner: null })).failed).toBe(1);
+    expect((await repository.countForJobs({ ...failures, owner: { id: 2, ownerless: false } })).failed).toBe(0);
+    const cutoffAt = (await repository.pageForJobs(failures))[0]!.job.updatedAt;
+    expect(await repository.pageForJobs({ ...failures, cutoffAt })).toEqual([]);
+    expect((await repository.countForJobs({ ...failures, cutoffAt })).failed).toBe(0);
+    const aged = (await repository.pageForJobs({ ...history, cutoffAt })).find((r) => r.job.id === failed.id);
+    expect(aged).toMatchObject({ followRecovered: false, nextFollowCheckAt: null });
   });
   it('paginates task history with exact microsecond keys and user-filtered counts', async () => {
     const one = await follow();

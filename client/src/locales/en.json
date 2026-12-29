@@ -19839,6 +19839,9 @@
           "validating": "Validating chapters",
           "committing": "Updating book"
         },
+        "failedShort": "This update failed.",
+        "recovered": "{detail} A later update succeeded.",
+        "scheduled": "{detail} The next check is scheduled for {time}.",
         "reasons": {
           "review": "Chapters or files changed. Review the book details.",
           "chapter-length": "The last chapter length check failed. Your book and chapter mapping are safe. Retry the update or resume automatic updates on the Follow tab.",
@@ -19846,7 +19849,12 @@
           "catalog-shrank": "The source catalogue is shorter than the saved one. Review the source before updating.",
           "missing-baseline": "No chapter mapping is available. Check for updates in the book details.",
           "file-changed": "The local file changed. Verify the file before rebuilding the chapter mapping.",
-          "failed": "Update failed. Open the book details for the error.",
+          "fanqie-catalog-http": "Fanqie catalogue request failed (HTTP {status}).",
+          "fanqie-chapter-http": "Fanqie chapter access check failed (HTTP {status}).",
+          "fanqie-download-http": "Fanqie downloader request failed (HTTP {status}).",
+          "interrupted": "The update stopped before writing. The original book is unchanged.",
+          "catalog-incomplete": "Fanqie returned an incomplete catalogue.",
+          "failed": "Update failed. Check this book’s run history in My subscriptions.",
           "restricted": "The source catalog contains restricted chapters. The local file was not updated; completion status is unaffected. Review the book details."
         }
       }

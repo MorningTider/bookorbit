@@ -110,11 +110,34 @@ export function jobPlaceText(item: Pick<JobListItem, 'type' | 'shape' | 'status'
 /** Read-aloud jobs that end without output say why, the way the book page does. */
 const READ_ALONG_CANCEL_REASONS = new Set(['review_expired', 'discarded'])
 
+const FOLLOW_HTTP_REASONS = new Set(['fanqie-catalog-http', 'fanqie-chapter-http', 'fanqie-download-http'])
+
+function followFailureText(reason: string | null, extra: JobListItem['extra']): string {
+  const status = extra?.httpStatus
+  let detail: string | undefined
+  if (reason && FOLLOW_HTTP_REASONS.has(reason) && status != null && Number.isInteger(status) && status >= 400 && status < 600)
+    detail = t(`jobsArea.types.book-follow.reasons.${reason}`, { status })
+  else if (reason === 'interrupted' || reason === 'catalog-incomplete') detail = t(`jobsArea.types.book-follow.reasons.${reason}`)
+
+  if (extra?.followRecovered === true)
+    return t('jobsArea.types.book-follow.recovered', { detail: detail ?? t('jobsArea.types.book-follow.failedShort') })
+  if (typeof extra?.nextFollowCheckAt === 'string') {
+    const next = new Date(extra.nextFollowCheckAt)
+    if (next.getTime() > Date.now() && next.toISOString() === extra.nextFollowCheckAt)
+      return t('jobsArea.types.book-follow.scheduled', {
+        detail: detail ?? t('jobsArea.types.book-follow.failedShort'),
+        time: formatDate(next, { dateStyle: 'short', timeStyle: 'short' }),
+      })
+  }
+  return detail ?? t('jobsArea.types.book-follow.reasons.failed')
+}
+
 /** One short sentence on why a job waits or stopped; a reason this version does not know reads as a generic one. */
 export function jobReasonText(item: Pick<JobListItem, 'type' | 'shape' | 'status' | 'reason' | 'extra'>): string | null {
   if (item.type === 'read-along') return readAlongReasonText(item)
   if (item.shape === 'queue') return summaryReasonText(item)
   if (item.status !== 'paused' && item.status !== 'failed' && item.status !== 'needs-you') return null
+  if (item.type === 'book-follow' && item.status === 'failed') return followFailureText(item.reason, item.extra)
   if (item.type === 'book-follow' && item.reason === 'chapter-length' && item.extra?.chapterPosition && item.extra.expectedLength)
     return t('bookFollow.lengthAt', { position: item.extra.chapterPosition, expected: item.extra.expectedLength, actual: item.extra.actualLength })
   if (item.type === 'book-follow' && item.extra?.chapterPosition && (item.reason === 'chapter-changed' || item.reason === 'catalog-shrank'))

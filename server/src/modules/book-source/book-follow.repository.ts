@@ -1,6 +1,7 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { followReviewDetail } from '@bookorbit/types';
-import { and, desc, eq, inArray, notExists, or, sql } from 'drizzle-orm';
+import { and, eq, exists, gt, inArray, ne, notExists, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { RequestUser } from '../../common/types/request-user';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
@@ -23,6 +24,21 @@ const nextInterval = sql`now() + ${follows.intervalHours} * interval '1 hour'`;
 const subscription = sql`${follows.id} = ${jobs.followId} and ${follows.userId} = ${jobs.userId} and ${follows.bookId} = ${jobs.bookId}`;
 const mappedCount = sql`(select jsonb_array_length(${follows.chapters}) from ${follows} where ${subscription})`;
 const subscriptionStatus = sql`(select ${follows.sourceStatus} from ${follows} where ${subscription})`;
+const earlyRetry = sql`least(${follows.nextCheckAt}, now() + interval '15 minutes')`;
+const laterJob = alias(jobs, 'later_follow_job');
+
+function earlyRetryTarget(job: Pick<typeof jobs.$inferSelect, 'id' | 'userId' | 'followId' | 'fileId'>) {
+  return and(
+    eq(follows.id, job.followId),
+    eq(follows.userId, job.userId),
+    sql`${follows.fileId} = ${job.fileId}`,
+    eq(follows.autoEnabled, true),
+    sql`(select ${jobs.status} from ${jobs}
+      where ${jobs.followId} = ${job.followId} and ${jobs.userId} = ${job.userId}
+        and ${jobs.fileId} is not distinct from ${job.fileId} and ${jobs.operation} = 'automatic' and ${jobs.id} < ${job.id}
+      order by ${jobs.id} desc limit 1) is distinct from 'failed'`,
+  );
+}
 
 @Injectable()
 export class BookFollowRepository {
@@ -268,7 +284,14 @@ export class BookFollowRepository {
           leaseUntil: null,
         })
         .where(and(eq(jobs.status, 'running'), sql`${jobs.leaseUntil} < now()`))
-        .returning({ followId: jobs.followId, userId: jobs.userId, status: jobs.status, operation: jobs.operation });
+        .returning({
+          id: jobs.id,
+          followId: jobs.followId,
+          userId: jobs.userId,
+          fileId: jobs.fileId,
+          status: jobs.status,
+          operation: jobs.operation,
+        });
       const uncertain = expired.filter((row) => row.status === 'needs-you');
       if (uncertain.length) {
         await tx
@@ -280,8 +303,8 @@ export class BookFollowRepository {
       if (retry.length) {
         await tx
           .update(follows)
-          .set({ nextCheckAt: sql`least(${follows.nextCheckAt},now() + interval '15 minutes')` })
-          .where(and(eq(follows.autoEnabled, true), or(...retry.map((row) => and(eq(follows.id, row.followId), eq(follows.userId, row.userId))))));
+          .set({ nextCheckAt: earlyRetry })
+          .where(or(...retry.map(earlyRetryTarget)));
       }
       const [running] = await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.status, 'running')).limit(1);
       if (running) return null;
@@ -386,22 +409,9 @@ export class BookFollowRepository {
             : {}),
         })
         .where(and(eq(jobs.id, id), eq(jobs.workerId, workerId), eq(jobs.status, 'running'), sql`${jobs.leaseUntil} > now()`))
-        .returning({ userId: jobs.userId, followId: jobs.followId, operation: jobs.operation });
+        .returning({ id: jobs.id, userId: jobs.userId, followId: jobs.followId, fileId: jobs.fileId, operation: jobs.operation });
       if (finished?.operation === 'automatic' && status === 'failed') {
-        const [last] = await tx
-          .select({ status: jobs.status })
-          .from(jobs)
-          .where(
-            and(eq(jobs.followId, finished.followId), eq(jobs.userId, finished.userId), eq(jobs.operation, 'automatic'), sql`${jobs.id} < ${id}`),
-          )
-          .orderBy(desc(jobs.id))
-          .limit(1);
-        if (last?.status !== 'failed') {
-          await tx
-            .update(follows)
-            .set({ nextCheckAt: sql`least(${follows.nextCheckAt},now() + interval '15 minutes')` })
-            .where(and(eq(follows.id, finished.followId), eq(follows.userId, finished.userId), eq(follows.autoEnabled, true)));
-        }
+        await tx.update(follows).set({ nextCheckAt: earlyRetry }).where(earlyRetryTarget(finished));
       }
       if (finished && status === 'needs-you') {
         await tx
@@ -439,6 +449,28 @@ export class BookFollowRepository {
     return row;
   }
 
+  private laterSuccess() {
+    return this.db
+      .select({ id: laterJob.id })
+      .from(laterJob)
+      .where(
+        and(
+          eq(laterJob.followId, jobs.followId),
+          eq(laterJob.userId, jobs.userId),
+          eq(laterJob.bookId, jobs.bookId),
+          eq(laterJob.fileId, jobs.fileId),
+          gt(laterJob.id, jobs.id),
+          eq(laterJob.status, 'completed'),
+          // Checking a completed book without a mapping only observes its status.
+          or(eq(jobs.operation, 'check'), ne(laterJob.operation, 'check'), and(gt(laterJob.chapterCountAfter, 0), eq(laterJob.availableChapters, 0))),
+        ),
+      );
+  }
+
+  private unresolvedFailure(cutoffAt: Date) {
+    return sql`(${jobs.status} = 'failed' and ${jobs.updatedAt} > ${cutoffAt} and ${notExists(this.laterSuccess())})`;
+  }
+
   private viewWhere(query: SourceCountQuery, view: SourceListQuery['view']) {
     const condition =
       view === 'queue'
@@ -446,8 +478,8 @@ export class BookFollowRepository {
         : view === 'needs-you'
           ? eq(jobs.status, 'needs-you')
           : view === 'failed'
-            ? and(eq(jobs.status, 'failed'), sql`${jobs.updatedAt} > ${query.cutoffAt}`)
-            : sql`(${jobs.status} in ('completed','cancelled') or (${jobs.status} = 'failed' and ${jobs.updatedAt} <= ${query.cutoffAt}))`;
+            ? this.unresolvedFailure(query.cutoffAt)
+            : sql`(${jobs.status} in ('completed','cancelled') or (${jobs.status} = 'failed' and not ${this.unresolvedFailure(query.cutoffAt)}))`;
     return and(query.owner ? eq(jobs.userId, query.owner.id) : undefined, condition);
   }
 
@@ -468,6 +500,15 @@ export class BookFollowRepository {
       .select({
         job: jobs,
         name: users.username,
+        followRecovered:
+          query.view === 'history'
+            ? sql<boolean>`case when ${jobs.status} = 'failed' then ${exists(this.laterSuccess())} else false end`
+            : sql<boolean>`false`,
+        nextFollowCheckAt:
+          query.view === 'failed'
+            ? sql`(select ${follows.nextCheckAt} from ${follows} where ${subscription}
+              and ${follows.fileId} = ${jobs.fileId} and ${follows.autoEnabled} and ${follows.nextCheckAt} > now())`.mapWith(follows.nextCheckAt)
+            : sql<null>`null`,
         createdMicros: microseconds(sql`${jobs.createdAt}`),
         updatedMicros: microseconds(sql`${jobs.updatedAt}`),
       })
@@ -491,7 +532,7 @@ export class BookFollowRepository {
       .select({
         queue: sql<number>`count(*) filter (where ${jobs.status} in ('queued','running'))::int`,
         needsYou: sql<number>`count(*) filter (where ${jobs.status} = 'needs-you')::int`,
-        failed: sql<number>`count(*) filter (where ${jobs.status} = 'failed' and ${jobs.updatedAt} > ${query.cutoffAt})::int`,
+        failed: sql<number>`count(*) filter (where ${jobs.status} = 'failed')::int`,
         running: sql<number>`count(*) filter (where ${jobs.status} = 'running')::int`,
         queued: sql<number>`count(*) filter (where ${jobs.status} = 'queued')::int`,
       })
@@ -499,7 +540,7 @@ export class BookFollowRepository {
       .where(
         and(
           query.owner ? eq(jobs.userId, query.owner.id) : undefined,
-          or(inArray(jobs.status, ['queued', 'running', 'needs-you']), and(eq(jobs.status, 'failed'), sql`${jobs.updatedAt} > ${query.cutoffAt}`)),
+          or(inArray(jobs.status, ['queued', 'running', 'needs-you']), this.unresolvedFailure(query.cutoffAt)),
         ),
       );
     return {
