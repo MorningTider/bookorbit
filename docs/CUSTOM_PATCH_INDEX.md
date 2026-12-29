@@ -1,5 +1,9 @@
 # 定制补丁与上游升级索引
 
+## 追更和任务中心（BO-C28、BO-C29）
+
+合并时一起检查 `book-follow.repository.ts` 中的重试条件、列表和计数，`book-follow-job-source.ts` 的错误白名单，`packages/types/src/jobs.ts` 的可选字段，以及前端 `jobs/lib/job-copy.ts` 和中英文翻译。运行[追更恢复端到端测试](../server/test/book-follow-recovery.e2e-spec.ts)，同时核对[失败和历史的区分](FOLLOW_RECOVERY_3_13_0_R10112.md)。
+
 ## 合并时容易漏掉的调用关系
 
 完整范围见[按功能核对](CUSTOM_FEATURE_STATUS.md#按功能核对)。下表补充跨目录调用和删除过的上游文件。除另有说明，服务端模块相对 [server/src/modules](../server/src/modules)，前端功能相对 [client/src/features](../client/src/features)。文件名可用 `git ls-files "*/文件名"` 定位。

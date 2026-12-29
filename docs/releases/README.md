@@ -2,6 +2,7 @@
 
 ## 定开源码 Tag
 
+- [3.13.0 r10112](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10112) 修复自动追更成功后仍显示旧失败的问题，见[追更回归记录](../FOLLOW_RECOVERY_3_13_0_R10112.md)。
 - [3.13.0 r10110](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10110) 修复番茄多卷书的章数误判和分卷内嵌目录追加，见[实书核对、回归和升级说明](../FANQIE_VOLUMES_3_13_0_R10110.md)。
 - [3.13.0 r10109](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10109) 修复重本关联保留、番茄旧书名提示权限和群晖原生参数传递。涉及新增索引，见[升级验收与平台说明](../DATA_PROTECTION_3_13_0_R10109.md)。
 - [3.13.0 r10108](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10108) 修复群晖原位升级和重试时误判迁移完成，见[故障与验收记录](../NATIVE_UPGRADE_3_13_0_R10108.md)。
