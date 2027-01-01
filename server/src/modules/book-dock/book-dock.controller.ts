@@ -29,6 +29,7 @@ import { Auditable } from '../../common/decorators/auditable.decorator';
 import { ForbidPermission } from '../../common/decorators/forbid-permission.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { imageContentTypeFromPath } from '../../common/image-content-type';
+import { BOOK_UPLOAD_MULTIPART_LIMITS } from '../../common/constants/upload.constants';
 import type { MultipartRequest } from '../../common/types/multipart-request';
 import type { RequestUser } from '../../common/types/request-user';
 import { BookDockService } from './book-dock.service';
@@ -156,8 +157,7 @@ export class BookDockController {
     @Req() req: MultipartRequest,
     @Query('libraryId', new ParseIntPipe({ optional: true })) libraryId?: number,
   ) {
-    const limitMb = await this.appSettings.getMaxUploadSizeMb();
-    const data = await req.file({ limits: { fileSize: limitMb * 1024 * 1024 } });
+    const data = await req.file({ limits: BOOK_UPLOAD_MULTIPART_LIMITS });
     if (!data) throw new BadRequestException('No file provided');
 
     // Only the part's headers have been read, so a refused upload moves no bytes (D26).

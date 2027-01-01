@@ -892,13 +892,7 @@
         "achievementBackfillConfirm": "對全部使用者的所有成就執行回填？這可能需要一段時間。",
         "achievementBackfillComplete": "成就資料補發完成：共發放 {count} 項獎勵",
         "backfillRunFailed": "執行回填失敗",
-        "achievementBackfillFailed": "執行成就資料補發失敗：{error}",
-        "uploadsGroup": "上傳",
-        "maxUploadSize": "上傳檔案大小限制",
-        "maxUploadSizeHint": "配置全系統檔案上傳的最大尺寸限制。",
-        "save": "儲存",
-        "uploadSizeInvalid": "上傳大小限制必須大於 0",
-        "uploadSizeUpdated": "上傳大小限制已更新"
+        "achievementBackfillFailed": "執行成就資料補發失敗：{error}"
       },
       "migration": {
         "title": "遷移",
@@ -4240,7 +4234,7 @@
         "metadata-genre-blocklist": "這裡列出的流派值在後設資料寫入之前會從提供商結果中刪除，因此像音訊簿這樣的標籤會停留在您的書中。",
         "metadata-reminders": "選擇缺少的欄位顯示在帳面提醒中。這只是更改提醒，而不是後設資料分數。",
         "file-naming": "書籤重新命名磁碟上的書時使用的資料夾和檔名模式 預覽結果以及缺少值時會發生什麼情況。",
-        "maintenance": "伺服器內部維護：上傳大小限制，過去匯入，重建建議，支援成就和檢查更新。",
+        "maintenance": "查看匯入記錄、重建推薦、補發成就和檢查更新。",
         "kobo": "連線 Kobo 電子閱讀器，選擇書籍、書架和讀取進度同步方式，並跟隨每個裝置最近的同步活動。",
         "koreader": "與 KOReader 同步進度，閱讀活動和高亮，獲取同步 URL 和外掛，並管理連線的裝置。",
         "opds": "開啟OPDS目錄並建立帳戶，以便第三方閱讀應用能夠瀏覽和下載您的書籍。",
@@ -6315,7 +6309,7 @@
         "title": "新增檔案",
         "dropzone": {
           "title": "將檔案拖放到此處，或單擊以瀏覽",
-          "hint": "支援 epub、pdf、mobi、cbz、m4b 等格式，單檔案上限 {size} MB"
+          "hint": "支援 epub、pdf、mobi、cbz、m4b 等格式"
         },
         "addMore": "新增更多檔案",
         "fileCount": "{count, plural, =0 {沒有檔案} one {一個檔案} other {# 檔案}}",
@@ -7864,7 +7858,6 @@
       "reason": {
         "unsupported": "不支援的檔案型別：{extension}",
         "noExtension": "該檔案沒有副檔名，因此其格式未知",
-        "tooLarge": "大於最大值 {limit} 上傳限制",
         "tooLargeServer": "大於伺服器上傳限制",
         "tooLargeProxy": "在到達BookOrbit之前被拒絕，可能被反向代理",
         "storageFull": "伺服器儲存空間不足",
@@ -10690,7 +10683,7 @@
       },
       "dropzone": {
         "title": "將檔案拖放到此處，或單擊以瀏覽",
-        "hint": "支援格式：{formats}，單檔案上限 {size} MB"
+        "hint": "支援格式：{formats}"
       }
     }
   },

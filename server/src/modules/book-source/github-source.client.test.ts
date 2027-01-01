@@ -10,7 +10,7 @@ import { AcquireGithubDto, GithubSourceConfigDto, GithubSourceSearchDto } from '
 vi.mock('../../common/utils/safe-fetch', () => ({ safeFetch: vi.fn() }));
 const repo = { label: '测试仓库', repository: 'owner/books', branch: '', path: '', formats: ['epub' as const], enabled: true };
 const sha = 'a'.repeat(40);
-const file = { path: '测试.epub', type: 'blob', mode: '100644', sha, size: 100 };
+const file = { path: '测试.epub', type: 'blob', mode: '100644', sha, size: 9 * 1024 ** 3 };
 function response(value: unknown) {
   return new Response(JSON.stringify(value));
 }
@@ -51,11 +51,17 @@ describe('GitHub source repository adapter', () => {
     vi.mocked(safeFetch).mockResolvedValueOnce(
       response({
         truncated: false,
-        tree: [file, { ...file, path: 'link.epub', mode: '120000' }, { ...file, path: 'other.pdf' }, { ...file, path: 'empty.epub', size: 0 }],
+        tree: [
+          file,
+          { ...file, path: 'link.epub', mode: '120000' },
+          { ...file, path: 'other.pdf' },
+          { ...file, path: 'empty.epub', size: 0 },
+          { ...file, path: 'invalid.epub', size: -1 },
+        ],
       }),
     );
     expect(await collect(new GithubSourceClient())).toEqual([
-      { path: '测试.epub', commitSha: sha, blobSha: sha, format: 'epub', sizeBytes: 100, title: '测试' },
+      { path: '测试.epub', commitSha: sha, blobSha: sha, format: 'epub', sizeBytes: 9 * 1024 ** 3, title: '测试' },
     ]);
   });
   it('falls back to directory traversal for a truncated recursive response', async () => {

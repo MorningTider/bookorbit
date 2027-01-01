@@ -106,7 +106,6 @@ describe('RequestUploadService', () => {
       downloadsRepo as never,
       filesRepo as never,
       storage as never,
-      { getMaxUploadSizeMb: vi.fn(() => 4096) } as never,
       new UploadValidatorService(),
       gateway as never,
       events,
@@ -122,6 +121,21 @@ describe('RequestUploadService', () => {
     { path: 'The Silent Patient/02.mp3', sizeBytes: 4 },
     { path: 'The Silent Patient/cover.jpg', sizeBytes: 3 },
   ];
+
+  it('accepts large audiobook files and preserves their exact byte counts', async () => {
+    const sizeBytes = 12 * 1024 * MB + 1;
+    const files = [{ path: 'The Silent Patient.m4b', sizeBytes }];
+    expect((await service.plan(5, files)).status).toBe('ready');
+    const manifest = await service.start(5, files, false, user);
+    expect(manifest.files[0]?.sizeBytes).toBe(sizeBytes);
+    expect(downloads.get(manifest.downloadId)?.totalBytes).toBe(sizeBytes);
+  });
+
+  it('rejects an inexact total before claiming the request', async () => {
+    const files = album.map((file) => ({ ...file, sizeBytes: Number.MAX_SAFE_INTEGER }));
+    await expect(service.start(5, files, false, user)).rejects.toThrow('byte count');
+    expect(requestsRepo.claimForGrab).not.toHaveBeenCalled();
+  });
 
   it('starts an upload attempt that claims the request and declares every file', async () => {
     const manifest = await service.start(5, album, true, user);

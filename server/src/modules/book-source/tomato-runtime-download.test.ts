@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, stat, symlink, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -31,7 +31,7 @@ afterEach(() => {
   mock.children.length = 0;
 });
 
-async function fixture() {
+async function fixture(makeBook?: (path: string) => Promise<void>) {
   const root = await mkdtemp(join(tmpdir(), 'tomato-flow-'));
   const bookId = '7328230298259295294';
   const cache = join(root, 'source-staging', `tomato-resume-${bookId}`);
@@ -47,7 +47,7 @@ async function fixture() {
     if (url.includes('/api/status')) return Response.json({});
     if (url.includes('/api/preview/')) return Response.json({ book_id: bookId, book_name: '长篇测试' });
     if (url.endsWith('/api/jobs')) {
-      count = 0;
+      count = makeBook ? 3 : 0;
       await mkdir(join(cache, 'books', bookId), { recursive: true });
       await writeFile(join(cache, 'books', bookId, 'downloaded_chapters.jsonl'), 'saved chapter');
       return Response.json({ id: 1 });
@@ -55,7 +55,11 @@ async function fixture() {
     if (url.includes('/api/jobs?id=')) {
       if (!stalled || count === 0) count++;
       if (fail) throw new Error('simulated network failure');
-      if (count === 4) await writeFile(join(cache, 'books', 'book.epub'), 'complete epub');
+      if (count === 4) {
+        const file = join(cache, 'books', 'book.epub');
+        if (makeBook) await makeBook(file);
+        else await writeFile(file, 'complete epub');
+      }
       return Response.json({
         items: [{ id: 1, book_id: bookId, state: count === 4 ? 'done' : 'running', progress: { saved_chapters: count, chapter_total: 4 } }],
       });
@@ -83,7 +87,7 @@ async function fixture() {
 it('runs longer than its idle timeout while chapters advance and cleans successful cache', async () => {
   const f = await fixture();
   try {
-    const result = await f.runtime.download(f.bookId, new AbortController().signal);
+    const result = await f.runtime.withDownload(f.bookId, new AbortController().signal, undefined, (_file, title) => Promise.resolve({ title }));
     expect(result.title).toBe('长篇测试');
     expect((mock.children[0] as EventEmitter & { send: ReturnType<typeof vi.fn> }).send).toHaveBeenCalledTimes(4);
     expect(await readdir(join(f.root, 'source-staging'))).toEqual([]);
@@ -96,11 +100,11 @@ it('retains failed chapter journals and reuses the same directory on retry', asy
   const f = await fixture();
   try {
     f.fail();
-    await expect(f.runtime.download(f.bookId, new AbortController().signal)).rejects.toThrow();
+    await expect(f.runtime.withDownload(f.bookId, new AbortController().signal, undefined, vi.fn())).rejects.toThrow();
     const journal = join(f.cache, 'books', f.bookId, 'downloaded_chapters.jsonl');
     expect(await readFile(journal, 'utf8')).toBe('saved chapter');
     f.retry();
-    await f.runtime.download(f.bookId, new AbortController().signal);
+    await f.runtime.withDownload(f.bookId, new AbortController().signal, undefined, vi.fn());
     expect(await readdir(join(f.root, 'source-staging'))).toEqual([]);
   } finally {
     await rm(f.root, { recursive: true, force: true });
@@ -111,8 +115,37 @@ it('stops a live downloader whose chapter count never advances and retains its j
   const f = await fixture();
   try {
     f.stall();
-    await expect(f.runtime.download(f.bookId, new AbortController().signal)).rejects.toThrow('无新增章节');
+    await expect(f.runtime.withDownload(f.bookId, new AbortController().signal, undefined, vi.fn())).rejects.toThrow('无新增章节');
     expect(await readFile(join(f.cache, 'books', f.bookId, 'downloaded_chapters.jsonl'), 'utf8')).toBe('saved chapter');
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+it('hands a large file to the importer by path and removes the staging directory afterwards', async () => {
+  const size = 4 * 1024 ** 3 + 1;
+  const f = await fixture(async (file) => {
+    await writeFile(file, 'epub');
+    await truncate(file, size);
+  });
+  try {
+    const result = await f.runtime.withDownload(f.bookId, new AbortController().signal, undefined, async (path) => (await stat(path)).size);
+    expect(result).toBe(size);
+    expect(await readdir(join(f.root, 'source-staging'))).toEqual([]);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+it.each([
+  ['为空', (file: string) => writeFile(file, '')],
+  ['不是普通文件', (file: string) => symlink('other', file)],
+] as const)('rejects invalid output with a distinct error (%s)', async (reason, makeBook) => {
+  const f = await fixture(makeBook);
+  const useFile = vi.fn();
+  try {
+    await expect(f.runtime.withDownload(f.bookId, new AbortController().signal, undefined, useFile)).rejects.toThrow(reason);
+    expect(useFile).not.toHaveBeenCalled();
   } finally {
     await rm(f.root, { recursive: true, force: true });
   }

@@ -116,7 +116,6 @@ describe('UploadSessionService', () => {
     service = new UploadSessionService(
       { appDataPath: root } as any,
       repo as any,
-      { getMaxUploadSizeMb: vi.fn(() => 500) } as any,
       library as any,
       validator,
       storage as any,
@@ -139,11 +138,24 @@ describe('UploadSessionService', () => {
 
     expect(result.canUploadToLibrary).toBe(true);
     expect(result.canUseBookDock).toBe(true);
+    expect(result.maxFileSizeBytes).toBe(Number.MAX_SAFE_INTEGER);
     expect(result.chunkSizeBytes).toBe(16 * 1_024 * 1_024);
     expect(result.libraries[0]?.folders).toEqual([{ id: 2, name: 'Main Shelf' }]);
 
     const denied = await service.capabilities({ ...user, permissions: [] });
     expect(denied.libraries).toEqual([]);
+  });
+
+  it('admits large uploads without allocating the declared size or relaxing the chunk limit', async () => {
+    const sizeBytes = 12 * 1024 ** 3 + 1;
+    const session = await service.create({ ...createDto(), sizeBytes }, user);
+    expect(session.sizeBytes).toBe(sizeBytes);
+    expect(session.receivedBytes).toBe(0);
+    const error = uploadError.tooLarge('Chunk exceeds the remaining upload size');
+    storage.streamToTemp.mockRejectedValueOnce(error);
+    const stream = Readable.from('chunk');
+    await expect(service.appendChunk(session.id, 0, undefined, stream, user)).rejects.toBe(error);
+    expect(storage.streamToTemp).toHaveBeenCalledWith(stream, 16 * 1024 ** 2, expect.objectContaining({ idleTimeoutMs: expect.any(Number) }));
   });
 
   it('creates an empty durable staging file and reuses a matching idempotency key', async () => {

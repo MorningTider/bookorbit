@@ -1,19 +1,17 @@
-import { Injectable, Logger, RequestTimeoutException } from '@nestjs/common';
-import { link, mkdir, open, rename, stat, unlink } from 'fs/promises';
+import { Inject, Injectable, Logger, RequestTimeoutException, ServiceUnavailableException } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
+import { Interval } from '@nestjs/schedule';
+import { link, lstat, mkdir, open, opendir, rename, stat, unlink } from 'fs/promises';
 import { createReadStream, createWriteStream } from 'fs';
-import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { Readable, Transform } from 'stream';
 import { pipeline } from 'stream/promises';
 import { randomUUID } from 'crypto';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 
-import { AppSettingsService } from '../app-settings/app-settings.service';
-import { HARD_MAX_UPLOAD_BYTES } from '../../common/constants/upload.constants';
+import { storageConfig } from '../../config/config';
+import { UPLOAD_SESSION_TTL_MS } from '../../common/constants/upload.constants';
 import { uploadError } from './upload-errors';
-
-// Hard ceiling applied at the multipart level. The service enforces a lower configurable limit.
-export const MAX_UPLOAD_BYTES = HARD_MAX_UPLOAD_BYTES;
 
 export class UploadDestinationExistsError extends Error {}
 
@@ -26,8 +24,46 @@ const LINK_UNAVAILABLE_CODES = new Set(['EXDEV', 'EPERM', 'ENOTSUP', 'EOPNOTSUPP
 @Injectable()
 export class UploadStorageService {
   private readonly logger = new Logger(UploadStorageService.name);
+  private readonly stagingDirectory: string;
 
-  constructor(private readonly appSettings: AppSettingsService) {}
+  constructor(@Inject(storageConfig.KEY) storage: ConfigType<typeof storageConfig>) {
+    this.stagingDirectory = join(storage.appDataPath, 'upload-staging');
+  }
+
+  // Resumable sessions live separately. Only unclaimed scratch files can remain here after a crash.
+  @Interval(24 * 60 * 60 * 1000)
+  async cleanupAbandonedUploads() {
+    const startedAt = Date.now();
+    let expired = 0;
+    this.logger.log(`[upload.staging_cleanup] [start] ttlMs=${UPLOAD_SESSION_TTL_MS} - checking upload staging`);
+    try {
+      if (!(await lstat(this.stagingDirectory)).isDirectory()) {
+        this.logger.warn(`[upload.staging_cleanup] [end] durationMs=${Date.now() - startedAt} skipped=true - upload staging is not a directory`);
+        return;
+      }
+      const directory = await opendir(this.stagingDirectory);
+      for await (const entry of directory) {
+        if (!entry.isFile() || !/^bookorbit-upload-[a-f0-9-]{36}\.tmp$/.test(entry.name)) continue;
+        const path = join(this.stagingDirectory, entry.name);
+        const info = await lstat(path).catch((error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT') return null;
+          throw error;
+        });
+        if (!info?.isFile() || startedAt - info.mtimeMs < UPLOAD_SESSION_TTL_MS) continue;
+        await this.cleanup(path);
+        expired++;
+      }
+      this.logger.log(`[upload.staging_cleanup] [end] durationMs=${Date.now() - startedAt} expired=${expired} - expired upload staging checked`);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.logger.log(`[upload.staging_cleanup] [end] durationMs=${Date.now() - startedAt} expired=${expired} - no upload staging directory`);
+        return;
+      }
+      this.logger.warn(
+        `[upload.staging_cleanup] [fail] durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - upload staging cleanup failed`,
+      );
+    }
+  }
 
   /**
    * Streams the multipart file to a temp path on disk. With `idleTimeoutMs`, a source that sends
@@ -36,14 +72,11 @@ export class UploadStorageService {
    */
   async streamToTemp(
     source: Readable,
-    requestedLimitBytes?: number,
+    chunkLimitBytes?: number,
     options: { idleTimeoutMs?: number } = {},
   ): Promise<{ tempPath: string; sizeBytes: number }> {
-    const tempPath = join(tmpdir(), `bookorbit-upload-${randomUUID()}`);
-    const writeStream = createWriteStream(tempPath);
-    const configuredMb = await this.appSettings.getMaxUploadSizeMb();
-    const configuredBytes = Math.min(HARD_MAX_UPLOAD_BYTES, configuredMb * 1_024 * 1_024);
-    const limitBytes = Math.min(configuredBytes, requestedLimitBytes ?? configuredBytes);
+    const tempPath = join(this.stagingDirectory, `bookorbit-upload-${randomUUID()}.tmp`);
+    let stagingReady = false;
     let totalBytes = 0;
     let idleTimer: NodeJS.Timeout | undefined;
     const armIdleTimer = () => {
@@ -55,8 +88,8 @@ export class UploadStorageService {
       transform(chunk: Buffer, _encoding, callback) {
         armIdleTimer();
         totalBytes += chunk.length;
-        if (totalBytes > limitBytes) {
-          callback(uploadError.tooLarge(`File exceeds the ${Math.floor(limitBytes / 1_024 / 1_024)} MB upload limit`));
+        if (chunkLimitBytes !== undefined && totalBytes > chunkLimitBytes) {
+          callback(uploadError.tooLarge('Chunk exceeds the allowed byte count'));
           return;
         }
         callback(null, chunk);
@@ -64,10 +97,13 @@ export class UploadStorageService {
     });
 
     try {
+      await mkdir(this.stagingDirectory, { recursive: true, mode: 0o700 });
+      if (!(await lstat(this.stagingDirectory)).isDirectory()) throw new ServiceUnavailableException('Upload staging directory is unavailable');
+      stagingReady = true;
       armIdleTimer();
-      await pipeline(source, limiter, writeStream);
+      await pipeline(source, limiter, createWriteStream(tempPath, { flags: 'wx', mode: 0o600 }));
     } catch (err) {
-      await this.cleanup(tempPath);
+      if (stagingReady && (err as NodeJS.ErrnoException).code !== 'EEXIST') await this.cleanup(tempPath);
       if ((err as NodeJS.ErrnoException).code === 'ENOSPC') {
         throw uploadError.storageFull('The server does not have enough storage for this upload');
       }
@@ -78,7 +114,7 @@ export class UploadStorageService {
 
     if ((source as Readable & { truncated?: boolean }).truncated) {
       await this.cleanup(tempPath);
-      throw uploadError.tooLarge(`File exceeds the ${Math.floor(limitBytes / 1_024 / 1_024)} MB upload limit`);
+      throw uploadError.tooLarge('The multipart stream was truncated');
     }
 
     const { size } = await stat(tempPath);
@@ -156,7 +192,9 @@ export class UploadStorageService {
       if (err.code !== 'ENOENT') {
         const errorClass = err.name ?? 'Error';
         const errorMessage = sanitizeLogValue(err.message);
-        this.logger.warn(`[upload.storage_cleanup] [fail] path="${tempPath}" errorClass=${errorClass} error="${errorMessage}" - file cleanup failed`);
+        this.logger.warn(
+          `[upload.storage_cleanup] [fail] path="${sanitizeLogValue(tempPath)}" errorClass=${errorClass} error="${errorMessage}" - file cleanup failed`,
+        );
       }
     });
   }

@@ -1,19 +1,51 @@
 import { ConflictException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { posix } from 'node:path';
-import { Transform } from 'node:stream';
+import { createWriteStream } from 'node:fs';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, posix } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { load } from 'cheerio';
 import sharp from 'sharp';
 import * as unzipper from 'unzipper';
 import type { FollowChapterSnapshot, FollowCatalog } from '@bookorbit/types';
 import { assertSourceEpub } from './validate-source-epub';
 import { appendInlineVolumeToc } from './book-follow-inline-toc';
-import { chapterBodyText, duplicateChapterPosition, removeHiddenChapterContent } from '../../common/utils/epub-validation';
+import {
+  chapterBodyText,
+  checkedEpubChunks,
+  duplicateChapterPosition,
+  epubExpansionBudget,
+  removeHiddenChapterContent,
+} from '../../common/utils/epub-validation';
 import { resolveEpubHref } from '../../common/utils/epub-navigation-path.utils';
 import { isGeneratedVolumePage } from '../../common/utils/epub-xhtml.utils';
 import { writeZipArchive, type ZipRewriteEntry } from '../../common/utils/zip-rewrite';
 
 export class FollowBaselineReferenceRequired extends ConflictException {}
+
+function checkedChunks(entry: unzipper.File) {
+  return checkedEpubChunks(entry, () => new ConflictException('追更资源与声明大小不符'));
+}
+
+async function resourceHash(entry: unzipper.File) {
+  const hash = createHash('sha256');
+  for await (const data of checkedChunks(entry)) hash.update(data);
+  return hash.digest('hex');
+}
+
+async function imageMetadata(entry: unzipper.File) {
+  // Sharp buffers streamed input before reading metadata. Keep only one image on disk at a time.
+  const directory = await mkdtemp(join(tmpdir(), 'bookorbit-follow-image-'));
+  try {
+    const path = join(directory, 'image');
+    await pipeline(checkedChunks(entry), createWriteStream(path, { flags: 'wx', mode: 0o600 }));
+    return await sharp(path).metadata();
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
 
 async function open(path: string) {
   await assertSourceEpub(path);
@@ -22,20 +54,9 @@ async function open(path: string) {
   const read = async (name: string) => {
     const entry = files.get(name);
     if (!entry || entry.uncompressedSize > 2 * 1024 * 1024) throw new ConflictException('追更资源缺失或超过大小限制');
-    const stream = entry.stream();
     const chunks: Buffer[] = [];
-    let size = 0;
-    try {
-      for await (const chunk of stream) {
-        const bytes = Buffer.from(chunk as Uint8Array);
-        size += bytes.length;
-        if (size > 2 * 1024 * 1024) throw new ConflictException('追更资源超过大小限制');
-        chunks.push(bytes);
-      }
-      return Buffer.concat(chunks);
-    } finally {
-      stream.destroy();
-    }
+    for await (const data of checkedChunks(entry)) chunks.push(data);
+    return Buffer.concat(chunks);
   };
   const container = load((await read('META-INF/container.xml')).toString('utf8'), { xml: true });
   const opfPath = container('rootfile').first().attr('full-path');
@@ -131,9 +152,10 @@ function illustrationVerifier(epub: FollowEpub) {
   async function validImage(href: string, src: string) {
     try {
       const path = relativeEpubPath(href, src);
-      if (!images.has(path)) return false;
+      const entry = epub.files.get(path);
+      if (!entry || !images.has(path)) return false;
       if (verified.has(path)) return true;
-      const meta = await sharp(await epub.read(path)).metadata();
+      const meta = await imageMetadata(entry);
       if (!meta.width || !meta.height) return false;
       verified.add(path);
       return true;
@@ -272,6 +294,26 @@ function referencesPage($: ReturnType<typeof load>, href: string, page: string) 
   return false;
 }
 
+function mergedEntries(old: FollowEpub, next: FollowEpub, changed: Map<string, Buffer>, archiveBytes: number) {
+  const entries: ZipRewriteEntry[] = [];
+  let remaining = epubExpansionBudget(archiveBytes);
+  function add(name: string, source: Buffer | unzipper.File) {
+    remaining -= Buffer.isBuffer(source) ? source.length : source.uncompressedSize;
+    if (remaining < 0) throw new ConflictException('追更文件解压体积超过限制');
+    entries.push({
+      name,
+      source: Buffer.isBuffer(source) ? source : () => Readable.from(checkedChunks(source), { objectMode: false }),
+      store: name === 'mimetype',
+    });
+  }
+  add('mimetype', Buffer.from('application/epub+zip'));
+  for (const [name, entry] of old.files) {
+    if (name !== 'mimetype') add(name, changed.get(name) ?? entry);
+  }
+  for (const [name, entry] of next.files) if (!old.files.has(name)) add(name, entry);
+  return entries;
+}
+
 export async function appendFollowEpub(
   original: string,
   incoming: string,
@@ -397,34 +439,21 @@ export async function appendFollowEpub(
   if (!navigationCount) throw new ConflictException('原书没有可追加的 EPUB 导航目录');
   const chapterPaths = new Set(baseline.map((chapter) => chapter.href));
   const outputChecks: OutputChecks = { retainedChapters: baseline.length };
-  for (const [name] of old.files) {
-    if (changed.has(name) || chapterPaths.has(name) || !next.files.has(name)) continue;
-    const before = await old.read(name);
-    const after = await next.read(name);
-    if (before.equals(after)) continue;
-    if (name !== append.introduction || load(before.toString('utf8'), { xml: true })('body h1').first().text().trim() !== '简介')
+  for (const [name, before] of old.files) {
+    const after = next.files.get(name);
+    if (changed.has(name) || chapterPaths.has(name) || !after) continue;
+    if (before.uncompressedSize === after.uncompressedSize && (await resourceHash(before)) === (await resourceHash(after))) continue;
+    if (
+      name !== append.introduction ||
+      load((await old.read(name)).toString('utf8'), { xml: true })('body h1')
+        .first()
+        .text()
+        .trim() !== '简介'
+    )
       throw new ConflictException('已有共享资源发生变化，不能自动合并');
     outputChecks.retainedIntroduction = name;
   }
-  let writtenBytes = 0;
-  const boundedStream = (entry: unzipper.File) => {
-    const source = entry.stream();
-    const guard = new Transform({
-      transform(chunk: Buffer, _encoding, callback) {
-        writtenBytes += chunk.length;
-        if (writtenBytes > 256 * 1024 * 1024) callback(new ConflictException('追更文件解压体积超过限制'));
-        else callback(null, chunk);
-      },
-    });
-    source.once('error', (error) => guard.destroy(error));
-    guard.once('close', () => source.destroy());
-    return source.pipe(guard);
-  };
-  const entries: ZipRewriteEntry[] = [{ name: 'mimetype', source: Buffer.from('application/epub+zip'), store: true }];
-  for (const [name, entry] of old.files) {
-    if (name !== 'mimetype') entries.push({ name, source: changed.get(name) ?? (() => boundedStream(entry)) });
-  }
-  for (const [name, entry] of next.files) if (!old.files.has(name)) entries.push({ name, source: () => boundedStream(entry) });
-  await writeZipArchive(output, entries);
+  const archiveBytes = (await stat(original)).size + (await stat(incoming)).size;
+  await writeZipArchive(output, mergedEntries(old, next, changed, archiveBytes));
   return verifySnapshot(output, catalog, [...baseline, ...nextSnapshot.slice(baseline.length)], outputChecks);
 }

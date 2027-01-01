@@ -892,13 +892,7 @@
         "achievementBackfillConfirm": "Suorita saavutus backfill kaikille saavutuksille kaikilla käyttäjillä? Tämä voi kestää jonkin aikaa.",
         "achievementBackfillComplete": "Saavutus täytetty: {count} palkintoa myönnetty",
         "backfillRunFailed": "Taustan suorittaminen epäonnistui",
-        "achievementBackfillFailed": "Saavutuksen palautuksen suorittaminen epäonnistui: {error}",
-        "uploadsGroup": "Lataukset",
-        "maxUploadSize": "Suurin sallittu tiedoston koko",
-        "maxUploadSizeHint": "Määritä tiedostolähetysten enimmäiskokoraja koko järjestelmän eri osissa.",
-        "save": "Tallenna",
-        "uploadSizeInvalid": "Lähetyksen kokorajan on oltava suurempi kuin 0",
-        "uploadSizeUpdated": "Lähetyksen kokorajoitus päivitetty"
+        "achievementBackfillFailed": "Saavutuksen palautuksen suorittaminen epäonnistui: {error}"
       },
       "migration": {
         "title": "Muuttoliike",
@@ -4238,7 +4232,7 @@
         "metadata-genre-blocklist": "Lajin arvot tässä on poistettu toimittajan tuloksista ennen metadatan kirjoittamista, joten tunnisteet kuten Audiobook jäävät pois kirjoistasi.",
         "metadata-reminders": "Valitse mitkä puuttuvat kentät näkyvät kirjamuistutuksissa. Tämä muuttaa vain muistutuksia, ei metadatan pisteitä.",
         "file-naming": "Kansion ja tiedostonimien mallit, joita käytetään, kun kirjanorbit nimeä uudelleen levylle kirjoja esikatselun avulla tulos ja mitä tapahtuu, kun arvo puuttuu.",
-        "maintenance": "Palvelimen kotihoito: latauskoon rajoitus, aiemmat tuonti, uudelleenrakentaminen suosituksia, täyttöä saavutukset ja tarkistaminen päivityksiä.",
+        "maintenance": "Tarkista aiemmat tuonnit, muodosta suositukset uudelleen, laske saavutukset uudelleen ja tarkista päivitykset.",
         "kobo": "Yhdistä Kobo e-lukijat, valitse kuinka kirjoja, hyllyjä ja lukeminen synkronoidaan, ja seuraa jokaisen laitteen viimeaikaista synkronointia.",
         "koreader": "Synkronoi edistystä, lukemista ja kohokohtia KOReaderin kanssa, hanki synkronointiURL-osoite ja liitännäinen ja hallitse yhdistäviä laitteita.",
         "opds": "Ota OPDS-luettelo käyttöön ja luo tilejä, jotta kolmannen osapuolen sovellukset voivat selata ja ladata kirjoja.",
@@ -6313,7 +6307,7 @@
         "title": "Lisää Tiedosto",
         "dropzone": {
           "title": "Pudota tiedostot tähän tai klikkaa selataksesi",
-          "hint": "epub, pdf, mobi, cbz, m4b ja paljon muuta - jopa {size} MB kukin"
+          "hint": "epub, pdf, mobi, cbz, m4b ja paljon muuta"
         },
         "addMore": "Lisää tiedostoja",
         "fileCount": "{count, plural, =0 {ei tiedostoja} one {yksi tiedosto} other {# tiedostoa}}",
@@ -7862,7 +7856,6 @@
       "reason": {
         "unsupported": "Tiedostotyyppiä ei tueta .{extension}",
         "noExtension": "Tiedostolla ei ole päätettä, joten sen muoto on tuntematon",
-        "tooLarge": "Suurempi kuin {limit} latausraja",
         "tooLargeServer": "Suurempi kuin palvelimen latausraja",
         "tooLargeProxy": "Hylättiin liian suuri ennen kuin se saavutti BookOrbit, todennäköisesti käänteinen välityspalvelin",
         "storageFull": "Palvelin on poissa tallennustilasta",
@@ -10687,7 +10680,7 @@
       },
       "dropzone": {
         "title": "Pudota tiedostot tähän tai klikkaa selataksesi",
-        "hint": "{formats} - jopa {size} Mt kukin"
+        "hint": "{formats}"
       }
     }
   },

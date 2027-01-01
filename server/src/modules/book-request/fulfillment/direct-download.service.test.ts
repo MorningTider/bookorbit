@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -201,6 +201,36 @@ describe('DirectDownloadService', () => {
     await expect(readFile(join(directory, 'book.epub'), 'utf8')).resolves.toBe('partial tail');
     expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ Range: 'bytes=7-', 'If-Range': '"edition-1"' });
     expect(downloads.update).toHaveBeenCalledWith(44, expect.objectContaining({ directEtag: '"edition-1"', totalBytes: 12 }));
+  });
+
+  it('resumes a partial file past 8 GiB and verifies the last byte', async () => {
+    const directory = join(appDataPath, 'request-downloads', HASH);
+    const path = join(directory, 'book.m4b');
+    const offset = 8 * 1024 ** 3 + 1;
+    await mkdir(directory, { recursive: true });
+    await writeFile(path, '');
+    await truncate(path, offset);
+    fetchMock.mockResolvedValue(
+      new Response('x', {
+        status: 206,
+        headers: { 'content-type': 'audio/mp4', 'content-range': `bytes ${offset}-${offset}/${offset + 1}`, etag: '"edition-1"' },
+      }),
+    );
+    const resumed = await service.resume({
+      id: 44,
+      source: 'direct_url',
+      clientKey: HASH,
+      directUrl: 'https://archive.org/download/x/book.m4b',
+      directFileName: 'book.m4b',
+      directEtag: '"edition-1"',
+      directLastModified: null,
+      totalBytes: offset + 1,
+      status: 'downloading',
+    } as BookRequestDownloadRow);
+    expect(resumed).toBe(true);
+    expect((await settle()).state).toBe('completed');
+    expect((await stat(path)).size).toBe(offset + 1);
+    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ Range: `bytes=${offset}-` });
   });
 
   it('fails rather than appending when a source ignores the validated range request', async () => {

@@ -1,3 +1,4 @@
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { APP_SETTING_KEYS } from '../../common/constants/app-settings.constants';
 import { AppSettingsRepository } from './app-settings.repository';
 
@@ -44,12 +45,14 @@ describe('AppSettingsRepository', () => {
   });
 
   describe('listPublic', () => {
-    it('returns rows excluding oidc_config via ne filter', async () => {
+    it('excludes OIDC configuration and the retired upload size setting', async () => {
       const rows = [{ key: 'allow_registration', value: 'true' }];
       db.orderBy.mockResolvedValue(rows);
       const result = await repo.listPublic();
       expect(result).toEqual(rows);
-      expect(db.where).toHaveBeenCalled();
+      const filter = new PgDialect().sqlToQuery(db.where.mock.calls[0]![0]);
+      expect(filter.sql).toContain('not in');
+      expect(filter.params).toEqual([APP_SETTING_KEYS.OIDC_CONFIG, APP_SETTING_KEYS.MAX_UPLOAD_SIZE_MB]);
     });
   });
 

@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { bookSourceConfig, storageConfig } from '../../config/config';
 import { TomatoRuntimeService, tomatoRuntimeEnvironment } from './tomato-runtime.service';
 
@@ -15,13 +15,13 @@ describe('TomatoRuntimeService configuration boundary', () => {
     return module.get(TomatoRuntimeService);
   }
   it('rejects invalid identities before invoking a runtime', async () => {
-    await expect((await service()).download('../file', new AbortController().signal)).rejects.toThrow('ID 无效');
+    await expect((await service()).withDownload('../file', new AbortController().signal, undefined, vi.fn())).rejects.toThrow('ID 无效');
   });
   it('reports missing runtime configuration and releases the concurrency slot', async () => {
     const runtime = await service();
     const signal = new AbortController().signal;
-    await expect(runtime.download('7290175791344651298', signal)).rejects.toThrow('配置 Linux');
-    await expect(runtime.download('7290175791344651298', signal)).rejects.toThrow('配置 Linux');
+    await expect(runtime.withDownload('7290175791344651298', signal, undefined, vi.fn())).rejects.toThrow('配置 Linux');
+    await expect(runtime.withDownload('7290175791344651298', signal, undefined, vi.fn())).rejects.toThrow('配置 Linux');
   });
 });
 

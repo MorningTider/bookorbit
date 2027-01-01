@@ -3,6 +3,7 @@ import { COVER_MEDIA, isAudioFormat, type CoverMedium } from '@bookorbit/types';
 import { readFile, stat } from 'fs/promises';
 import { basename } from 'path';
 
+import { FORMATS_WITH_UNBOUNDED_METADATA_READS, MAX_BUFFERED_METADATA_BYTES } from '../../common/constants/upload.constants';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import type { BookCoverContext, BookCoverSourceFile } from '../book-cover-store/book-cover-store.repository';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
@@ -231,7 +232,11 @@ export class CoverSlotReconciler implements OnModuleDestroy {
 
   private async extractEmbedded(bookId: number, file: BookCoverSourceFile, medium: CoverMedium): Promise<Buffer | null> {
     try {
-      return await this.extraction.extractEmbeddedCover(file.absolutePath, file.format!, medium);
+      const format = file.format!.toLowerCase();
+      // PDF covers use a bounded first-page render even when full metadata parsing is skipped.
+      if (format !== 'pdf' && FORMATS_WITH_UNBOUNDED_METADATA_READS.has(format) && (await stat(file.absolutePath)).size > MAX_BUFFERED_METADATA_BYTES)
+        return null;
+      return await this.extraction.extractEmbeddedCover(file.absolutePath, format, medium);
     } catch (error) {
       this.logger.debug(
         `[cover.slot_reconcile] [fail] bookId=${bookId} format=${file.format} path="${sanitizeLogValue(file.absolutePath)}" errorClass=${error instanceof Error ? error.name : 'Error'} - embedded cover unreadable`,

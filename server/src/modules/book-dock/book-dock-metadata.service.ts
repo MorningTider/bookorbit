@@ -1,11 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { mkdir, writeFile } from 'fs/promises';
+import { mkdir, stat, writeFile } from 'fs/promises';
 import { join } from 'path';
 
 import type { BookDockMetadata, ComicMetadataFields } from '@bookorbit/types';
 import type { ParsedBookData } from '../metadata/extractors/format-extractor.interface';
 import { generateThumbnail, imageExt } from '../metadata/lib/cover';
 import { MetadataExtractionService } from '../metadata/metadata-extraction.service';
+import { FORMATS_WITH_UNBOUNDED_METADATA_READS, MAX_BUFFERED_METADATA_BYTES } from '../../common/constants/upload.constants';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { BookDockRepository } from './book-dock.repository';
 
@@ -22,6 +23,13 @@ export class BookDockMetadataService {
     const startedAt = Date.now();
     await this.repo.update(fileId, { status: 'extracting' });
     try {
+      if (FORMATS_WITH_UNBOUNDED_METADATA_READS.has(format) && (await stat(absolutePath)).size > MAX_BUFFERED_METADATA_BYTES) {
+        await this.repo.update(fileId, { status: 'ready' });
+        this.logger.warn(
+          `[book_dock.extract_metadata] [end] fileId=${fileId} format=${format} durationMs=${Date.now() - startedAt} skipped=true - metadata parser would buffer the entire book`,
+        );
+        return;
+      }
       const extracted = await this.extractionService.extractWithCoverFallback(absolutePath, format);
       const metadata = this.toBookDockMetadata(extracted.metadata);
       const coverBytes = extracted.cover;

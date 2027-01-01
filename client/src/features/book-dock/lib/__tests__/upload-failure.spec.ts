@@ -5,8 +5,6 @@ import { i18n } from '@/i18n'
 import en from '@/locales/en.json'
 import { describeUploadFailure, isRetryableUploadFailure, type BookDockUploadFailure, type UploadFailureReason } from '../upload-failure'
 
-const MB = 1024 * 1024
-
 function server(overrides: Partial<Extract<BookDockUploadFailure, { kind: 'server' }>> = {}): BookDockUploadFailure {
   return { kind: 'server', status: 500, errorCode: null, message: null, fromBookOrbit: true, ...overrides }
 }
@@ -32,11 +30,6 @@ describe('describeUploadFailure', () => {
 
   it('explains a file without any extension instead of printing a bare dot', () => {
     expect(render(describeUploadFailure({ kind: 'unsupported', extension: '' }))).toBe('The file has no extension, so its format is unknown')
-  })
-
-  it('formats the client-side limit as a localized size', () => {
-    expect(render(describeUploadFailure({ kind: 'tooLarge', limitBytes: 500 * MB }))).toBe('Larger than the 500 MB upload limit')
-    expect(render(describeUploadFailure({ kind: 'tooLarge', limitBytes: 4096 * MB }))).toBe('Larger than the 4 GB upload limit')
   })
 
   it('reports a network failure', () => {
@@ -78,7 +71,6 @@ describe('describeUploadFailure', () => {
     const failures: BookDockUploadFailure[] = [
       { kind: 'unsupported', extension: 'txt' },
       { kind: 'unsupported', extension: '' },
-      { kind: 'tooLarge', limitBytes: MB },
       { kind: 'network' },
       server({ status: 413, errorCode: UploadErrorCode.TooLarge }),
       server({ status: 507, errorCode: UploadErrorCode.StorageFull }),
@@ -100,7 +92,6 @@ describe('isRetryableUploadFailure', () => {
     ['expired session', server({ status: 401 }), true],
     ['full disk', server({ status: 507, errorCode: UploadErrorCode.StorageFull }), true],
     ['unsupported extension', { kind: 'unsupported', extension: 'docx' }, false],
-    ['over the client limit', { kind: 'tooLarge', limitBytes: MB }, false],
     ['over the server limit', server({ status: 413, errorCode: UploadErrorCode.TooLarge }), false],
     ['over a proxy limit', server({ status: 413, fromBookOrbit: false }), false],
     ['bad request', server({ status: 400 }), false],

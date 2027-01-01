@@ -40,7 +40,6 @@ function makeConfig(version = 'v1.2.3'): ConfigService {
 function makeAppSettings(enabled = true): AppSettingsService {
   return {
     isUpdateCheckEnabled: vi.fn().mockResolvedValue(enabled),
-    getMaxUploadSizeMb: vi.fn().mockResolvedValue(500),
     getValues: vi.fn().mockResolvedValue(new Map()),
   } as unknown as AppSettingsService;
 }
@@ -112,7 +111,7 @@ describe('AppInfoService', () => {
         version: 'Local build',
         updateAvailable: null,
         latestVersion: null,
-        maxUploadSizeMb: 500,
+        maxUploadSizeMb: Math.floor(Number.MAX_SAFE_INTEGER / (1024 * 1024)),
       });
       expect(info).not.toHaveProperty('bookDockPath');
     });

@@ -12,7 +12,6 @@ import { useAuth } from '@/features/auth/composables/useAuth'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { fetchDockUploadTargets } from '@/features/book-dock/api/book-dock.api'
 import { readUploadMode, rememberUploadMode, type LibraryUploadMode } from '../composables/useUploadModeMemory'
-import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 import { SUPPORTED_FORMATS, SUPPORTED_FORMATS_ACCEPT, useBookUpload, type FileUploadStatus } from '../composables/useBookUpload'
 import { emitLibraryUploadCompleted } from '../composables/useLibraryUploadEvents'
 import { useBookDestination } from '../composables/useBookDestination'
@@ -31,7 +30,6 @@ const router = useRouter()
 const { t } = useI18n()
 const destination = useBookDestination({ libraryId: props.libraryId })
 const { libraryId: selectedLibraryId, folderId: selectedFolderId, selectedLibrary, hasDestination, fetchLibraries } = destination
-const { maxUploadSizeMb } = useAppInfo()
 
 const isDragging = ref(false)
 const fileInputRef = ref<HTMLInputElement | null>(null)
@@ -362,7 +360,7 @@ function formatPillClass(filename: string): string {
             <div>
               <p class="text-sm font-medium text-foreground">{{ t('library.upload.dropzone.title') }}</p>
               <p class="text-xs text-muted-foreground mt-0.5">
-                {{ t('library.upload.dropzone.hint', { formats: SUPPORTED_FORMATS.join(', '), size: maxUploadSizeMb }) }}
+                {{ t('library.upload.dropzone.hint', { formats: SUPPORTED_FORMATS.join(', ') }) }}
               </p>
             </div>
           </div>

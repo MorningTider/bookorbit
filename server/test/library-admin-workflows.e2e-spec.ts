@@ -1099,7 +1099,8 @@ describe('Library admin workflows (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
         content: uploadBytes,
         contentType: 'application/epub+zip',
       });
-      expectError(duplicateUpload, 409, 'already exists at the target location');
+      expect(duplicateUpload.statusCode).toBe(409);
+      expect(duplicateUpload.json()).toMatchObject({ errorCode: 'IMPORT_REVIEW_REQUIRED', errorMeta: { reviewId: expect.any(String) } });
 
       const scannedFilePath = await createEpubFixture(libraryFolder.path, 'scanned-discovered.epub', {
         title: 'Scanned Discovered Title',
@@ -1179,9 +1180,10 @@ describe('Library admin workflows (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
       }
       filePaths.push(await createEpubFixture(library.folderPath, 'Sam Whitfield - The Long Tide/The Long Tide.epub', { title: 'The Long Tide' }));
       filePaths.push(await createEpubFixture(library.folderPath, 'Sam Whitfield - The Long Tide/The Long Tide.kepub', { title: 'The Long Tide' }));
-      const supplement = join(trackFolder, 'notes.txt');
-      await writeFile(supplement, 'Track notes');
-      filePaths.push(supplement);
+      // TXT is a readable format and precedes MP3 in the default primary format order.
+      const transcript = join(trackFolder, 'transcript.txt');
+      await writeFile(transcript, 'Track transcript');
+      filePaths.push(transcript);
       // Older than the scanner's stability window, so the scan does not wait for the files to settle.
       const settled = new Date(Date.now() - 5 * 60_000);
       for (const filePath of filePaths) await utimes(filePath, settled, settled);
@@ -1201,8 +1203,8 @@ describe('Library admin workflows (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
       const expected = {
         totalBooks: 2,
         totalSizeBytes: sizesOnDisk.reduce((sum, size) => sum + size, 0),
-        formatCounts: { mp3: 1, epub: 1 },
-        heldFormatCounts: { mp3: 1, epub: 1, kepub: 1 },
+        formatCounts: { txt: 1, epub: 1 },
+        heldFormatCounts: { mp3: 1, txt: 1, epub: 1, kepub: 1 },
       };
 
       const statsResponse = await ctx.app.inject({

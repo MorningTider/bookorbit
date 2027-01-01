@@ -21,6 +21,7 @@ describe.skipIf(!databaseUrl)('GithubSourceRepository PostgreSQL integration', (
     await pool.query(await readFile(new URL('../../db/migrations/0134_github_book_sources.sql', import.meta.url), 'utf8'));
     await pool.query(await readFile(new URL('../../db/migrations/0135_github_catalog_search_index.sql', import.meta.url), 'utf8'));
     await pool.query(await readFile(new URL('../../db/migrations/0136_github_catalog_pending_metadata.sql', import.meta.url), 'utf8'));
+    await pool.query(await readFile(new URL('../../db/migrations/0192_github_book_file_bytes.sql', import.meta.url), 'utf8'));
     repository = new GithubSourceRepository(drizzle(pool, { schema }));
   });
   beforeEach(async () => {
@@ -49,7 +50,7 @@ describe.skipIf(!databaseUrl)('GithubSourceRepository PostgreSQL integration', (
         format: 'epub' as const,
         blobSha: count === 1 ? blobSha : index.toString(16).padStart(40, '0'),
         commitSha: 'b'.repeat(40),
-        sizeBytes: 100,
+        sizeBytes: 9 * 1024 ** 3,
       })),
     );
   }
@@ -147,6 +148,7 @@ describe.skipIf(!databaseUrl)('GithubSourceRepository PostgreSQL integration', (
     await stage(repo.id, run);
     await repository.publish(repo.id, run, 1);
     const entry = (await repository.search('历史')).items[0]!;
+    expect(entry.sizeBytes).toBe(9 * 1024 ** 3);
     const config = await repository.config();
     await repository.update({
       ...config,

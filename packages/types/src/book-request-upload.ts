@@ -41,7 +41,7 @@ export interface PlanBookRequestUploadPayload {
  * - `wrong_medium`: books, but none of the kind the request asks for.
  * - `no_book`: nothing that could become a book.
  * - `several_archives`: more than one separate archive, which an import never opens.
- * - `file_too_large`: a file the book needs is over the server's upload limit.
+ * - `file_too_large`: an older server rejected the file size.
  */
 export const BOOK_REQUEST_UPLOAD_PLAN_STATUSES = [
   "ready",
@@ -83,7 +83,7 @@ export interface BookRequestUploadPlanFile {
   /** The book in `units` this file belongs to, or null for archives and skipped files. */
   unitIndex: number | null;
   skipReason: BookRequestUploadSkipReason | null;
-  /** Over `maxFileSizeBytes`, so the server would refuse it. */
+  /** Older servers may refuse this file by size. Always false on current servers. */
   tooLarge: boolean;
 }
 
@@ -112,6 +112,7 @@ export interface BookRequestUploadPlan {
   selectedUnitIndex: number | null;
   /** Every picked file, in the order it was sent. */
   files: BookRequestUploadPlanFile[];
+  /** Legacy capability for older clients. New clients must not reject books by total size. */
   maxFileSizeBytes: number;
 }
 

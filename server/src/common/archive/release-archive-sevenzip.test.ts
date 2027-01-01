@@ -5,11 +5,6 @@ import { tmpdir } from 'os';
 import { createSevenZipTempId, getSevenZip } from '../sevenzip';
 import { extractReleaseArchive } from './release-archive';
 
-/**
- * The 7z path plans against sizes read from the expanded tree rather than against its contents,
- * which is a claim about a real WASM filesystem. The rest of the 7z coverage stands on a fake one,
- * so this is the test that would catch the fake and the real module disagreeing.
- */
 describe('extractReleaseArchive against the real 7z module', () => {
   let workspace: string;
 
@@ -21,7 +16,6 @@ describe('extractReleaseArchive against the real 7z module', () => {
     await rm(workspace, { recursive: true, force: true });
   });
 
-  /** Built by the same module that reads it, because nothing else here can produce a 7z. */
   async function buildSevenZip(files: Record<string, string>): Promise<string> {
     const sevenZip = await getSevenZip();
     const root = `/${createSevenZipTempId('build')}`;

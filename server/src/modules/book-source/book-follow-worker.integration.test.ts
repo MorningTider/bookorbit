@@ -3,7 +3,7 @@ import { copyFile, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
-import type { FollowCatalog } from '@bookorbit/types';
+import type { FollowCatalog, FollowChapterSnapshot } from '@bookorbit/types';
 import { expect, it, vi } from 'vitest';
 import { catalog, writeBook } from '../../../test/e2e/follow-fixture';
 import { storageConfig } from '../../config/config';
@@ -34,6 +34,7 @@ it('keeps a subscription across a moving catalog and stops only after committing
   const initial = catalog(1);
   await writeBook(path, initial);
   const original = await readFile(path);
+  const [firstChapter] = await establishFollowBaseline(path, initial);
   const follow = {
     id: 2,
     bookId: 10,
@@ -43,7 +44,7 @@ it('keeps a subscription across a moving catalog and stops only after committing
     sourceStatus: initial.status,
     statusOverride: null,
     autoEnabled: true,
-    chapters: await establishFollowBaseline(path, initial),
+    chapters: [] as FollowChapterSnapshot[],
     baselineSha256: await digest(),
     availableChapters: 0,
   };
@@ -58,6 +59,7 @@ it('keeps a subscription across a moving catalog and stops only after committing
     if (status === 'completed' && values) Object.assign(follow, values);
   });
   const repo = {
+    candidates: () => [{ sourceBookId: initial.sourceBookId }],
     claim,
     enqueue,
     finish,
@@ -69,7 +71,8 @@ it('keeps a subscription across a moving catalog and stops only after committing
     beginCommit: vi.fn(() => true),
   };
   const fetch = vi.fn();
-  const download = vi.fn(async () => ({ content: await readFile(incoming) }));
+  const withDownload = vi.fn<TomatoRuntimeService['withDownload']>((_id, _signal, _progress, useFile) => useFile(incoming, initial.title));
+  const rememberAlias = vi.fn();
   const replace = vi.fn(async (input: { incoming: string; expectedSha256: string }) => {
     expect(input.expectedSha256).toBe(await digest());
     await copyFile(input.incoming, path);
@@ -94,8 +97,11 @@ it('keeps a subscription across a moving catalog and stops only after committing
       { provide: JobChangesService, useValue: { notify: vi.fn() } },
       { provide: DownloadSourcePolicy, useValue: { assertEnabled: vi.fn() } },
       { provide: FanqieFollowCatalog, useValue: { fetch } },
-      { provide: TomatoRuntimeService, useValue: { download } },
-      { provide: BookSerializationService, useValue: { observe: vi.fn(), applied, verifiedChapters: vi.fn().mockResolvedValue(null) } },
+      { provide: TomatoRuntimeService, useValue: { withDownload } },
+      {
+        provide: BookSerializationService,
+        useValue: { observe: vi.fn(), rememberAlias, applied, verifiedChapters: vi.fn().mockResolvedValue(null) },
+      },
       { provide: storageConfig.KEY, useValue: { appDataPath: root } },
     ],
   }).compile();
@@ -115,8 +121,9 @@ it('keeps a subscription across a moving catalog and stops only after committing
   }
 
   const two = catalog(2);
-  const firstChapter = follow.chapters[0];
-  expect(await run(two)).toBe('completed');
+  expect(await run({ ...two, title: '书源新书名' }), finish.mock.lastCall?.[3]).toBe('completed');
+  expect(rememberAlias).toHaveBeenCalledWith(10, 20, initial.sourceBookId, initial.title);
+  expect(withDownload).toHaveBeenCalledTimes(1);
   expect(await readFile(backup)).toEqual(original);
   expect(follow.chapters[0]).toEqual(firstChapter);
   expect(follow.chapters).toEqual(await establishFollowBaseline(path, two));
@@ -124,7 +131,7 @@ it('keeps a subscription across a moving catalog and stops only after committing
   const firstUpdate = await readFile(path);
   const firstMapping = follow.chapters;
   expect(await run(two)).toBe('completed');
-  expect(download).toHaveBeenCalledTimes(1);
+  expect(withDownload).toHaveBeenCalledTimes(1);
 
   const final = catalog(4, true);
   expect(await run(catalog(3), final)).toBe('failed');
@@ -175,7 +182,7 @@ it('keeps a subscription across a moving catalog and stops only after committing
   });
   expect(synchronizeSerializationTags).toHaveBeenLastCalledWith(10, 'completed');
   expect(applied).toHaveBeenCalledTimes(2);
-  expect(download).toHaveBeenCalledTimes(6);
+  expect(withDownload).toHaveBeenCalledTimes(6);
   expect(replace).toHaveBeenCalledTimes(4);
   expect(applied).toHaveBeenLastCalledWith(10, 20, await digest(), follow.chapters);
   await worker.schedule();

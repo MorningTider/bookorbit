@@ -99,6 +99,7 @@ export interface UploadCapabilitiesLibrary {
 }
 
 export interface UploadCapabilitiesResponse {
+  /** Legacy capability for older clients. New clients must not reject books by total size. */
   maxFileSizeBytes: number;
   chunkSizeBytes: number;
   supportedFormats: string[];

@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as unzipper from 'unzipper';
 import { load } from 'cheerio';
+import sharp from 'sharp';
 import type { FollowCatalog } from '@bookorbit/types';
 import { writeZipArchive } from '../../common/utils/zip-rewrite';
 import { assertSourceEpub } from './validate-source-epub';
@@ -46,7 +47,7 @@ async function fixture(
     volumeText?: string;
     volumeLink?: { label?: string; before?: number; repeat?: boolean };
     inlineToc?: string;
-    legacyImage?: boolean;
+    legacyImage?: boolean | Buffer;
     headings?: string[];
     navTarget?: string;
   } = {},
@@ -55,7 +56,7 @@ async function fixture(
   const chapters = catalog.chapters.slice(0, count).map((chapter, i) => ({ ...chapter, title: options.headings?.[i] ?? chapter.title }));
   const order = options.reordered ? [...chapters].reverse() : chapters;
   const opf = `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${options.title ?? '作品'}</dc:title><dc:identifier id="uid">${options.identifier ?? 'original-uid'}</dc:identifier><dc:creator>原作者</dc:creator><dc:description>保留的简介</dc:description></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="style" href="style.css" media-type="text/css"/>${chapters.map((chapter) => `<item id="c${chapter.id}" href="${chapter.id}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine toc="ncx">${order.map((chapter) => `<itemref idref="c${chapter.id}"/>`).join('')}</spine></package>`;
-  const entries = [
+  const entries: { name: string; source: Buffer; store?: boolean }[] = [
     { name: 'mimetype', source: Buffer.from('application/epub+zip'), store: true },
     {
       name: 'META-INF/container.xml',
@@ -134,7 +135,9 @@ async function fixture(
     chapter.source = Buffer.from(chapter.source.toString().replace('</p>', '<img src="legacy.png"/></p>'));
     entries.push({
       name: 'OEBPS/legacy.png',
-      source: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=', 'base64'),
+      source: Buffer.isBuffer(options.legacyImage)
+        ? options.legacyImage
+        : Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=', 'base64'),
     });
   }
   if (options.intro !== undefined) {
@@ -156,10 +159,49 @@ beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'book-follow-'));
 });
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await rm(directory, { recursive: true, force: true });
 });
 
 describe('EPUB follow append integrity', () => {
+  it('checks large shared illustrations without applying the chapter buffer limit to media', async () => {
+    vi.stubEnv('TMPDIR', directory);
+    const image = await sharp({ create: { width: 1024, height: 1024, channels: 3, background: 'white' } })
+      .png({ compressionLevel: 0 })
+      .toBuffer();
+    expect(image.length).toBeGreaterThan(2 * 1024 * 1024);
+    const original = await fixture('illustrated.epub', 1, { legacyImage: image });
+    const incoming = await fixture('incoming.epub', 3, { legacyImage: image, lastBody: '<img src="legacy.png"/>' });
+    const previous = await establishFollowBaseline(original, catalog);
+    const output = join(directory, 'out.epub');
+    const applied = await appendFollowEpub(original, incoming, output, previous, catalog);
+    expect(await verifiedAppendBaseline(output, catalog, previous, applied)).toHaveLength(3);
+    const changed = Buffer.from(image);
+    changed[changed.length - 1] ^= 1;
+    const different = await fixture('changed.epub', 3, { legacyImage: changed });
+    await expect(appendFollowEpub(original, different, output, previous, catalog)).rejects.toThrow('共享资源');
+    const corrupt = await fixture('bad.epub', 1, { legacyImage: Buffer.alloc(image.length) });
+    await expect(establishFollowBaseline(corrupt, catalog)).rejects.toThrow('chapter-image:1');
+    expect((await readdir(directory)).filter((name) => name.startsWith('bookorbit-follow-image-'))).toEqual([]);
+  });
+
+  it('retains the per-chapter XML limit', async () => {
+    const original = await fixture('oversized.epub', 1, { bodies: ['x'.repeat(2 * 1024 * 1024)] });
+    await expect(establishFollowBaseline(original, catalog)).rejects.toThrow('超过大小限制');
+  });
+
+  it.each([-1, 1])('rejects a copied resource whose declared length differs by %i', async (delta) => {
+    const original = await fixture('old.epub', 1);
+    const previous = await establishFollowBaseline(original, catalog);
+    const incoming = await fixture('incoming.epub', 3, { legacyImage: true });
+    const bytes = await readFile(incoming);
+    const central = bytes.lastIndexOf('OEBPS/legacy.png') - 46;
+    expect(bytes.readUInt32LE(central)).toBe(0x02014b50);
+    bytes.writeUInt32LE(bytes.readUInt32LE(central + 24) + delta, central + 24);
+    await writeFile(incoming, bytes);
+    await expect(appendFollowEpub(original, incoming, join(directory, 'out.epub'), previous, catalog)).rejects.toThrow('声明大小');
+  });
+
   it('catches a duplicate introduced only by joining a local chapter and a new chapter', async () => {
     const same = '保留的旧正文'.repeat(50);
     const original = await fixture('before.epub', 1, { bodies: [same] });

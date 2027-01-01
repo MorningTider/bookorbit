@@ -25,8 +25,7 @@ import type { TorboxTorrent } from './torbox.api';
 const CLIENT_KEY = 'a'.repeat(64);
 const OTHER_KEY = 'b'.repeat(64);
 const CLIENT_ID = 9;
-/** Mirrors the adapter's MAX_FILE_BYTES, which also caps a whole release. */
-const MAX_STAGE_BYTES = 8 * 1024 * 1024 * 1024;
+const EIGHT_GIB = 8 * 1024 * 1024 * 1024;
 
 function config(overrides: Partial<ResolvedClientConfig> = {}): ResolvedClientConfig {
   return {
@@ -512,7 +511,7 @@ describe('TorboxAdapter', () => {
     await expect(stat(join(directory, 'book.epub.part'))).rejects.toThrow();
   });
 
-  it('closes the CDN connection when a declared file is over the fetch ceiling', async () => {
+  it('closes the CDN connection when the file length differs from its listing', async () => {
     api.findByHashes.mockResolvedValue(
       new Map([[CLIENT_KEY, torrent({ downloadFinished: true, files: [{ fileId: 7, name: 'book.epub', size: 4 }] })]]),
     );
@@ -520,55 +519,39 @@ describe('TorboxAdapter', () => {
     const tracked = trackedBody([new Uint8Array(4)]);
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve(new Response(tracked.body, { headers: { 'content-length': String(MAX_STAGE_BYTES + 1) } }))),
+      vi.fn(() => Promise.resolve(new Response(tracked.body, { headers: { 'content-length': String(EIGHT_GIB + 1) } }))),
     );
 
     const directory = stagedClientDir(appDataPath, 'torbox', CLIENT_ID, CLIENT_KEY);
-    await expect(adapter.stage(CLIENT_KEY, config())).rejects.toThrow('larger than the 8 GiB');
+    await expect(adapter.stage(CLIENT_KEY, config())).rejects.toThrow('differs from the listing');
     await vi.waitFor(() => expect(tracked.wasCancelled()).toBe(true));
     await expect(stat(join(directory, 'book.epub.part'))).rejects.toThrow();
   });
 
-  it('rejects a release whose listed size is over the staging ceiling before fetching anything', async () => {
+  it('reuses a complete file over 8 GiB without downloading it again', async () => {
+    const directory = stagedClientDir(appDataPath, 'torbox', CLIENT_ID, CLIENT_KEY);
+    await mkdir(directory, { recursive: true });
+    await writeFile(join(directory, 'Dune.epub'), '');
+    await truncate(join(directory, 'Dune.epub'), EIGHT_GIB + 1);
     api.findByHashes.mockResolvedValue(
       new Map([
         [
           CLIENT_KEY,
-          torrent({
-            downloadFinished: true,
-            totalBytes: MAX_STAGE_BYTES * 2,
-            files: [
-              { fileId: 7, name: 'part-one.m4b', size: MAX_STAGE_BYTES },
-              { fileId: 8, name: 'part-two.m4b', size: MAX_STAGE_BYTES },
-            ],
-          }),
+          torrent({ downloadFinished: true, totalBytes: EIGHT_GIB + 1, files: [{ fileId: null, name: 'Dune.epub', size: EIGHT_GIB + 1 }] }),
         ],
       ]),
     );
 
-    await expect(adapter.stage(CLIENT_KEY, config())).rejects.toThrow('larger than the 8 GiB');
-    expect(api.requestDownloadLink).not.toHaveBeenCalled();
-    await expect(stat(stagedClientDir(appDataPath, 'torbox', CLIENT_ID, CLIENT_KEY))).rejects.toThrow();
-  });
-
-  it('refuses a release whose already-staged files exceed the ceiling', async () => {
-    const directory = stagedClientDir(appDataPath, 'torbox', CLIENT_ID, CLIENT_KEY);
-    await mkdir(directory, { recursive: true });
-    await writeFile(join(directory, 'Dune.epub'), '');
-    await truncate(join(directory, 'Dune.epub'), MAX_STAGE_BYTES + 1);
-    api.findByHashes.mockResolvedValue(
-      new Map([[CLIENT_KEY, torrent({ downloadFinished: true, totalBytes: 0, files: [{ fileId: null, name: 'Dune.epub', size: null }] })]]),
-    );
-
-    await expect(adapter.stage(CLIENT_KEY, config())).rejects.toThrow('larger than the 8 GiB');
+    await adapter.stage(CLIENT_KEY, config());
+    expect((await stat(join(directory, 'Dune.epub'))).size).toBe(EIGHT_GIB + 1);
     expect(api.requestDownloadLink).not.toHaveBeenCalled();
   });
 
-  it('stops staging once the release passes the ceiling while streaming', async () => {
+  it('streams the remaining files when a release crosses 8 GiB', async () => {
     const directory = stagedClientDir(appDataPath, 'torbox', CLIENT_ID, CLIENT_KEY);
     await mkdir(directory, { recursive: true });
     await writeFile(join(directory, 'Dune.epub'), '');
-    await truncate(join(directory, 'Dune.epub'), MAX_STAGE_BYTES - 1);
+    await truncate(join(directory, 'Dune.epub'), EIGHT_GIB - 1);
     api.findByHashes.mockResolvedValue(
       new Map([
         [
@@ -584,15 +567,13 @@ describe('TorboxAdapter', () => {
       ]),
     );
     api.requestDownloadLink.mockResolvedValue('https://example.com/bonus.epub');
-    const tracked = trackedBody([new Uint8Array(100)]);
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve(new Response(tracked.body, { headers: { 'content-length': '100' } }))),
+      vi.fn(() => Promise.resolve(new Response(new Uint8Array(100), { headers: { 'content-length': '100' } }))),
     );
-
-    await expect(adapter.stage(CLIENT_KEY, config())).rejects.toBeInstanceOf(BadRequestException);
+    await adapter.stage(CLIENT_KEY, config());
+    expect((await stat(join(directory, 'bonus.epub'))).size).toBe(100);
     await expect(stat(join(directory, 'bonus.epub.part'))).rejects.toThrow();
-    await vi.waitFor(() => expect(tracked.wasCancelled()).toBe(true));
   });
 
   it('gives colliding sanitized names distinct targets instead of overwriting', async () => {

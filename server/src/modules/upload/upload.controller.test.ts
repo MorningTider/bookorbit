@@ -1,4 +1,8 @@
+import multipart from '@fastify/multipart';
 import { BadRequestException } from '@nestjs/common';
+import Fastify from 'fastify';
+import { Readable } from 'node:stream';
+import type { MultipartRequest } from '../../common/types/multipart-request';
 
 import { UploadController } from './upload.controller';
 
@@ -6,11 +10,8 @@ describe('UploadController', () => {
   const uploadService = {
     upload: vi.fn(),
   };
-  const appSettings = {
-    getMaxUploadSizeMb: () => Promise.resolve(500),
-  };
 
-  const controller = new UploadController(uploadService as any, appSettings as any);
+  const controller = new UploadController(uploadService as any);
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -55,8 +56,39 @@ describe('UploadController', () => {
 
     await controller.uploadBook(3, '12', { id: 5, isSuperuser: false, permissions: [] } as any, req as any);
 
-    expect(req.file).toHaveBeenCalledWith({ limits: { fileSize: 500 * 1024 * 1024 } });
+    expect(req.file).toHaveBeenCalledWith({ limits: { fileSize: Infinity } });
     expect(uploadService.upload).toHaveBeenCalledWith(3, 12, 'book.epub', stream, { id: 5, isSuperuser: false, permissions: [] });
+  });
+
+  it('streams a book through the multipart parser beyond the global image limit', async () => {
+    const app = Fastify();
+    await app.register(multipart, { limits: { fileSize: 20 * 1024 ** 2 } });
+    app.post('/upload', (req) => controller.uploadBook(1, undefined, { id: 1 } as never, req as MultipartRequest));
+    uploadService.upload.mockImplementationOnce(async (_id: number, _folder: undefined, _name: string, source: Readable) => {
+      let sizeBytes = 0;
+      for await (const chunk of source) sizeBytes += (chunk as Buffer).length;
+      return { sizeBytes };
+    });
+    const block = Buffer.alloc(64 * 1024);
+    function* body() {
+      yield Buffer.from(
+        '--test-upload\r\nContent-Disposition: form-data; name="file"; filename="large.epub"\r\nContent-Type: application/epub+zip\r\n\r\n',
+      );
+      for (let i = 0; i < 1025; i++) yield block;
+      yield Buffer.from('\r\n--test-upload--\r\n');
+    }
+    try {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/upload',
+        headers: { 'content-type': 'multipart/form-data; boundary=test-upload' },
+        payload: Readable.from(body()),
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ sizeBytes: 1025 * block.length });
+    } finally {
+      await app.close();
+    }
   });
 
   it('returns the value from uploadService.upload directly', async () => {

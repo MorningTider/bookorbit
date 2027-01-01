@@ -1,64 +1,37 @@
-import { createWriteStream } from 'fs';
+import { createWriteStream, existsSync, lstatSync, mkdirSync } from 'fs';
 import { mkdir, rm, stat } from 'fs/promises';
-import { dirname, isAbsolute, join, normalize, resolve, sep } from 'path';
+import { dirname, isAbsolute, join, normalize, relative, resolve, sep } from 'path';
 import { Transform } from 'stream';
 import { pipeline } from 'stream/promises';
-
-import { createSevenZipTempId, getSevenZip } from '../sevenzip';
+import { Worker } from 'worker_threads';
+import type { FileHeader } from 'node-unrar-js';
 
 /**
  * Expanding a release that arrived as RAR, ZIP or 7z, into a staging directory and never into the
  * download's own directory: writing there would corrupt what the torrent is still seeding.
- *
- * Every bound here is a hard-coded constant rather than a setting. A tripped bound means the
- * release is not the shape a book release is, and the useful answer is a clear failure rather than
- * a prompt asking an operator to raise a number they have no way to reason about.
  */
 
 export type ReleaseArchiveKind = 'zip' | 'rar' | '7z';
 
 export const ARCHIVE_BOUNDS = {
-  /**
-   * An audiobook set can be genuinely large - a long unabridged reading runs to a couple of
-   * gigabytes - but a release past this is not a book, it is a library or a bomb.
-   */
-  maxTotalBytes: 4 * 1024 ** 3,
   maxEntries: 5_000,
-  /** A single book file larger than this is not a book file. A long m4b is around a gigabyte. */
-  maxEntryBytes: 2 * 1024 ** 3,
-  /** Above this an entry is a decompression bomb rather than a well-compressed book. */
   maxCompressionRatio: 200,
-  /**
-   * 7z is expanded through a WASM module that holds the archive and its output in memory, so it
-   * carries a much lower cap than the streaming formats. Above it, refuse rather than exhaust the
-   * heap on a release nobody is watching.
-   */
-  maxSevenZipArchiveBytes: 512 * 1024 ** 2,
 } as const;
 
 export class ReleaseArchiveError extends Error {}
 
-/**
- * Shared across every extraction pass of one release, so unwrapping a zip that holds a rar cannot
- * spend the ceiling twice. Bytes accumulate; entry and per-entry limits apply per archive, since a
- * second archive of ordinary size is not itself suspicious.
- *
- * Two counters, because a size in an archive's directory is a claim and a byte on the wire is a
- * fact, and both have to be bounded. `declaredBytes` is spent while planning, before anything is
- * written; `writtenBytes` is spent as the bytes actually land. They are separate so an honest
- * archive is not charged twice for the same entry, and both span every pass of one release: a
- * counter that restarted per archive would let a nested one spend the ceiling once per level.
- */
+/** Charge nested passes against the size of the original release to prevent compounding ratios. */
 export interface ArchiveBudget {
+  maxExpandedBytes: number;
   declaredBytes: number;
   writtenBytes: number;
 }
 
 export function createArchiveBudget(): ArchiveBudget {
-  return { declaredBytes: 0, writtenBytes: 0 };
+  return { maxExpandedBytes: 0, declaredBytes: 0, writtenBytes: 0 };
 }
 
-interface PlannedEntry {
+export interface PlannedEntry {
   path: string;
   sizeBytes: number;
   packedBytes: number;
@@ -76,6 +49,9 @@ export async function extractReleaseArchive(
   budget: ArchiveBudget = createArchiveBudget(),
 ): Promise<void> {
   await mkdir(targetDirectory, { recursive: true });
+  if (!lstatSync(targetDirectory).isDirectory()) throw new ReleaseArchiveError('The extraction path is not a safe directory');
+  const { size } = await stat(archivePath);
+  budget.maxExpandedBytes ||= Math.max(1024 * 1024, size * ARCHIVE_BOUNDS.maxCompressionRatio);
 
   if (kind === 'zip') return extractZip(archivePath, targetDirectory, budget);
   if (kind === 'rar') return extractRar(archivePath, targetDirectory, budget);
@@ -98,42 +74,43 @@ function safeEntryPath(rawPath: string, targetDirectory: string): string {
 
   const resolvedTarget = resolve(targetDirectory);
   const resolvedEntry = resolve(resolvedTarget, normalize(cleaned));
-  if (resolvedEntry !== resolvedTarget && !resolvedEntry.startsWith(resolvedTarget + sep)) {
+  if (!resolvedEntry.startsWith(resolvedTarget + sep)) {
     throw new ReleaseArchiveError('The archive contains a path that escapes the extraction folder');
   }
   return resolvedEntry;
 }
 
 /** Applied to the whole archive before a single byte is written, so a bomb never lands on disk. */
-function planEntries(entries: PlannedEntry[], targetDirectory: string, budget: ArchiveBudget): Array<{ path: string; destination: string }> {
+export function planEntries<T extends PlannedEntry>(entries: T[], targetDirectory: string, budget: ArchiveBudget) {
   if (entries.length === 0) throw new ReleaseArchiveError('The archive is empty');
   if (entries.length > ARCHIVE_BOUNDS.maxEntries) {
     throw new ReleaseArchiveError(`The archive contains more than ${ARCHIVE_BOUNDS.maxEntries} files`);
   }
 
-  const planned: Array<{ path: string; destination: string }> = [];
+  const planned: Array<T & { destination: string }> = [];
+  const destinations = new Set<string>();
 
   for (const entry of entries) {
-    if (entry.sizeBytes > ARCHIVE_BOUNDS.maxEntryBytes) {
-      throw new ReleaseArchiveError('The archive contains a file larger than BookOrbit will extract');
+    if (!Number.isSafeInteger(entry.sizeBytes) || entry.sizeBytes < 0 || !Number.isSafeInteger(entry.packedBytes) || entry.packedBytes < 0) {
+      throw new ReleaseArchiveError('The archive contains an invalid file size');
     }
-    // The aggregate is checked before the ratio, so a release that is simply too big is reported
-    // as too big rather than as a decompression bomb. It spans passes: a zip holding a rar spends
-    // one budget between them, not one each.
     budget.declaredBytes += entry.sizeBytes;
-    if (budget.declaredBytes > ARCHIVE_BOUNDS.maxTotalBytes) {
-      throw new ReleaseArchiveError('The archive expands to more than BookOrbit will extract');
-    }
-
-    // Only meaningful for an entry that was actually compressed: a stored entry has a ratio of 1,
-    // and a tiny entry's ratio is noise rather than evidence.
-    if (entry.packedBytes > 0 && entry.sizeBytes > 1024 * 1024 && entry.sizeBytes / entry.packedBytes > ARCHIVE_BOUNDS.maxCompressionRatio) {
+    if (
+      !Number.isSafeInteger(budget.declaredBytes) ||
+      budget.declaredBytes > budget.maxExpandedBytes ||
+      (entry.sizeBytes > 1024 * 1024 && entry.sizeBytes > entry.packedBytes * ARCHIVE_BOUNDS.maxCompressionRatio)
+    ) {
       throw new ReleaseArchiveError('The archive is compressed far beyond what a book release is, and was not extracted');
     }
 
-    planned.push({ path: entry.path, destination: safeEntryPath(entry.path, targetDirectory) });
+    const destination = safeEntryPath(entry.path, targetDirectory);
+    if (destinations.has(destination)) throw new ReleaseArchiveError('The archive contains duplicate file paths');
+    destinations.add(destination);
+    planned.push({ ...entry, destination });
   }
 
+  const parents = new Set(planned.map((entry) => dirname(entry.destination)));
+  for (const parent of parents) prepareOutputParents(targetDirectory, parent);
   return planned;
 }
 
@@ -155,45 +132,40 @@ async function extractZip(archivePath: string, targetDirectory: string, budget: 
     targetDirectory,
     budget,
   );
-  const destinations = new Map(planned.map((entry) => [entry.path, entry.destination]));
-
-  // The sizes in a ZIP's directory are a claim, not a fact: an entry may declare a kilobyte and
-  // then stream gigabytes. So both ceilings are enforced again as the bytes actually land, against
-  // the budget's own written counter rather than the declared one.
-  for (const file of files) {
-    const destination = destinations.get(file.path);
-    if (!destination) continue;
-    await mkdir(dirname(destination), { recursive: true });
-    await pipeline(file.stream(), meterBytes(budget), createWriteStream(destination));
+  for (const [index, { destination, sizeBytes }] of planned.entries()) {
+    await pipeline(files[index]!.stream(), meterBytes(sizeBytes, budget), createWriteStream(destination, { flags: 'wx' }));
   }
 }
 
-/**
- * Both runtime ceilings, per entry and in aggregate. A lying directory is the whole reason this
- * exists, so a claim of a kilobyte buys an entry nothing once it starts streaming gigabytes.
- */
-function meterBytes(budget: ArchiveBudget): Transform {
+export function invalidEntrySize() {
+  return new ReleaseArchiveError('The extracted file size does not match the archive directory');
+}
+
+function meterBytes(expected: number, budget: ArchiveBudget): Transform {
   let entryBytes = 0;
   return new Transform({
     transform(chunk: Buffer, _encoding, callback) {
       entryBytes += chunk.length;
-      if (entryBytes > ARCHIVE_BOUNDS.maxEntryBytes) {
-        callback(new ReleaseArchiveError('The archive contains a file larger than BookOrbit will extract'));
+      if (entryBytes > expected) {
+        callback(invalidEntrySize());
         return;
       }
       budget.writtenBytes += chunk.length;
-      if (budget.writtenBytes > ARCHIVE_BOUNDS.maxTotalBytes) {
-        callback(new ReleaseArchiveError('The archive expands to more than BookOrbit will extract'));
-        return;
-      }
       callback(null, chunk);
+    },
+    flush(callback) {
+      callback(entryBytes === expected ? null : invalidEntrySize());
     },
   });
 }
 
 async function extractRar(archivePath: string, targetDirectory: string, budget: ArchiveBudget): Promise<void> {
   const { createExtractorFromFile } = await import('node-unrar-js');
-  const extractor = await createExtractorFromFile({ filepath: archivePath, targetPath: targetDirectory }).catch(() => {
+  const extractor = await createExtractorFromFile({
+    filepath: archivePath,
+    targetPath: targetDirectory,
+    filenameTransform: (path) => relative(targetDirectory, safeEntryPath(path, targetDirectory)),
+  }).catch(() => {
     throw new ReleaseArchiveError('That RAR file could not be read');
   });
 
@@ -211,7 +183,11 @@ async function extractRar(archivePath: string, targetDirectory: string, budget: 
 
   const headers = (() => {
     try {
-      return [...list.fileHeaders].filter((header) => !header.flags.directory);
+      const files: FileHeader[] = [];
+      for (const header of list.fileHeaders) {
+        if (!header.flags.directory && files.length <= ARCHIVE_BOUNDS.maxEntries) files.push(header);
+      }
+      return files;
     } catch {
       throw new ReleaseArchiveError('That RAR file could not be read');
     }
@@ -223,13 +199,22 @@ async function extractRar(archivePath: string, targetDirectory: string, budget: 
     targetDirectory,
     budget,
   );
-  const wanted = new Set(planned.map((entry) => entry.path));
+  const wanted = new Map(planned.map((entry) => [entry.path, entry]));
 
   try {
     // The generator is lazy: extraction only happens as it is walked.
     const extracted = extractor.extract({ files: (header) => wanted.has(header.name) });
-    for (const _file of extracted.files) void _file;
+    for (const { fileHeader } of extracted.files) {
+      const entry = wanted.get(fileHeader.name);
+      if (!entry) throw invalidEntrySize();
+      const info = lstatSync(entry.destination);
+      if (!info.isFile() || info.size !== entry.sizeBytes) throw invalidEntrySize();
+      budget.writtenBytes += info.size;
+      wanted.delete(entry.path);
+    }
+    if (wanted.size) throw invalidEntrySize();
   } catch (error) {
+    if (error instanceof ReleaseArchiveError) throw error;
     // A multi-volume set that is missing volumes fails here rather than silently importing the
     // part that happened to be readable, which is the outcome worth protecting against.
     const reason = (error as { reason?: string }).reason;
@@ -244,136 +229,49 @@ async function extractRar(archivePath: string, targetDirectory: string, budget: 
   }
 }
 
-async function extractSevenZip(archivePath: string, targetDirectory: string, budget: ArchiveBudget): Promise<void> {
-  const { size } = await stat(archivePath);
-  if (size > ARCHIVE_BOUNDS.maxSevenZipArchiveBytes) {
-    throw new ReleaseArchiveError('That 7z file is too large for BookOrbit to extract');
-  }
-
-  const sevenZip = await getSevenZip();
-  // A random id rather than a timestamp: the WASM filesystem is one shared instance, so two
-  // extractions starting in the same millisecond collided on the directory name, and whichever
-  // finished first removed the other one's tree out from under it.
-  const workingDirectory = `/${createSevenZipTempId('release')}`;
-  const archiveName = `${workingDirectory}/archive.7z`;
-
-  try {
-    sevenZip.FS.mkdir(workingDirectory);
-    const bytes = await readFileBytes(archivePath);
-    const fd = sevenZip.FS.open(archiveName, 'w+');
-    sevenZip.FS.write(fd, bytes, 0, bytes.length);
-    sevenZip.FS.close(fd);
-
+function prepareOutputParents(root: string, parent: string) {
+  let dir = root;
+  for (const segment of relative(root, parent).split(sep)) {
+    if (!segment) continue;
+    dir = join(dir, segment);
     try {
-      sevenZip.callMain(['x', archiveName, `-o${workingDirectory}/out`, '-y', '-p']);
-    } catch {
-      throw new ReleaseArchiveError('That 7z file could not be extracted, and may be password protected');
+      mkdirSync(dir, { mode: 0o700 });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || !lstatSync(dir).isDirectory())
+        throw new ReleaseArchiveError('The extraction path is not a safe directory');
     }
+  }
+}
 
-    // Sizes first, contents afterwards. `stat` reads the entry's length without materializing it,
-    // so a release past a bound is refused while its bytes are still only in the WASM heap rather
-    // than also copied into ours. The heap itself is what the archive-size cap above bounds.
-    const entries = collectSevenZipEntries(sevenZip, `${workingDirectory}/out`, '');
-    const planned = planEntries(
-      entries.map((entry) => ({ path: entry.relativePath, sizeBytes: entry.sizeBytes, packedBytes: entry.sizeBytes })),
-      targetDirectory,
-      budget,
-    );
+export interface SevenZipTask {
+  archivePath: string;
+  targetDirectory: string;
+  budget: ArchiveBudget;
+}
 
-    for (const [index, entry] of planned.entries()) {
-      const source = entries[index]!;
-      const contents = sevenZip.FS.readFile(source.path);
-      // Metered against what was read rather than what was claimed, and before it lands, so a
-      // directory that understated an entry does not get to write it anyway.
-      budget.writtenBytes += contents.length;
-      if (budget.writtenBytes > ARCHIVE_BOUNDS.maxTotalBytes) {
-        throw new ReleaseArchiveError('The archive expands to more than BookOrbit will extract');
+function extractSevenZip(archivePath: string, targetDirectory: string, budget: ArchiveBudget): Promise<void> {
+  const built = join(__dirname, 'release-archive-sevenzip.worker.js');
+  const path = existsSync(built) ? built : join(__dirname, 'release-archive-sevenzip.worker.ts');
+  const worker = new Worker(path, {
+    workerData: { archivePath, targetDirectory, budget } satisfies SevenZipTask,
+    execArgv: path.endsWith('.ts') ? ['--import', 'tsx'] : undefined,
+    resourceLimits: { maxOldGenerationSizeMb: 128 },
+  });
+  return new Promise<void>((resolve, reject) => {
+    let result: { budget?: ArchiveBudget; error?: string } | undefined;
+    worker.once('message', (message) => {
+      result = message;
+    });
+    worker.once('error', () => reject(new ReleaseArchiveError('That 7z file could not be extracted')));
+    worker.once('exit', (code) => {
+      if (code !== 0 || !result?.budget) {
+        reject(new ReleaseArchiveError(result?.error ?? 'That 7z file could not be extracted'));
+        return;
       }
-      await mkdir(dirname(entry.destination), { recursive: true });
-      await writeFileBytes(entry.destination, contents);
-      // Freed as it goes, so the peak is the archive plus one file rather than both copies whole.
-      try {
-        sevenZip.FS.unlink(source.path);
-      } catch {
-        // Best effort: the finally below removes whatever is left of the tree.
-      }
-    }
-  } finally {
-    removeSevenZipDirectory(sevenZip, workingDirectory);
-  }
-}
-
-/** Walks the expanded tree for paths and sizes only; nothing is read into our heap here. */
-function collectSevenZipEntries(
-  sevenZip: Awaited<ReturnType<typeof getSevenZip>>,
-  path: string,
-  relativePath: string,
-): Array<{ relativePath: string; path: string; sizeBytes: number }> {
-  const collected: Array<{ relativePath: string; path: string; sizeBytes: number }> = [];
-
-  let names: string[];
-  try {
-    names = sevenZip.FS.readdir(path).filter((name) => name !== '.' && name !== '..');
-  } catch {
-    return collected;
-  }
-
-  for (const name of names) {
-    const child = `${path}/${name}`;
-    const childRelative = relativePath ? `${relativePath}/${name}` : name;
-    const stats = statSevenZipEntry(sevenZip, child);
-    if (stats === null) continue;
-    if (stats.isDirectory) {
-      collected.push(...collectSevenZipEntries(sevenZip, child, childRelative));
-      continue;
-    }
-    collected.push({ relativePath: childRelative, path: child, sizeBytes: stats.sizeBytes });
-  }
-
-  return collected;
-}
-
-function statSevenZipEntry(sevenZip: Awaited<ReturnType<typeof getSevenZip>>, path: string): { isDirectory: boolean; sizeBytes: number } | null {
-  try {
-    const stats = sevenZip.FS.stat(path);
-    return { isDirectory: sevenZip.FS.isDir(stats.mode), sizeBytes: stats.size };
-  } catch {
-    return null;
-  }
-}
-
-function removeSevenZipDirectory(sevenZip: Awaited<ReturnType<typeof getSevenZip>>, path: string): void {
-  let names: string[];
-  try {
-    names = sevenZip.FS.readdir(path).filter((name) => name !== '.' && name !== '..');
-  } catch {
-    return;
-  }
-
-  for (const name of names) {
-    const child = `${path}/${name}`;
-    try {
-      sevenZip.FS.unlink(child);
-    } catch {
-      removeSevenZipDirectory(sevenZip, child);
-    }
-  }
-
-  try {
-    sevenZip.FS.rmdir(path);
-  } catch {
-    // Best effort: a leftover directory in the WASM FS is not worth failing an import over.
-  }
-}
-
-async function readFileBytes(path: string): Promise<Uint8Array> {
-  const { readFile } = await import('fs/promises');
-  return new Uint8Array(await readFile(path));
-}
-
-async function writeFileBytes(path: string, bytes: Uint8Array): Promise<void> {
-  const { writeFile } = await import('fs/promises');
-  await writeFile(path, bytes);
+      Object.assign(budget, result.budget);
+      resolve();
+    });
+  });
 }
 
 /** Removes an extraction directory in full. Only ever called on a directory this module created. */

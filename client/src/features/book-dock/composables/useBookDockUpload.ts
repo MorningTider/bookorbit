@@ -4,7 +4,6 @@ import { cancelUploadSession, needsUploadSession, parseUploadFailure, uploadWith
 import { createUuid } from '@/lib/uuid'
 import { UPLOAD_SUPPORTED_FORMATS, type BookDockFile, type BookDockUploadTarget } from '@bookorbit/types'
 
-import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 import { isRetryableUploadFailure, type BookDockUploadFailure } from '../lib/upload-failure'
 
 export const SUPPORTED_FORMATS: readonly string[] = UPLOAD_SUPPORTED_FORMATS
@@ -40,9 +39,6 @@ function validateFile(file: File, target: BookDockUploadTarget | null): BookDock
   if (target?.allowedFormats.length && !target.allowedFormats.includes(extension)) {
     return { kind: 'notAllowed', extension, library: target.libraryName }
   }
-  const { maxUploadSizeMb } = useAppInfo()
-  const limitBytes = maxUploadSizeMb.value * 1024 * 1024
-  if (file.size > limitBytes) return { kind: 'tooLarge', limitBytes }
   return null
 }
 

@@ -1,17 +1,15 @@
-import { mkdtemp, readdir, readFile, lstat, rm, writeFile } from 'fs/promises';
+import { truncateSync, writeFileSync } from 'fs';
+import { mkdir, mkdtemp, readdir, readFile, lstat, rm, symlink, truncate, writeFile } from 'fs/promises';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { deflateRawSync } from 'zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getSevenZip } from '../sevenzip';
+import { createExtractorFromFile } from 'node-unrar-js';
+import createSevenZip from '7z-wasm';
 import { ARCHIVE_BOUNDS, createArchiveBudget, extractReleaseArchive, ReleaseArchiveError } from './release-archive';
 
-/** The real module loads a WASM binary; only the filesystem it hands back matters here. */
-vi.mock('../sevenzip', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../sevenzip')>()),
-  getSevenZip: vi.fn(),
-}));
+vi.mock('node-unrar-js', () => ({ createExtractorFromFile: vi.fn() }));
 
 /**
  * Zips are built by hand rather than shelled out to, because every test here is about an archive
@@ -85,23 +83,6 @@ function buildZip(entries: ZipEntry[]): Buffer {
   return Buffer.concat([...locals, centralBytes, end]);
 }
 
-/**
- * Every runtime bound is measured in gigabytes, which is not a thing a test can stream. The
- * constant is lowered for the case under test and restored afterwards, so what is proven is that
- * the metering happens rather than how large the number it compares against is.
- */
-const mutableBounds = ARCHIVE_BOUNDS as unknown as Record<keyof typeof ARCHIVE_BOUNDS, number>;
-
-async function withBounds(overrides: Partial<Record<keyof typeof ARCHIVE_BOUNDS, number>>, body: () => Promise<void>): Promise<void> {
-  const original = { ...mutableBounds };
-  Object.assign(mutableBounds, overrides);
-  try {
-    await body();
-  } finally {
-    Object.assign(mutableBounds, original);
-  }
-}
-
 describe('extractReleaseArchive with a ZIP', () => {
   let workspace: string;
   let target: string;
@@ -161,22 +142,24 @@ describe('extractReleaseArchive with a ZIP', () => {
     await expect(readdir(target)).resolves.toEqual([]);
   });
 
-  /**
-   * Each entry is individually unremarkable - exactly a megabyte, so the ratio rule does not even
-   * apply to it - and it is only the sum that is refused.
-   */
-  it('refuses an archive whose entries add up past the total bound', async () => {
-    const declaredSize = 1024 * 1024;
-    const count = Math.floor(ARCHIVE_BOUNDS.maxTotalBytes / declaredSize) + 8;
-    const entries = Array.from({ length: count }, (_, index) => ({ name: `part-${index}.epub`, contents: Buffer.from('x'), declaredSize }));
-
-    await expect(extract(entries)).rejects.toThrow(/more than BookOrbit will extract/);
+  it('checks the expansion ratio of the whole ZIP even for individually small entries', async () => {
+    const entries = ['first', 'second'].map((name) => ({ name, contents: Buffer.alloc(1024 * 1024), deflate: true }));
+    await expect(extract(entries)).rejects.toThrow(/compressed far beyond/);
     await expect(readdir(target)).resolves.toEqual([]);
   });
 
-  it('refuses an entry larger on its own than the per-entry bound', async () => {
-    const declaredSize = ARCHIVE_BOUNDS.maxEntryBytes + 1;
-    await expect(extract([{ name: 'huge.epub', contents: Buffer.from('x'), declaredSize }])).rejects.toThrow(/larger than BookOrbit will extract/);
+  it('rejects two paths resolving to the same file before writing either one', async () => {
+    await expect(
+      extract([
+        { name: 'a/book.epub', contents: Buffer.from('first') },
+        { name: 'a/./book.epub', contents: Buffer.from('second') },
+      ]),
+    ).rejects.toThrow(/duplicate/);
+    await expect(readdir(target)).resolves.toEqual([]);
+  });
+
+  it.each([1, 20000])('rejects a streamed length that differs from its %i byte declaration', async (declaredSize) => {
+    await expect(extract([{ name: 'Dune.epub', contents: Buffer.alloc(16 * 1024), declaredSize, deflate: true }])).rejects.toThrow(/does not match/);
   });
 
   it('refuses an archive with more entries than the bound', async () => {
@@ -206,65 +189,17 @@ describe('extractReleaseArchive with a ZIP', () => {
     expect(info.isFile()).toBe(true);
   });
 
-  /**
-   * Scene ebook packaging is a zip holding a rar holding the book, so the budget has to span the
-   * passes: charging each archive its own ceiling would let a two-level release spend twice.
-   */
   describe('across nested extraction passes', () => {
-    it('spends one budget between passes rather than one each', async () => {
-      // Against the real ceiling this needed two thousand entries per pass to reach four
-      // gigabytes of declarations, which is four thousand files written for an assertion about
-      // arithmetic - slow enough to cross the default test deadline under load. The ceiling is
-      // lowered instead: what is proven is that the budget spans the passes, not its size.
-      await withBounds({ maxTotalBytes: 8 * 1024 * 1024 }, async () => {
-        const declaredSize = 1024 * 1024;
-        // Six megabytes of declarations fits under the ceiling; twelve, across both passes, does not.
-        const entries = Array.from({ length: 6 }, (_, index) => ({
-          name: `part-${index}.epub`,
-          contents: Buffer.from('x'),
-          declaredSize,
-        }));
-
-        const budget = createArchiveBudget();
-        const first = join(workspace, 'first.zip');
-        const second = join(workspace, 'second.zip');
-        await writeFile(first, buildZip(entries));
-        await writeFile(second, buildZip(entries));
-
-        // Each half fits on its own; together they do not.
-        await extractReleaseArchive(first, 'zip', join(target, 'a'), budget);
-        await expect(extractReleaseArchive(second, 'zip', join(target, 'b'), budget)).rejects.toThrow(/more than BookOrbit will extract/);
-      });
-    });
-
-    /**
-     * The counter that meters bytes as they land used to be declared inside the extraction, so a
-     * nested archive got a fresh one per pass and could spend the runtime ceiling once per level.
-     * Only the declared sizes were shared, and those are exactly what a hostile archive lies about.
-     */
-    it('spends one runtime budget between passes even when every size is understated', async () => {
-      await withBounds({ maxTotalBytes: 8 * 1024 }, async () => {
-        const contents = Buffer.alloc(6 * 1024, 'x');
-        const budget = createArchiveBudget();
-        const first = join(workspace, 'first.zip');
-        const second = join(workspace, 'second.zip');
-        // Each declares a kilobyte and streams six, so nothing is refused while planning.
-        await writeFile(first, buildZip([{ name: 'a.epub', contents, declaredSize: 1024 }]));
-        await writeFile(second, buildZip([{ name: 'b.epub', contents, declaredSize: 1024 }]));
-
-        await extractReleaseArchive(first, 'zip', join(target, 'a'), budget);
-        await expect(extractReleaseArchive(second, 'zip', join(target, 'b'), budget)).rejects.toThrow(/more than BookOrbit will extract/);
-      });
-    });
-
-    /** The per-entry ceiling was only ever applied to the claim, never to what actually arrived. */
-    it('aborts an entry that declares a kilobyte and then streams past the per-file ceiling', async () => {
-      await withBounds({ maxEntryBytes: 4 * 1024 }, async () => {
-        const archive = join(workspace, 'liar.zip');
-        await writeFile(archive, buildZip([{ name: 'Dune.epub', contents: Buffer.alloc(16 * 1024, 'x'), declaredSize: 1024 }]));
-
-        await expect(extractReleaseArchive(archive, 'zip', target)).rejects.toThrow(/larger than BookOrbit will extract/);
-      });
+    it('does not multiply the outer expansion allowance in a nested ZIP', async () => {
+      const first = join(workspace, 'first.zip');
+      const second = buildZip([{ name: 'book.epub', contents: Buffer.alloc(600 * 1024) }]);
+      await writeFile(first, buildZip([{ name: 'nested.zip', contents: second, deflate: true }]));
+      const budget = createArchiveBudget();
+      await extractReleaseArchive(first, 'zip', target, budget);
+      expect(budget).toMatchObject({ writtenBytes: second.length, declaredBytes: second.length });
+      const nested = join(target, 'nested.zip');
+      await expect(extractReleaseArchive(nested, 'zip', join(target, 'b'), budget)).rejects.toThrow(/compressed far beyond/);
+      await expect(extractReleaseArchive(nested, 'zip', join(target, 'b'))).resolves.toBeUndefined();
     });
 
     it('starts a fresh budget for an unrelated release', async () => {
@@ -277,157 +212,132 @@ describe('extractReleaseArchive with a ZIP', () => {
   });
 });
 
-const DIR_MODE = 0o040755;
-const FILE_MODE = 0o100644;
-
-/**
- * The 7z path expands into a filesystem that belongs to a single shared WASM instance, which is
- * what makes two extractions at once interesting: they are neighbours in one tree rather than
- * strangers in two.
- */
-class FakeVfs {
-  readonly files = new Map<string, Uint8Array>();
-  readonly dirs = new Set<string>();
-  readonly reads: string[] = [];
-  readonly made: string[] = [];
-
-  mkdir(path: string): void {
-    if (this.dirs.has(path)) throw new Error(`EEXIST: ${path}`);
-    this.dirs.add(path);
-    this.made.push(path);
-  }
-
-  open(): number {
-    return 1;
-  }
-
-  write(): number {
-    return 0;
-  }
-
-  close(): void {}
-
-  writeAt(path: string, contents: string): void {
-    for (const parent of parentsOf(path)) this.dirs.add(parent);
-    this.files.set(path, new TextEncoder().encode(contents));
-  }
-
-  readdir(path: string): string[] {
-    if (!this.dirs.has(path)) throw new Error(`ENOENT: ${path}`);
-    const names = new Set<string>();
-    for (const candidate of [...this.files.keys(), ...this.dirs]) {
-      if (!candidate.startsWith(`${path}/`)) continue;
-      names.add(candidate.slice(path.length + 1).split('/')[0]!);
-    }
-    return ['.', '..', ...names];
-  }
-
-  stat(path: string): { mode: number; size: number } {
-    const file = this.files.get(path);
-    if (file) return { mode: FILE_MODE, size: file.length };
-    if (this.dirs.has(path)) return { mode: DIR_MODE, size: 0 };
-    throw new Error(`ENOENT: ${path}`);
-  }
-
-  isDir(mode: number): boolean {
-    return mode === DIR_MODE;
-  }
-
-  readFile(path: string): Uint8Array {
-    const file = this.files.get(path);
-    if (!file) throw new Error(`ENOENT: ${path}`);
-    this.reads.push(path);
-    return file;
-  }
-
-  unlink(path: string): void {
-    if (!this.files.delete(path)) throw new Error(`EISDIR: ${path}`);
-  }
-
-  rmdir(path: string): void {
-    this.dirs.delete(path);
-  }
-}
-
-function parentsOf(path: string): string[] {
-  const segments = path.split('/').slice(1, -1);
-  return segments.map((_, index) => `/${segments.slice(0, index + 1).join('/')}`);
-}
-
-describe('extractReleaseArchive with a 7z', () => {
+describe('extractReleaseArchive with a file-backed RAR', () => {
   let workspace: string;
-  let vfs: FakeVfs;
 
   beforeEach(async () => {
-    workspace = await mkdtemp(join(tmpdir(), 'bookorbit-7z-'));
-    vfs = new FakeVfs();
+    workspace = await mkdtemp(join(tmpdir(), 'bookorbit-rar-'));
   });
 
   afterEach(async () => {
     await rm(workspace, { recursive: true, force: true });
-    vi.mocked(getSevenZip).mockReset();
+    vi.mocked(createExtractorFromFile).mockReset();
   });
 
-  /** `x` writes the payload wherever the caller asked for it, which is what the real one does. */
-  function mountSevenZip(payload: Record<string, string>): void {
-    const callMain = vi.fn((args: string[]) => {
-      const outDir = args.find((arg) => arg.startsWith('-o'))!.slice(2);
-      for (const [name, contents] of Object.entries(payload)) vfs.writeAt(`${outDir}/${name}`, contents);
-    });
-    vi.mocked(getSevenZip).mockResolvedValue({ FS: vfs, callMain } as never);
+  async function extractRarWithSizes(sizeBytes: number, actualBytes: number) {
+    const archive = join(workspace, 'release.rar');
+    const out = join(workspace, 'out');
+    const headers = ['first.m4b', 'second.m4b'].map((name) => ({ name, flags: {}, unpSize: sizeBytes, packSize: sizeBytes }));
+    // Sparse files exercise large on-disk sizes without allocating gigabytes in the test.
+    await writeFile(archive, '');
+    await truncate(archive, sizeBytes * headers.length);
+    vi.mocked(createExtractorFromFile).mockResolvedValue({
+      getFileList: () => ({ arcHeader: { flags: {} }, fileHeaders: headers }),
+      extract: () => ({
+        files: headers.map((fileHeader) => {
+          const file = join(out, fileHeader.name);
+          writeFileSync(file, '');
+          truncateSync(file, actualBytes);
+          return { fileHeader };
+        }),
+      }),
+    } as never);
+    const budget = createArchiveBudget();
+    await extractReleaseArchive(archive, 'rar', out, budget);
+    return budget;
   }
 
-  async function archiveAt(name: string): Promise<string> {
+  it('allows files over 2 GiB and releases over 4 GiB with a normal compression ratio', async () => {
+    const size = 2 * 1024 ** 3 + 1;
+    await expect(extractRarWithSizes(size, size)).resolves.toMatchObject({ writtenBytes: size * 2, declaredBytes: size * 2 });
+  });
+
+  it('compares extracted files with their declared lengths', async () => {
+    await expect(extractRarWithSizes(128, 127)).rejects.toThrow(/does not match/);
+  });
+});
+
+describe('extractReleaseArchive with a 7z', () => {
+  let workspace: string;
+
+  beforeEach(async () => {
+    workspace = await mkdtemp(join(tmpdir(), 'bookorbit-7z-'));
+  });
+
+  afterEach(async () => {
+    await rm(workspace, { recursive: true, force: true });
+  });
+
+  async function archiveAt(name: string, contents: string | Buffer, flags: string[] = []) {
+    const pack = await createSevenZip({ print: () => {}, printErr: () => {} });
+    pack.FS.mkdir('/books');
+    pack.FS.writeFile('/books/作品.epub', contents);
+    pack.FS.writeFile('/books/comment.txt', 'note');
+    pack.FS.writeFile('/books/empty', '');
+    if (flags.includes('-snl')) pack.FS.symlink('作品.epub', '/books/link');
+    pack.callMain(['a', '-t7z', ...flags, '/archive.7z', '/books']);
     const path = join(workspace, name);
-    await writeFile(path, Buffer.from('7z\xbc\xaf\x27\x1c'));
+    await writeFile(path, pack.FS.readFile('/archive.7z'));
     return path;
   }
 
-  it('writes what the archive held into the target folder', async () => {
-    mountSevenZip({ 'Dune.epub': 'book bytes', 'art/cover.jpg': 'image bytes' });
-
-    await extractReleaseArchive(await archiveAt('release.7z'), '7z', join(workspace, 'out'));
-
-    expect(await readFile(join(workspace, 'out', 'Dune.epub'), 'utf8')).toBe('book bytes');
-    expect(await readFile(join(workspace, 'out', 'art', 'cover.jpg'), 'utf8')).toBe('image bytes');
-  });
-
-  /**
-   * The working directory used to be named from the clock, so two extractions starting in the same
-   * millisecond took the same path: one failed to create it and the other's `finally` deleted the
-   * tree the survivor was still reading.
-   */
-  it('gives two concurrent extractions separate trees', async () => {
-    mountSevenZip({});
-    const callMain = vi.fn((args: string[]) => {
-      const outDir = args.find((arg) => arg.startsWith('-o'))!.slice(2);
-      vfs.writeAt(`${outDir}/book.epub`, outDir);
-    });
-    vi.mocked(getSevenZip).mockResolvedValue({ FS: vfs, callMain } as never);
-
-    const [first, second] = [join(workspace, 'a'), join(workspace, 'b')];
+  it('streams solid files, zero-length entries and Unicode paths through separate instances', async () => {
+    const [first, second] = await Promise.all([archiveAt('a.7z', 'first'), archiveAt('b.7z', 'second')]);
+    const budgets = [createArchiveBudget(), createArchiveBudget()];
     await Promise.all([
-      extractReleaseArchive(await archiveAt('first.7z'), '7z', first),
-      extractReleaseArchive(await archiveAt('second.7z'), '7z', second),
+      extractReleaseArchive(first, '7z', join(workspace, 'a'), budgets[0]),
+      extractReleaseArchive(second, '7z', join(workspace, 'b'), budgets[1]),
     ]);
-
-    const landed = await Promise.all([readFile(join(first, 'book.epub'), 'utf8'), readFile(join(second, 'book.epub'), 'utf8')]);
-    expect(landed[0]).not.toBe(landed[1]);
-    expect(new Set(vfs.made).size).toBe(vfs.made.length);
+    expect(await readFile(join(workspace, 'a/books/作品.epub'), 'utf8')).toBe('first');
+    expect(await readFile(join(workspace, 'b/books/作品.epub'), 'utf8')).toBe('second');
+    expect(await readFile(join(workspace, 'a/books/empty'), 'utf8')).toBe('');
+    expect(await readFile(join(workspace, 'b/books/comment.txt'), 'utf8')).toBe('note');
+    expect(budgets[0]).toMatchObject({ declaredBytes: 9, writtenBytes: 9 });
+    expect(budgets[1]).toMatchObject({ declaredBytes: 10, writtenBytes: 10 });
   });
 
-  /**
-   * Sizes come from the expanded tree's own metadata, so a release past a bound is refused while
-   * its bytes are still only in the WASM heap rather than also copied into ours.
-   */
-  it('refuses an oversized expansion before reading a single entry', async () => {
-    await withBounds({ maxTotalBytes: 8 }, async () => {
-      mountSevenZip({ 'Dune.epub': 'far more than eight bytes' });
+  it('rejects high expansion before creating any output file', async () => {
+    const path = await archiveAt('bomb.7z', Buffer.alloc(2 * 1024 * 1024));
+    const out = join(workspace, 'out');
+    await expect(extractReleaseArchive(path, '7z', out)).rejects.toThrow(/compressed far beyond/);
+    expect(await readdir(out)).toEqual([]);
+  });
 
-      await expect(extractReleaseArchive(await archiveAt('release.7z'), '7z', join(workspace, 'out'))).rejects.toThrow(
-        /more than BookOrbit will extract/,
-      );
-      expect(vfs.reads).toHaveLength(0);
-    });
+  it('rejects links in the archive itself', async () => {
+    const path = await archiveAt('link.7z', 'book', ['-snl']);
+    const out = join(workspace, 'out');
+    await expect(extractReleaseArchive(path, '7z', out)).rejects.toThrow(/contains a link/);
+    expect(await readdir(out)).toEqual([]);
+  });
+
+  it('does not follow links in the staging path or overwrite existing files', async () => {
+    const path = await archiveAt('normal.7z', 'book');
+    const out = join(workspace, 'out');
+    const outside = join(workspace, 'outside');
+    await mkdir(out);
+    await mkdir(outside);
+    await symlink(outside, join(out, 'books'), 'dir');
+    await expect(extractReleaseArchive(path, '7z', out)).rejects.toThrow(/safe directory/);
+    expect(await readdir(outside)).toEqual([]);
+    const previous = join(workspace, 'previous');
+    await mkdir(join(previous, 'books'), { recursive: true });
+    await writeFile(join(previous, 'books/作品.epub'), 'keep');
+    await expect(extractReleaseArchive(path, '7z', previous)).rejects.toThrow(ReleaseArchiveError);
+    expect(await readFile(join(previous, 'books/作品.epub'), 'utf8')).toBe('keep');
+  });
+
+  it('refuses encrypted contents before opening any output files', async () => {
+    const path = await archiveAt('protected.7z', 'book', ['-psecret']);
+    const out = join(workspace, 'out');
+    await expect(extractReleaseArchive(path, '7z', out)).rejects.toThrow(/password protected/);
+    expect(await readdir(out)).toEqual([]);
+  });
+
+  it('rejects damaged payloads even when the 7z directory remains readable', async () => {
+    const path = await archiveAt('damaged.7z', 'book', ['-mx=0']);
+    const bytes = await readFile(path);
+    bytes[32] ^= 1;
+    await writeFile(path, bytes);
+    await expect(extractReleaseArchive(path, '7z', join(workspace, 'out'))).rejects.toThrow(ReleaseArchiveError);
   });
 });

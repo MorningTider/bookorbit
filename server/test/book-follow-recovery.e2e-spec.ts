@@ -51,10 +51,9 @@ test('recovers a scheduled HTTP 445, appends 502 to 505 once and retires only th
   await ctx.db.insert(bookImportIdentities).values({ bookId, provider: 'fanqie', providerBookId: sourceBookId });
   const worker = ctx.app.get(BookFollowWorker);
   vi.spyOn(ctx.app.get(DownloadSourcePolicy), 'enabled').mockResolvedValue(true);
-  const download = vi.spyOn(ctx.app.get(TomatoRuntimeService), 'download').mockImplementation(async () => ({
-    title: fresh.title,
-    content: await readFile(incoming),
-  }));
+  const withDownload = vi
+    .spyOn(ctx.app.get(TomatoRuntimeService), 'withDownload')
+    .mockImplementation((_id, _signal, _progress, useFile) => useFile(incoming, fresh.title));
   const page = {
     bookId: sourceBookId,
     bookName: fresh.title,
@@ -123,7 +122,7 @@ test('recovers a scheduled HTTP 445, appends 502 to 505 once and retires only th
   expect(retryIn).toBeGreaterThan(14 * 60000);
   expect(retryIn).toBeLessThan(16 * 60000);
   expect(await hash()).toBe(baselineSha256);
-  expect(download).not.toHaveBeenCalled();
+  expect(withDownload).not.toHaveBeenCalled();
   const failure = { id: `book-follow:${failed.job!.id}`, status: 'failed', reason: 'fanqie-catalog-http', extra: { httpStatus: 445 } };
   const alert = await jobs('failed');
   expect(alert).toMatchObject({ counts: { failed: 1 }, items: [failure] });
@@ -147,7 +146,7 @@ test('recovers a scheduled HTTP 445, appends 502 to 505 once and retires only th
   expect(mapped.slice(0, 502)).toEqual(chapters);
 
   await run(recovered.job!.id, 'completed');
-  expect(download).toHaveBeenCalledTimes(1);
+  expect(withDownload).toHaveBeenCalledTimes(1);
   expect(await hash()).toBe(updated);
   expect((await jobs('failed')).items).toEqual([]);
   expect((await jobs('history')).items.filter((job) => job.status === 'failed')).toMatchObject([failure]);

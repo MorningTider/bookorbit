@@ -54,9 +54,9 @@ test(
     vi.spyOn(ctx.app.get(DownloadSourcePolicy), 'enabled').mockResolvedValue(true);
     const fetch = vi.spyOn(ctx.app.get(FanqieFollowCatalog), 'fetch').mockResolvedValue(original);
     const incoming = join(ctx.fixture.booksPath, 'reference.epub');
-    const download = vi
-      .spyOn(ctx.app.get(TomatoRuntimeService), 'download')
-      .mockImplementation(async () => ({ title: original.title, content: await readFile(incoming) }));
+    const withDownload = vi
+      .spyOn(ctx.app.get(TomatoRuntimeService), 'withDownload')
+      .mockImplementation((_id, _signal, _progress, useFile) => useFile(incoming, original.title));
     async function settings(token: string, autoEnabled: boolean) {
       const result = await ctx.app.inject({
         method: 'PUT',
@@ -95,7 +95,7 @@ test(
       .where(eq(bookFollows.id, interrupted.id));
     await worker.schedule();
     expect(await settle(primary.accessToken, 'completed')).toMatchObject({ chapterCount: 1, autoEnabled: true, activateAfterCheck: false });
-    expect(download).not.toHaveBeenCalled();
+    expect(withDownload).not.toHaveBeenCalled();
     await settings(primary.accessToken, false);
     const center = '/api/v1/book-follows';
     const getCenter = (token: string, path = '') => ctx.app.inject({ method: 'GET', url: center + path, headers: authHeader(token) });
@@ -144,7 +144,7 @@ test(
     const pending = await settle(primary.accessToken, 'failed');
     expect(pending).toMatchObject({ sourceStatus: 'ongoing', autoEnabled: true, chapterCount: 1 });
     expect(pending.nextCheckAt).toBeTruthy();
-    expect(download).not.toHaveBeenCalled();
+    expect(withDownload).not.toHaveBeenCalled();
     const final = catalog(3, true);
     await writeBook(incoming, final);
     fetch.mockResolvedValue(final);
@@ -187,7 +187,7 @@ test(
     await settings(editor.accessToken, true);
     await worker.schedule();
     expect(await settle(editor.accessToken, 'completed')).toMatchObject({ chapterCount: 3, autoEnabled: false, reviewReason: null });
-    expect(download).toHaveBeenCalledTimes(1);
+    expect(withDownload).toHaveBeenCalledTimes(1);
     expect(await hash()).toBe(applied);
     expect(await locateBookByAbsolutePath(ctx, path)).toMatchObject({ bookId, bookFileId: fileId });
     const mapped = await establishFollowBaseline(path, final);
@@ -204,6 +204,6 @@ test(
     await batch(another.accessToken, 'check');
     expect(await settle(another.accessToken, 'needs-you')).toMatchObject({ chapterCount: 0, autoEnabled: false });
     expect(await hash()).toBe(applied);
-    expect(download).toHaveBeenCalledTimes(1);
+    expect(withDownload).toHaveBeenCalledTimes(1);
   },
 );

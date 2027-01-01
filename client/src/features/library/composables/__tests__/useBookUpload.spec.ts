@@ -1,7 +1,6 @@
 import { api } from '@/lib/api'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionUploadOptions } from '@/lib/upload-session'
-import { ref } from 'vue'
 import { useBookUpload, SUPPORTED_FORMATS_ACCEPT } from '../useBookUpload'
 
 const sessionMocks = vi.hoisted(() => ({
@@ -19,7 +18,6 @@ vi.mock('@/lib/upload-session', async (importOriginal) => ({
   uploadWithSession: sessionMocks.uploadWithSession,
   cancelUploadSession: sessionMocks.cancelUploadSession,
 }))
-vi.mock('@/features/settings/composables/useAppInfo', () => ({ useAppInfo: () => ({ maxUploadSizeMb: ref(500) }) }))
 
 describe('library DjVu upload', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -130,7 +128,9 @@ describe('library upload of a large file', () => {
       return { ok: true, session: { bookId: 41, bookDockFileId: null } }
     })
     const upload = useBookUpload()
-    upload.addFiles([new File(['a'], 'big.m4b')])
+    const file = new File(['a'], 'big.m4b')
+    Object.defineProperty(file, 'size', { value: 8 * 1024 ** 3 })
+    upload.addFiles([file])
 
     await upload.startUpload(3, 9)
 

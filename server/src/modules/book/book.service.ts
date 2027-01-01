@@ -245,7 +245,6 @@ const BULK_METADATA_LOCK_FIELD_BY_FIELD: Record<BulkMetadataField, BookMetadataL
 const EXPORT_LIMITS = {
   MAX_BOOKS: 250,
   MAX_FILES: 2000,
-  MAX_PROJECTED_BYTES: 8 * 1024 * 1024 * 1024,
   MAX_CONCURRENT_PER_USER: 2,
 } as const;
 
@@ -3954,9 +3953,6 @@ export class BookService {
       for (const file of orderedFiles) {
         const sizeBytes = await this.resolveExportFileSize(file);
         projectedBytes += sizeBytes;
-        if (projectedBytes > EXPORT_LIMITS.MAX_PROJECTED_BYTES) {
-          throw new BadRequestException(`Export exceeds projected size limit of ${EXPORT_LIMITS.MAX_PROJECTED_BYTES} bytes.`);
-        }
 
         const tokens = this.buildDownloadPatternTokens(file.absolutePath, file.format, file.mediaOverlayAvailable, metadataByBookId.get(file.bookId));
         const resolvedPath = resolveUploadPath(pattern || DEFAULT_DOWNLOAD_PATTERN, tokens, tokens.extension);

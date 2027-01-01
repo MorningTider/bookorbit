@@ -1,5 +1,6 @@
 vi.mock('fs/promises', () => ({
   mkdir: vi.fn(),
+  stat: vi.fn(),
   writeFile: vi.fn(),
 }));
 
@@ -9,7 +10,7 @@ vi.mock('../metadata/lib/cover', () => ({
 }));
 
 import { Logger } from '@nestjs/common';
-import { mkdir, writeFile } from 'fs/promises';
+import { mkdir, stat, writeFile } from 'fs/promises';
 import type { ParsedBookData } from '../metadata/extractors/format-extractor.interface';
 import { generateThumbnail, imageExt } from '../metadata/lib/cover';
 import { BookDockMetadataService } from './book-dock-metadata.service';
@@ -84,10 +85,19 @@ function makeService() {
 describe('BookDockMetadataService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(stat).mockResolvedValue({ size: 1024 } as never);
     mockMkdir.mockResolvedValue(undefined);
     mockWriteFile.mockResolvedValue(undefined);
     mockGenerateThumbnail.mockResolvedValue(Buffer.from('thumbnail-bytes'));
     mockImageExt.mockReturnValue('jpg');
+  });
+
+  it('keeps a large book available without running a parser that reads it all into memory', async () => {
+    const { service, repo, extractionService } = makeService();
+    vi.mocked(stat).mockResolvedValue({ size: 12 * 1024 ** 3 } as never);
+    await service.extractAndSave(7, '/incoming/dune.mobi', 'mobi', '/book-dock/covers');
+    expect(extractionService.extractWithCoverFallback).not.toHaveBeenCalled();
+    expect(repo.update).toHaveBeenLastCalledWith(7, { status: 'ready' });
   });
 
   it('adapts the canonical extraction result without dropping supported metadata', async () => {

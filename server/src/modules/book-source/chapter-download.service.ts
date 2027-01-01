@@ -2,7 +2,7 @@ import type { BookSourceJobProgress } from '@bookorbit/types';
 import { randomUUID } from 'node:crypto';
 import { BadGatewayException, Inject, Injectable, Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { mkdtemp, open, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, open, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -16,10 +16,6 @@ import type { ChapterSourceAdapter } from './chapter-source';
 export class ChapterDownloadService {
   private readonly logger = new Logger(ChapterDownloadService.name);
   constructor(@Inject(bookSourceConfig.KEY) private readonly config: ConfigType<typeof bookSourceConfig>) {}
-
-  async download(adapter: ChapterSourceAdapter, bookId: string, signal: AbortSignal, onProgress?: (progress: BookSourceJobProgress) => void) {
-    return this.withDownload(adapter, bookId, signal, onProgress, async (file, title) => ({ title, content: await readFile(file) }));
-  }
 
   async withDownload<T>(
     adapter: ChapterSourceAdapter,
@@ -40,7 +36,6 @@ export class ChapterDownloadService {
       onProgress?.({ phase: 'downloading', title, completedChapters: 0, totalChapters: catalog.chapters.length });
       const path = join(root, 'source.txt');
       const output = await open(path, 'wx', 0o600);
-      let bytes = 0;
       const chapterMarker = `BOOKORBIT-${randomUUID()}:`;
       try {
         for (const [index, chapter] of catalog.chapters.entries()) {
@@ -49,8 +44,6 @@ export class ChapterDownloadService {
           const paragraphs = await adapter.chapter(bookId, chapter, deadline);
           if (!paragraphs.length || paragraphs.some((p) => !p.trim())) throw new BadGatewayException('章节为空，不保存不完整作品');
           const content = `${chapterMarker}${chapter.title.replace(/[\r\n]/g, ' ')}\n${paragraphs.map((p) => p.replace(/[\r\n]+/g, ' ')).join('\n')}\n`;
-          bytes += Buffer.byteLength(content);
-          if (bytes > 64 * 1024 * 1024) throw new BadGatewayException('章节正文超过64 MiB限制');
           await output.writeFile(content);
           onProgress?.({ phase: 'downloading', title, completedChapters: index + 1, totalChapters: catalog.chapters.length });
         }
@@ -69,7 +62,6 @@ export class ChapterDownloadService {
         signal: deadline,
       });
       const size = (await stat(epub)).size;
-      if (size > 64 * 1024 * 1024) throw new BadGatewayException('EPUB超过64 MiB限制');
       await assertSourceEpub(epub, { expectedChapters: catalog.chapters.length, signal: deadline });
       deadline.throwIfAborted();
       this.logger.log(

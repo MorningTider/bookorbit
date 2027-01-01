@@ -3,17 +3,14 @@ import { BadRequestException, Controller, HttpCode, HttpStatus, Param, ParseIntP
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import { BOOK_UPLOAD_MULTIPART_LIMITS } from '../../common/constants/upload.constants';
 import type { MultipartRequest } from '../../common/types/multipart-request';
 import type { RequestUser } from '../../common/types/request-user';
-import { AppSettingsService } from '../app-settings/app-settings.service';
 import { UploadService } from './upload.service';
 
 @Controller('libraries')
 export class UploadController {
-  constructor(
-    private readonly uploadService: UploadService,
-    private readonly appSettings: AppSettingsService,
-  ) {}
+  constructor(private readonly uploadService: UploadService) {}
 
   @Post(':id/upload')
   @HttpCode(HttpStatus.CREATED)
@@ -24,11 +21,7 @@ export class UploadController {
     @CurrentUser() user: RequestUser,
     @Req() req: MultipartRequest,
   ) {
-    // Override the global multipart fileSize limit for book uploads.
-    // Per-request options are deep-merged with plugin defaults (busboy config),
-    // so this fileSize takes precedence over the global 20 MB cover limit.
-    const limitMb = await this.appSettings.getMaxUploadSizeMb();
-    const data = await req.file({ limits: { fileSize: limitMb * 1024 * 1024 } });
+    const data = await req.file({ limits: BOOK_UPLOAD_MULTIPART_LIMITS });
     if (!data) throw new BadRequestException('No file provided');
 
     const folderId = this.parseFolderId(rawFolderId);

@@ -3,10 +3,11 @@ import { Interval } from '@nestjs/schedule';
 import { libraryFilePolicy } from '../../common/services/library-file-policy';
 import type { ConfigType } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { FollowChapter } from '@bookorbit/types';
+import type { BookSourceJobProgress, FollowChapter } from '@bookorbit/types';
+import { moveFile } from '../../common/utils/file-move.utils';
 import { fullFileSha256 } from '../../common/utils/full-file-sha256.utils';
 import { stageFollowBackup } from './book-follow-backup';
 import { storageConfig } from '../../config/config';
@@ -231,14 +232,11 @@ export class BookFollowWorker implements OnModuleDestroy {
           if (!identities.some((identity) => identity.sourceBookId === follow.sourceBookId))
             throw new ConflictException('原始来源身份缺失，不能按书名关联');
           await this.user(job.userId, job.bookId);
-          await mkdir(join(this.storage.appDataPath, 'follow-staging'), { recursive: true, mode: 0o700 });
-          directory = await mkdtemp(join(this.storage.appDataPath, 'follow-staging', `${job.id}-`));
-          await this.repository.progress(job.id, this.workerId, { phase: 'downloading', done: 0, total: catalog.chapters.length });
-          const reference = await this.tomato.download(follow.sourceBookId, signal);
-          signal.throwIfAborted();
-          await this.user(job.userId, job.bookId);
+          directory = await this.createStagingDirectory(job.id);
           referencePath = join(directory, 'reference.epub');
-          await writeFile(referencePath, reference.content, { mode: 0o600 });
+          await this.stageDownload(follow.sourceBookId, job.id, catalog.chapters.length, referencePath, signal);
+          await this.user(job.userId, job.bookId);
+          signal.throwIfAborted();
           baseline = await establishFollowBaselineFromReference(file.absolutePath, referencePath, catalog, true);
           aliasTitle = await followEpubTitle(file.absolutePath);
         }
@@ -294,15 +292,9 @@ export class BookFollowWorker implements OnModuleDestroy {
         comparison.added.filter((chapter) => chapter.webReaderLocked),
         signal,
       );
-      const parent = join(this.storage.appDataPath, 'follow-staging');
-      await mkdir(parent, { recursive: true, mode: 0o700 });
-      directory ??= await mkdtemp(join(parent, `${job.id}-`));
+      directory ??= await this.createStagingDirectory(job.id);
       const incoming = referencePath ?? join(directory, 'incoming.epub');
-      if (!referencePath) {
-        await this.repository.progress(job.id, this.workerId, { phase: 'downloading', done: 0, total: catalog.chapters.length });
-        const downloaded = await this.downloadWithProgress(follow.sourceBookId, job.id, catalog.chapters.length, signal);
-        await writeFile(incoming, downloaded.content, { mode: 0o600 });
-      }
+      if (!referencePath) await this.stageDownload(follow.sourceBookId, job.id, catalog.chapters.length, incoming, signal);
       await this.repository.progress(job.id, this.workerId, { phase: 'validating' });
       const output = join(directory, 'updated.epub');
       const fresh = await this.catalogs.fetch(follow.sourceBookId, signal);
@@ -403,30 +395,44 @@ export class BookFollowWorker implements OnModuleDestroy {
     return counts;
   }
 
-  private async downloadWithProgress(sourceBookId: string, jobId: number, total: number, signal: AbortSignal) {
+  private async createStagingDirectory(jobId: number) {
+    const parent = join(this.storage.appDataPath, 'follow-staging');
+    await mkdir(parent, { recursive: true, mode: 0o700 });
+    return mkdtemp(join(parent, `${jobId}-`));
+  }
+
+  private async stageDownload(sourceBookId: string, jobId: number, total: number, target: string, signal: AbortSignal) {
+    await this.repository.progress(jobId, this.workerId, { phase: 'downloading', done: 0, total });
+    signal.throwIfAborted();
     let pending: Promise<void> | null = null;
     let lastWriteAt = 0;
     let lastDone = -1;
+    const onProgress = (progress: BookSourceJobProgress) => {
+      const done = progress.completedChapters;
+      if (done === undefined || done === lastDone || pending || Date.now() - lastWriteAt < 2000) return;
+      lastWriteAt = Date.now();
+      lastDone = done;
+      pending = this.repository
+        .progress(jobId, this.workerId, { done, total: progress.totalChapters ?? total })
+        .catch((error: unknown) => {
+          this.logger.warn(
+            `[book_follow.progress] [fail] jobId=${jobId} durationMs=${Date.now() - lastWriteAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - progress write failed`,
+          );
+        })
+        .finally(() => {
+          pending = null;
+        });
+    };
     try {
-      return await this.tomato.download(sourceBookId, signal, (progress) => {
-        const done = progress.completedChapters;
-        if (done === undefined || done === lastDone || pending || Date.now() - lastWriteAt < 2000) return;
-        lastWriteAt = Date.now();
-        lastDone = done;
-        pending = this.repository
-          .progress(jobId, this.workerId, { done, total: progress.totalChapters ?? total })
-          .catch((error: unknown) => {
-            this.logger.warn(
-              `[book_follow.progress] [fail] jobId=${jobId} durationMs=${Date.now() - lastWriteAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - progress write failed`,
-            );
-          })
-          .finally(() => {
-            pending = null;
-          });
+      await this.tomato.withDownload(sourceBookId, signal, onProgress, async (file) => {
+        signal.throwIfAborted();
+        await moveFile(file, target, () => signal.throwIfAborted());
+        await chmod(target, 0o600);
       });
     } finally {
       await Promise.resolve(pending);
     }
+    signal.throwIfAborted();
   }
 
   async onModuleDestroy() {

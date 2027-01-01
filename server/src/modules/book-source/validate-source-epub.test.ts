@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ZipArchive } from 'archiver';
+import { epubExpansionBudget } from '../../common/utils/epub-validation';
 import { assertSourceEpub } from './validate-source-epub';
 
 async function epub(overrides: Record<string, string | null> = {}): Promise<Buffer> {
@@ -37,6 +38,16 @@ function divider(title: string, paragraph = `<p class="no-indent">${title}</p>`)
 }
 
 describe('downloaded EPUB validation', () => {
+  it('scales the expansion budget for media-heavy books, while refusing excessive expansion in a small book', async () => {
+    const mediaBytes = 9 * 1024 ** 3;
+    expect(epubExpansionBudget(mediaBytes)).toBeGreaterThan(mediaBytes);
+    const book = await epub({ 'OEBPS/media.jpg': 'image' });
+    const directoryEntry = book.lastIndexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    expect(directoryEntry).toBeGreaterThan(0);
+    book.writeUInt32LE(300 * 1024 ** 2, directoryEntry + 24);
+    await expect(assertSourceEpub(book)).rejects.toThrow('解压体积过大');
+  });
+
   it('accepts a complete reading order', async () => {
     await expect(assertSourceEpub(await epub())).resolves.toBeUndefined();
   });

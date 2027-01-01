@@ -8,7 +8,6 @@ import { api } from '@/lib/api'
 const version = ref('')
 const updateAvailable = ref<boolean | null>(null)
 const latestVersion = ref<string | null>(null)
-const maxUploadSizeMb = ref(500)
 /** What this server advertises; empty until loaded, and on servers older than the list. */
 const features = ref<readonly ServerFeature[]>([])
 /** Absent on servers without story guides. */
@@ -31,7 +30,6 @@ async function fetchAppInfo(): Promise<void> {
     version.value = data.version
     updateAvailable.value = data.updateAvailable
     latestVersion.value = data.latestVersion
-    maxUploadSizeMb.value = data.maxUploadSizeMb ?? 500
     features.value = Array.isArray(data.features) ? data.features : []
     storyGuides.value = data.storyGuides ?? null
     readAloud.value = data.readAloud ?? null
@@ -65,7 +63,6 @@ export function useAppInfo() {
     version,
     updateAvailable,
     latestVersion,
-    maxUploadSizeMb,
     features,
     storyGuides,
     readAloud,

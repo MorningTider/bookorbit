@@ -643,8 +643,7 @@ export class UploadService {
 
   /**
    * Records a file that is already in place inside the book folder: inserts the row, re-picks the
-   * primary file and queues the same follow-ups an upload gets. Shared by uploads and by files the
-   * server generates itself, which must not go through the upload size limit.
+   * primary file and queues the same follow-ups for uploads and server-generated files.
    */
   async registerBookFile(params: {
     bookId: number;

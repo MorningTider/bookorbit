@@ -51,7 +51,6 @@ function makeController() {
   const watcherService = { rescan: vi.fn() };
   const libraryDocks = { resolveUploadDock: vi.fn() };
   const appSettings = {
-    getMaxUploadSizeMb: vi.fn().mockResolvedValue(500),
     getBookDockSettings: vi.fn(),
     updateBookDockSettings: vi.fn(),
   };
@@ -150,6 +149,7 @@ describe('BookDockController', () => {
     service.getFile.mockResolvedValue({ id: 44, fileName: 'book.epub' });
 
     await expect(controller.upload(MOCK_USER, req)).resolves.toEqual({ id: 44, fileName: 'book.epub' });
+    expect(req.file).toHaveBeenCalledWith({ limits: { fileSize: Infinity } });
     expect(ingestService.ingestUpload).toHaveBeenCalledWith('book.epub', expect.any(Readable), MOCK_USER.id, undefined);
     expect(service.getFile).toHaveBeenCalledWith(44, MOCK_USER.id, false);
   });

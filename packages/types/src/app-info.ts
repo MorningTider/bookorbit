@@ -218,6 +218,7 @@ export interface AppInfoResponse {
   version: string;
   updateAvailable: boolean | null;
   latestVersion: string | null;
+  /** Legacy capability for older clients. New clients must not reject books by total size. */
   maxUploadSizeMb: number;
   /** Absent on servers older than the field itself, which a client treats as an empty list. */
   features?: ServerFeature[];

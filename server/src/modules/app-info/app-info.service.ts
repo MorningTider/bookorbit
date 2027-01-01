@@ -3,6 +3,7 @@ import { ConfigService, type ConfigType } from '@nestjs/config';
 
 import { SERVER_FEATURES, type AppInfoResponse } from '@bookorbit/types';
 
+import { LEGACY_UPLOAD_CAPACITY_BYTES } from '../../common/constants/upload.constants';
 import { readBoundedText } from '../../common/utils/bounded-response';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { readAloudConfig } from '../../config/config';
@@ -50,7 +51,6 @@ export class AppInfoService implements OnApplicationBootstrap {
     const enabled = await this.appSettingsService.isUpdateCheckEnabled();
     void this.checkForUpdate(version, enabled);
 
-    const maxUploadSizeMb = await this.appSettingsService.getMaxUploadSizeMb();
     const [instanceId, aiInfo] = await Promise.all([this.instanceId(), this.aiInfo()]);
 
     return {
@@ -58,7 +58,7 @@ export class AppInfoService implements OnApplicationBootstrap {
       version,
       updateAvailable: this.updateAvailable,
       latestVersion: this.latestVersion,
-      maxUploadSizeMb,
+      maxUploadSizeMb: Math.floor(LEGACY_UPLOAD_CAPACITY_BYTES / (1024 * 1024)),
       features: [...SERVER_FEATURES],
       ...aiInfo,
       readAloud: { workerConfigured: Boolean(this.readAloud.workerUrl && this.readAloud.workerToken) },

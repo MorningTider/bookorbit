@@ -1,6 +1,7 @@
 import { BadGatewayException } from '@nestjs/common';
 import * as unzipper from 'unzipper';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import { stat } from 'node:fs/promises';
 import { posix } from 'node:path';
 import { createHash } from 'node:crypto';
 import { load, type CheerioAPI } from 'cheerio';
@@ -14,8 +15,31 @@ interface ChapterChecks {
   signal?: AbortSignal;
 }
 
+// Allow already compressed media to grow with the book while bounding decompression of small archives.
+export function epubExpansionBudget(archiveBytes: number, baseBytes = 256 * 1024 * 1024): number {
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.max(baseBytes, archiveBytes * 8));
+}
+
+export async function* checkedEpubChunks(entry: unzipper.File, mismatch: () => Error) {
+  let remaining = entry.uncompressedSize;
+  const stream = entry.stream();
+  try {
+    for await (const chunk of stream) {
+      const data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
+      remaining -= data.length;
+      if (remaining < 0) throw mismatch();
+      yield data;
+    }
+    if (remaining !== 0) throw mismatch();
+  } finally {
+    stream.destroy();
+  }
+}
+
 export async function assertSourceEpub(bytes: Buffer | string, checks?: ChapterChecks): Promise<void> {
   try {
+    checks?.signal?.throwIfAborted();
+    const budget = epubExpansionBudget(typeof bytes === 'string' ? (await stat(bytes)).size : bytes.length);
     const zip = await (typeof bytes === 'string' ? unzipper.Open.file(bytes) : unzipper.Open.buffer(bytes));
     if (zip.files.length > 10000) throw new BadGatewayException('EPUB 文件数量过多');
     const paths = new Map<string, (typeof zip.files)[number]>();
@@ -26,25 +50,18 @@ export async function assertSourceEpub(bytes: Buffer | string, checks?: ChapterC
         throw new BadGatewayException('EPUB 路径无效或重复');
       paths.set(path, entry);
       expandedBytes += entry.uncompressedSize;
-      if (!Number.isSafeInteger(expandedBytes) || expandedBytes > 256 * 1024 * 1024) throw new BadGatewayException('EPUB 解压体积过大');
+      if (!Number.isSafeInteger(expandedBytes) || expandedBytes > budget) throw new BadGatewayException('EPUB 解压体积过大');
     }
     let actualBytes = 0;
     const read = async (path: string, limit = MAX_XML_BYTES): Promise<string> => {
       const entry = paths.get(path);
       if (!entry || entry.type !== 'File' || entry.uncompressedSize > limit) throw new BadGatewayException('EPUB 结构文件缺失或过大');
-      const stream = entry.stream();
       const chunks: Buffer[] = [];
-      let size = 0;
-      try {
-        for await (const chunk of stream) {
-          const data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
-          size += data.length;
-          actualBytes += data.length;
-          if (size > limit || actualBytes > 256 * 1024 * 1024) throw new BadGatewayException('EPUB 结构文件过大');
-          chunks.push(data);
-        }
-      } finally {
-        stream.destroy();
+      for await (const data of checkedEpubChunks(entry, () => new BadGatewayException('EPUB 结构文件与声明大小不符'))) {
+        checks?.signal?.throwIfAborted();
+        actualBytes += data.length;
+        if (actualBytes > budget) throw new BadGatewayException('EPUB 结构文件过大');
+        chunks.push(data);
       }
       return Buffer.concat(chunks).toString('utf8');
     };

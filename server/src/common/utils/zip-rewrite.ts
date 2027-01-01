@@ -1,6 +1,6 @@
 import { createWriteStream } from 'fs';
 import type { Readable } from 'stream';
-import { ZipArchive, type Archiver } from 'archiver';
+import { ZipArchive } from 'archiver';
 
 const ZLIB_COMPRESSION_LEVEL = 6;
 
@@ -8,6 +8,7 @@ export interface ZipRewriteEntry {
   name: string;
   source: Buffer | (() => Readable);
   store?: boolean;
+  date?: Date;
 }
 
 export interface ZipRewriteOptions {
@@ -37,23 +38,21 @@ export async function writeZipArchive(tmpPath: string, entries: Iterable<ZipRewr
   const closed = new Promise<void>((resolve) => output.once('close', resolve));
   archive.pipe(output);
 
+  let active: Readable | undefined;
   try {
-    for (const entry of entries) {
-      await Promise.race([appendEntry(archive, entry, fail), failure]);
+    for (const { source, ...metadata } of entries) {
+      const input = typeof source === 'function' ? source() : source;
+      active = Buffer.isBuffer(input) ? undefined : input;
+      active?.once('error', fail);
+      const appended = new Promise<void>((resolve) => archive.once('entry', () => resolve()));
+      archive.append(input, metadata);
+      await Promise.race([appended, failure]);
+      active = undefined;
     }
-    void archive.finalize();
-    await Promise.race([closed, failure]);
+    await Promise.race([Promise.all([archive.finalize(), closed]), failure]);
   } catch (error) {
+    active?.destroy();
     output.destroy();
     throw error;
   }
-}
-
-function appendEntry(archive: Archiver, entry: ZipRewriteEntry, fail: (error: Error) => void): Promise<void> {
-  return new Promise((resolve) => {
-    const source = typeof entry.source === 'function' ? entry.source() : entry.source;
-    if (!Buffer.isBuffer(source)) source.once('error', fail);
-    archive.once('entry', () => resolve());
-    archive.append(source, entry.store ? { name: entry.name, store: true } : { name: entry.name });
-  });
 }

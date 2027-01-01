@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, ValidateNested } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 
 export class UploadTargetDto {
   @IsIn(['library', 'existing_book', 'book_dock', 'book_request'])
@@ -39,6 +39,7 @@ export class CreateUploadSessionDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
   sizeBytes!: number;
 
   @IsString()

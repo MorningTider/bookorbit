@@ -1005,13 +1005,7 @@
         "achievementBackfillConfirm": "Kör prestation backfill för alla prestationer över alla användare? Detta kan ta ett tag.",
         "achievementBackfillComplete": "Prestation backfill slutförd: {count} utmärkelser beviljade",
         "backfillRunFailed": "Det gick inte att köra backfill",
-        "achievementBackfillFailed": "Misslyckades att köra prestation backfill: {error}",
-        "uploadsGroup": "Uppladdningar",
-        "maxUploadSize": "Maximal gräns för filstorlek",
-        "maxUploadSizeHint": "Konfigurera maxgränsen för filuppladdningar över systemet.",
-        "save": "Spara",
-        "uploadSizeInvalid": "Uppladdningsgränsen måste vara större än 0",
-        "uploadSizeUpdated": "Uppladdningsgränsen har uppdaterats"
+        "achievementBackfillFailed": "Misslyckades att köra prestation backfill: {error}"
       },
       "migration": {
         "title": "Migrering",
@@ -5175,7 +5169,7 @@
         "metadata-genre-blocklist": "Genrerna i listan rensas bort från källornas svar innan metadata skrivs. Då slipper du till exempel få Ljudbok som genre.",
         "metadata-reminders": "Välj vilka saknade fält som ska visas i bokpåminnelserna. Detta påverkar bara påminnelserna. Metadatapoängen beräknas som tidigare.",
         "file-naming": "Mönster för de mapp- och filnamn som BookOrbit använder när böcker byter namn på disken. Du kan förhandsgranska resultatet och se vad som händer om ett värde saknas.",
-        "maintenance": "Serverunderhåll: storleksgräns för uppladdningar, tidigare importer, nya rekommendationer, retroaktiva utmärkelser och sökning efter uppdateringar.",
+        "maintenance": "Granska tidigare importer, skapa nya rekommendationer, tilldela utmärkelser retroaktivt och sök efter uppdateringar.",
         "kobo": "Anslut Kobo-läsare, välj hur böcker, bokhyllor och läsförlopp ska synkroniseras och följ de senaste synkroniseringarna för varje enhet.",
         "koreader": "Synkronisera läsförlopp, läsaktivitet och markeringar med KOReader. Här hittar du synkroniseringsadressen och tillägget och kan hantera anslutna enheter.",
         "opds": "Aktivera OPDS-katalogen och skapa konton så att andra läsappar kan bläddra bland dina böcker och hämta dem.",
@@ -7700,7 +7694,7 @@
         "title": "Lägg till fil",
         "dropzone": {
           "title": "Släpp filer här eller klicka för att bläddra",
-          "hint": "epub, pdf, mobi, cbz, m4b och mer - upp till {size} MB vardera"
+          "hint": "epub, pdf, mobi, cbz, m4b och mer"
         },
         "addMore": "Lägg till fler filer",
         "fileCount": "{count, plural, =0 {inga filer} one {en fil} other {# filer}}",
@@ -10649,7 +10643,6 @@
       "reason": {
         "unsupported": "Filtypen stöds inte: .{extension}",
         "noExtension": "Filen saknar filändelse, så formatet är okänt",
-        "tooLarge": "Överskrider uppladdningsgränsen på {limit}",
         "tooLargeServer": "Överskrider serverns uppladdningsgräns",
         "tooLargeProxy": "Filen stoppades på grund av sin storlek innan den nådde BookOrbit, troligen av en omvänd proxy",
         "storageFull": "Serverns lagringsutrymme är slut",
@@ -13102,7 +13095,7 @@
       },
       "dropzone": {
         "title": "Släpp filer här eller klicka för att bläddra",
-        "hint": "{formats} - upp till {size} MB vardera"
+        "hint": "{formats}"
       },
       "dock": {
         "howToAdd": "Så läggs filerna till",

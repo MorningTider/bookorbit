@@ -965,13 +965,7 @@
         "achievementBackfillConfirm": "¿Ejecutar el reabastecimiento de logros para todos los logros de todos los usuarios? Esto puede tardar un poco.",
         "achievementBackfillComplete": "Relleno de logros completado: {count} premios otorgados",
         "backfillRunFailed": "No se pudo ejecutar el reabastecimiento",
-        "achievementBackfillFailed": "No se pudo ejecutar el reabastecimiento de logros: {error}",
-        "uploadsGroup": "Subidas",
-        "maxUploadSize": "Límite de tamaño máximo de archivo de subida",
-        "maxUploadSizeHint": "Configura el límite de tamaño máximo para las subidas de archivos en todo el sistema.",
-        "save": "Guardar",
-        "uploadSizeInvalid": "El límite de tamaño de subida debe ser mayor que 0",
-        "uploadSizeUpdated": "Límite de tamaño de subida actualizado"
+        "achievementBackfillFailed": "No se pudo ejecutar el reabastecimiento de logros: {error}"
       },
       "migration": {
         "title": "Migración",
@@ -4480,7 +4474,7 @@
         "metadata-genre-blocklist": "Los valores de género que aparecen aquí se eliminan de los resultados del proveedor antes de que se escriban los metadatos, por lo que etiquetas como «Audiolibro» no aparecerán en tus libros.",
         "metadata-reminders": "Elige qué campos que faltan aparecen en los recordatorios de los libros. Esto solo afecta a los recordatorios, no a las puntuaciones de los metadatos.",
         "file-naming": "Patrones de nombres de carpetas y archivos que usa BookOrbit al renombrar los libros en el disco, con una vista previa del resultado y una explicación de lo que ocurre cuando falta un valor.",
-        "maintenance": "Tareas de mantenimiento del servidor: el límite de tamaño de las subidas, importaciones anteriores, recomendaciones de reconstrucción, actualización retroactiva de logros y comprobación de actualizaciones.",
+        "maintenance": "Revisa las importaciones anteriores, vuelve a generar recomendaciones, recalcula los logros y busca actualizaciones.",
         "kobo": "Conecta los lectores electrónicos Kobo, elige cómo se sincronizan los libros, las estanterías y el progreso de lectura, y consulta la actividad de sincronización reciente de cada dispositivo.",
         "koreader": "Sincroniza el progreso, la actividad de lectura y los fragmentos destacados con KOReader, obtén la URL de sincronización y el plugin, y administra los dispositivos que se conectan.",
         "opds": "Activa el catálogo OPDS y crea cuentas para que las aplicaciones de lectura de terceros puedan explorar y descargar tus libros.",
@@ -6827,7 +6821,7 @@
         "title": "Añadir archivo",
         "dropzone": {
           "title": "Suelta los archivos aquí o haz clic para explorar",
-          "hint": "epub, pdf, mobi, cbz, m4b y más: hasta {size} MB cada uno"
+          "hint": "epub, pdf, mobi, cbz, m4b y más"
         },
         "addMore": "Añadir más archivos",
         "fileCount": "{count, plural, =0 {sin archivos} one {un archivo} other {# archivos} many {# archivos}}",
@@ -9527,7 +9521,6 @@
       "reason": {
         "unsupported": "Tipo de archivo no soportado: .{extension}",
         "noExtension": "El archivo no tiene extensión, por lo que su formato es desconocido",
-        "tooLarge": "Más grande que el límite de subida {limit}",
         "tooLargeServer": "Más grande que el límite de subida del servidor",
         "tooLargeProxy": "Rechazado por ser demasiado grande antes de llegar a BookOrbit, probablemente por un proxy inverso",
         "storageFull": "El servidor está fuera de espacio de almacenamiento",
@@ -12698,7 +12691,7 @@
       },
       "dropzone": {
         "title": "Suelta los archivos aquí o haz clic para explorar",
-        "hint": "{formats} - hasta {size} MB cada uno"
+        "hint": "{formats}"
       }
     }
   },

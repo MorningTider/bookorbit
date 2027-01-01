@@ -913,13 +913,7 @@
         "achievementBackfillConfirm": "Prestatie-aanvulling uitvoeren voor alle prestaties van alle gebruikers? Dit kan even duren.",
         "achievementBackfillComplete": "Prestatie-aanvulling voltooid: {count} onderscheidingen toegekend",
         "backfillRunFailed": "Aanvulling uitvoeren mislukt",
-        "achievementBackfillFailed": "Prestatie-aanvulling uitvoeren mislukt: {error}",
-        "uploadsGroup": "Uploads",
-        "maxUploadSize": "Maximale bestandsgrootte voor uploads",
-        "maxUploadSizeHint": "Stel de maximale bestandsgrootte in voor uploads in het hele systeem.",
-        "save": "Opslaan",
-        "uploadSizeInvalid": "De maximale uploadgrootte moet groter zijn dan 0",
-        "uploadSizeUpdated": "Maximale uploadgrootte bijgewerkt"
+        "achievementBackfillFailed": "Prestatie-aanvulling uitvoeren mislukt: {error}"
       },
       "migration": {
         "title": "Migratie",
@@ -4319,7 +4313,7 @@
         "metadata-genre-blocklist": "De hier vermelde genre waarden worden van provider resultaten gehaald voordat metadata wordt geschreven, dus labels zoals Audiobook blijven buiten uw boeken.",
         "metadata-reminders": "Kies welke ontbrekende velden worden weergegeven in boekherinneringen. Dit wijzigt alleen de herinneringen, niet de metadata scores.",
         "file-naming": "Map en bestandsnaam patronen die worden gebruikt wanneer BookOrbit boeken op schijf hernoemt, met een voorbeeld van het resultaat en wat er gebeurt als een waarde ontbreekt.",
-        "maintenance": "Server huishouding: upload limiet, import uit het verleden, het opnieuw opbouwen van aanbevelingen, backfill prestaties en controleren op updates.",
+        "maintenance": "Bekijk eerdere imports, bouw aanbevelingen opnieuw op, bereken prestaties opnieuw en controleer op updates.",
         "kobo": "Verbind Kobo e-lezers, kies hoe boeken, planken en het lezen van de voortgang synchronisatie en volg de recente synchronisatie van elk apparaat.",
         "koreader": "Synchroniseer voortgang, lees activiteit en markeert met KOReader, verplaats de sync URL en plugin en beheer de apparaten die verbinden.",
         "opds": "Schakel de OPDS catalogus in en maak accounts aan zodat apps die door derden lezen uw boeken kunnen bladeren en downloaden.",
@@ -6394,7 +6388,7 @@
         "title": "Bestand toevoegen",
         "dropzone": {
           "title": "Sleep bestanden hierheen of klik om te bladeren",
-          "hint": "epub, pdf, mobi, cbz, m4b en meer - tot {size} MB per stuk"
+          "hint": "epub, pdf, mobi, cbz, m4b en meer"
         },
         "addMore": "Meer bestanden toevoegen",
         "fileCount": "{count, plural, =0 {geen bestanden} one {één bestand} other {# bestanden}}",
@@ -7943,7 +7937,6 @@
       "reason": {
         "unsupported": "Niet-ondersteund bestandstype: .{extension}",
         "noExtension": "Het bestand heeft geen extensie, dus de indeling is onbekend",
-        "tooLarge": "Groter dan de {limit} upload limiet",
         "tooLargeServer": "Groter dan de server upload limiet",
         "tooLargeProxy": "Geweigerd als te groot voordat het BookOrbit bereikte, waarschijnlijk door een reverse proxy",
         "storageFull": "De server heeft geen opslagruimte",
@@ -10769,7 +10762,7 @@
       },
       "dropzone": {
         "title": "Sleep bestanden hierheen of klik om te bladeren",
-        "hint": "{formats} - tot {size} MB per stuk"
+        "hint": "{formats}"
       }
     }
   },

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatDate as formatLocaleDate } from '@/i18n/formatters'
-import { Check, RefreshCw, Sparkles, ArrowUpFromLine, CheckCircle2, AlertCircle, Loader2, Bell, Award, Upload } from '@lucide/vue'
+import { Check, RefreshCw, Sparkles, ArrowUpFromLine, CheckCircle2, AlertCircle, Loader2, Bell, Award } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import SettingsPageHeader from './SettingsPageHeader.vue'
@@ -13,7 +13,6 @@ import MigrationModal from '@/features/migration/components/MigrationModal.vue'
 import { api } from '@/lib/api'
 import { getWorkflowState, type MigrationWorkflowState } from '@/features/migration/lib/migration-api'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
-import { useAppInfo } from './composables/useAppInfo'
 
 const { t } = useI18n()
 
@@ -32,9 +31,6 @@ const migrationLoading = ref(true)
 
 const updateCheckEnabled = ref(true)
 const updateCheckLoading = ref(false)
-const { maxUploadSizeMb } = useAppInfo()
-const localMaxUploadSizeMb = ref(500)
-const maxUploadSizeSaving = ref(false)
 const achievementBackfillRunning = ref(false)
 const achievementBackfillError = ref<string | null>(null)
 const achievementBackfillResult = ref<{
@@ -69,12 +65,6 @@ onMounted(async () => {
       const settings: { key: string; value: string }[] = await res.json()
       const row = settings.find((s) => s.key === 'update_check_enabled')
       if (row) updateCheckEnabled.value = row.value === 'true'
-      const uploadRow = settings.find((s) => s.key === 'max_upload_size_mb')
-      if (uploadRow) {
-        const val = parseInt(uploadRow.value, 10) || 500
-        maxUploadSizeMb.value = val
-        localMaxUploadSizeMb.value = val
-      }
     }
   } catch {
     // non-fatal
@@ -175,32 +165,6 @@ async function runAchievementBackfill() {
   }
 }
 
-async function saveMaxUploadSize() {
-  const val = localMaxUploadSizeMb.value
-  if (isNaN(val) || val <= 0) {
-    toast.error(t('settings.admin.maintenance.uploadSizeInvalid'))
-    return
-  }
-  maxUploadSizeSaving.value = true
-  try {
-    const res = await api('/api/v1/app-settings/max_upload_size_mb', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ value: String(val) }),
-    })
-    if (res.ok) {
-      maxUploadSizeMb.value = val
-      toast.success(t('settings.admin.maintenance.uploadSizeUpdated'))
-    } else {
-      toast.error(t('settings.admin.maintenance.updateSettingFailed'))
-    }
-  } catch {
-    toast.error(t('settings.admin.maintenance.updateSettingFailed'))
-  } finally {
-    maxUploadSizeSaving.value = false
-  }
-}
-
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return ''
   return formatLocaleDate(new Date(iso), {
@@ -231,52 +195,6 @@ function formatDate(iso: string | null | undefined): string {
   </div>
 
   <div class="space-y-6" :class="{ 'mt-5 md:mt-0': !props.embedded }">
-    <!-- Uploads -->
-    <div v-if="isSuperuser">
-      <p class="settings-group-label">
-        {{ t('settings.admin.maintenance.uploadsGroup') }}
-      </p>
-      <div class="settings-card">
-        <div class="settings-row">
-          <div class="flex items-start gap-3">
-            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-              <Upload :size="16" class="text-primary" />
-            </div>
-            <div class="min-w-0">
-              <p class="settings-label">
-                {{ t('settings.admin.maintenance.maxUploadSize') }}
-              </p>
-              <p class="settings-hint">
-                {{ t('settings.admin.maintenance.maxUploadSizeHint') }}
-              </p>
-            </div>
-          </div>
-          <div class="flex items-center gap-3">
-            <div class="flex items-center gap-2">
-              <input
-                type="number"
-                v-model.number="localMaxUploadSizeMb"
-                min="1"
-                max="10000"
-                class="w-24 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
-                :disabled="maxUploadSizeSaving"
-              />
-              <span class="text-sm text-muted-foreground">MB</span>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              :disabled="maxUploadSizeSaving || localMaxUploadSizeMb === maxUploadSizeMb"
-              @click="saveMaxUploadSize"
-              type="button"
-            >
-              {{ t('settings.admin.maintenance.save') }}
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- Booklore Import -->
     <div>
       <p class="settings-group-label">

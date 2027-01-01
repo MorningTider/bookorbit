@@ -51,8 +51,20 @@ describe('temporary TXT reading cache', () => {
     expect(updated).not.toBe(first);
     expect(convertTxtToEpub).toHaveBeenCalledTimes(2);
   });
-  it('rejects oversized source files without starting a conversion', async () => {
-    await truncate(source, 128 * 1024 * 1024 + 1);
+  it('allows a source and its generated projection to exceed the cache budget individually', async () => {
+    const size = 512 * 1024 ** 2;
+    await truncate(source, size);
+    vi.mocked(convertTxtToEpub).mockImplementationOnce(async (_file, out) => {
+      await writeFile(out, '');
+      await truncate(out, size);
+    });
+    const path = await service.prepare(7, 9, source);
+    expect((await stat(path)).size).toBe(size);
+    expect(await service.prepare(7, 9, source)).toBe(path);
+    expect(convertTxtToEpub).toHaveBeenCalledTimes(1);
+  });
+  it('rejects empty source files without starting a conversion', async () => {
+    await truncate(source, 0);
     await expect(service.prepare(7, 9, source)).rejects.toBeInstanceOf(BadRequestException);
     expect(convertTxtToEpub).not.toHaveBeenCalled();
   });

@@ -3,7 +3,6 @@ import { createReadStream, createWriteStream, type WriteStream } from 'fs';
 import { mkdir, open, rm, stat } from 'fs/promises';
 import { dirname, join } from 'path';
 import { tmpdir } from 'os';
-import { createInterface } from 'readline';
 import { finished, pipeline } from 'stream/promises';
 import { once } from 'events';
 import type { Transform } from 'node:stream';
@@ -11,7 +10,6 @@ import { ZipArchive } from 'archiver';
 import iconv from 'iconv-lite';
 import { BadRequestException } from '@nestjs/common';
 
-const MAX_TXT_CONVERSION_BYTES = 128 * 1024 * 1024;
 const MAX_CHAPTERS = 10000;
 
 type TxtEncoding = 'utf8' | 'gb18030' | 'utf16le' | 'utf16be';
@@ -137,6 +135,20 @@ async function finishSection(section: TxtSection): Promise<void> {
   await section.completion;
 }
 
+// Bound a single line while decoding, before a missing newline can accumulate the entire file.
+async function* decodedLines(input: Transform) {
+  let pending = '';
+  for await (const chunk of input.setEncoding('utf8')) {
+    const lines = (pending + chunk).split(/[\r\n]/);
+    pending = lines.pop()!;
+    if (pending.length > 1024 * 1024 || lines.some((line) => line.length > 1024 * 1024)) throw new BadRequestException('TXT单行超过1 MiB，请先分段');
+    for (const line of lines) {
+      if (line) yield line;
+    }
+  }
+  if (pending) yield pending;
+}
+
 async function parseSections(sourcePath: string, directory: string, title: string, options: TxtConversionOptions): Promise<TxtSection[]> {
   const { encoding, bomBytes } = await detectTxtEncoding(sourcePath, options.encoding, options.signal);
   if (encoding === 'utf8' && (options.encoding === 'utf8' || bomBytes === 3) && !(await isValidUtf8(sourcePath, options.signal)))
@@ -148,7 +160,6 @@ async function parseSections(sourcePath: string, directory: string, title: strin
   const input = createReadStream(sourcePath, { start: bomBytes, signal: options.signal });
   const decoded = input.pipe(iconv.decodeStream(encoding)) as Transform;
   input.on('error', (error) => decoded.destroy(error));
-  const lines = createInterface({ input: decoded, crlfDelay: Infinity });
 
   let hasText = false;
   let sectionCharacters = 0;
@@ -156,9 +167,8 @@ async function parseSections(sourcePath: string, directory: string, title: strin
   let headingTitle = title;
   const sectionLimit = options.maxSectionCharacters ?? Number.POSITIVE_INFINITY;
   try {
-    for await (const raw of lines) {
+    for await (const raw of decodedLines(decoded)) {
       options.signal?.throwIfAborted();
-      if (raw.length > 1024 * 1024) throw new BadRequestException('TXT单行超过1 MiB，请先分段');
       if (raw.includes('\0')) throw new BadRequestException('TXT编码不正确，请选择正确的编码');
       const line = raw.trim();
       if (!line) continue;
@@ -199,7 +209,6 @@ async function parseSections(sourcePath: string, directory: string, title: strin
     current.stream.destroy();
     throw error;
   } finally {
-    lines.close();
     input.destroy();
     decoded.destroy();
   }
@@ -243,8 +252,6 @@ export async function convertTxtToEpub(
   options.signal?.throwIfAborted();
   if (options.maxSectionCharacters !== undefined && (!Number.isSafeInteger(options.maxSectionCharacters) || options.maxSectionCharacters < 1024))
     throw new BadRequestException('Invalid reading section size');
-  const sourceStat = await stat(sourcePath);
-  if (sourceStat.size > MAX_TXT_CONVERSION_BYTES) throw new BadRequestException('TXT exceeds conversion limit of 128 MiB');
 
   const workDirectory = await import('fs/promises').then(({ mkdtemp }) => mkdtemp(join(tmpdir(), 'bookorbit-txt-epub-')));
   let destinationCreated = false;

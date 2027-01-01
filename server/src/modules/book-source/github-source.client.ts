@@ -10,7 +10,6 @@ import { boundedResponse, readBoundedText } from '../../common/utils/bounded-res
 
 type TreeItem = { path: string; type: string; mode: string; sha: string; size?: number };
 type Tree = { tree: TreeItem[]; truncated: boolean };
-export const GITHUB_FILE_LIMIT = 512 * 1024 * 1024;
 
 export function normalizeGithubRepository(input: GithubRepositoryInput): GithubRepositoryInput {
   const repository = input.repository
@@ -126,14 +125,7 @@ export class GithubSourceClient {
       `/repos/${file.repository}/contents/${path}?ref=${file.commitSha}`,
       signal,
     );
-    if (
-      info.type !== 'file' ||
-      info.path !== file.path ||
-      !Number.isSafeInteger(info.size) ||
-      info.size < 1 ||
-      info.size > GITHUB_FILE_LIMIT ||
-      !/^[a-f0-9]{40,64}$/.test(info.sha)
-    )
+    if (info.type !== 'file' || info.path !== file.path || !Number.isSafeInteger(info.size) || info.size < 1 || !/^[a-f0-9]{40,64}$/.test(info.sha))
       throw new BadGatewayException('Invalid GitHub file snapshot');
     return { sizeBytes: info.size, blobSha: info.sha };
   }
@@ -201,7 +193,7 @@ export class GithubSourceClient {
         throw new BadGatewayException('Invalid GitHub tree path');
       const format = extname(item.path).slice(1).toLowerCase();
       if (item.type !== 'blob' || !['100644', '100755'].includes(item.mode) || !repo.formats.includes(format as never)) return null;
-      if (!Number.isSafeInteger(item.size) || !item.size || item.size > GITHUB_FILE_LIMIT || !/^[a-f0-9]{40,64}$/.test(item.sha)) return null;
+      if (item.size === undefined || !Number.isSafeInteger(item.size) || item.size < 1 || !/^[a-f0-9]{40,64}$/.test(item.sha)) return null;
       const title = basename(item.path, extname(item.path))
         .replace(/^文硕阁[_ -]+/, '')
         .slice(0, 500);

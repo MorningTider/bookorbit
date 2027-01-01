@@ -52,8 +52,6 @@ export function stagedDirectFileName(fileName: string | null | undefined, format
   return stageable ? `${name}.${declared}` : name;
 }
 
-/** Generous enough for an unabridged audiobook, low enough that a runaway response is bounded. */
-const MAX_FILE_BYTES = 8 * 1024 * 1024 * 1024;
 const CONNECT_TIMEOUT_MS = 30_000;
 /**
  * A stalled body, as distinct from a slow one: how long a transfer may send nothing at all before
@@ -195,7 +193,6 @@ export class DirectDownloadService {
       .catch(() => 0);
     const validator = resumeValidator(download.directEtag, download.directLastModified);
     if (existingBytes > 0 && validator === null) return false;
-    if (existingBytes > MAX_FILE_BYTES) return false;
 
     await mkdir(directory, { recursive: true });
     this.start(download.id, download.clientKey, url, target, directory, existingBytes, validator, download.totalBytes, profile);
@@ -405,10 +402,6 @@ export class DirectDownloadService {
       throw error;
     }
     const totalBytes = responseMeta.totalBytes;
-    if (totalBytes !== null && totalBytes > MAX_FILE_BYTES) {
-      throw new Error(`That file is ${totalBytes} bytes, past the ${MAX_FILE_BYTES} byte limit`);
-    }
-
     if (responseMeta.alreadyComplete) {
       await response.body?.cancel().catch(() => {});
       this.progress.set(clientKey, {
@@ -471,8 +464,6 @@ export class DirectDownloadService {
       if (current) this.progress.set(clientKey, { ...current, downloadedBytes: bytes, totalBytes });
     };
 
-    // Counted as it streams rather than buffered: an audiobook is gigabytes, and the point of
-    // the cap is that we stop at it rather than discovering it after holding the whole file.
     const counted = async function* () {
       try {
         while (true) {
@@ -480,7 +471,7 @@ export class DirectDownloadService {
           if (done) return;
           downloaded += chunk.byteLength;
           lastChunkAt = Date.now();
-          if (downloaded > MAX_FILE_BYTES) throw new Error(`That file went past the ${MAX_FILE_BYTES} byte limit while downloading`);
+          if (totalBytes !== null && downloaded > totalBytes) throw new Error('That source sent more data than it declared');
           onProgress(downloaded);
           yield chunk;
         }

@@ -1,15 +1,14 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { PayloadTooLargeException, RequestTimeoutException } from '@nestjs/common';
-import { createReadStream, type WriteStream } from 'fs';
-import { copyFile, link, mkdir, mkdtemp, open, readFile, readdir, rename, rm, stat, symlink, unlink, writeFile } from 'fs/promises';
+import { createReadStream, createWriteStream, type WriteStream } from 'fs';
+import { copyFile, link, mkdir, mkdtemp, open, readFile, readdir, rename, rm, stat, symlink, unlink, utimes, writeFile } from 'fs/promises';
+import { tmpdir } from 'os';
 import { join } from 'path';
 import { PassThrough, Readable, Writable } from 'stream';
 import { randomUUID } from 'crypto';
 
-import { AppSettingsService } from '../app-settings/app-settings.service';
+import { storageConfig } from '../../config/config';
 import { UploadStorageService } from './upload-storage.service';
-
-const control = vi.hoisted(() => ({ tempDir: '' }));
 
 vi.mock('fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('fs/promises')>();
@@ -26,7 +25,7 @@ vi.mock('fs/promises', async (importOriginal) => {
 
 vi.mock('fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('fs')>();
-  return { ...actual, createReadStream: vi.fn(actual.createReadStream) };
+  return { ...actual, createReadStream: vi.fn(actual.createReadStream), createWriteStream: vi.fn(actual.createWriteStream) };
 });
 
 vi.mock('crypto', async (importOriginal) => {
@@ -34,40 +33,37 @@ vi.mock('crypto', async (importOriginal) => {
   return { ...actual, randomUUID: vi.fn(actual.randomUUID) };
 });
 
-vi.mock('os', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('os')>();
-  return { ...actual, tmpdir: () => control.tempDir };
-});
-
 const realFs = await vi.importActual<typeof import('fs/promises')>('fs/promises');
-const realOs = await vi.importActual<typeof import('os')>('os');
 const ioError = (code: string) => Object.assign(new Error(`Injected ${code}`), { code });
 
 describe('UploadStorageService', () => {
   let module: TestingModule;
+  let tempDir: string;
+  let stagingDirectory: string;
   let service: UploadStorageService;
   let source: string;
   let destination: string;
   let destinationDir: string;
   const payload = Buffer.from('Book upload content\n');
-  const settings = { getMaxUploadSizeMb: vi.fn().mockResolvedValue(500) };
 
   beforeEach(async () => {
     vi.resetAllMocks();
-    control.tempDir = await mkdtemp(join(realOs.tmpdir(), 'bookorbit-upload-test-'));
-    source = join(control.tempDir, 'source.epub');
-    destinationDir = join(control.tempDir, 'dock');
+    tempDir = await mkdtemp(join(tmpdir(), 'bookorbit-upload-test-'));
+    source = join(tempDir, 'source.epub');
+    stagingDirectory = join(tempDir, 'upload-staging');
+    destinationDir = join(tempDir, 'dock');
     destination = join(destinationDir, 'book.epub');
     await writeFile(source, payload);
     module = await Test.createTestingModule({
-      providers: [UploadStorageService, { provide: AppSettingsService, useValue: settings }],
+      providers: [UploadStorageService, { provide: storageConfig.KEY, useValue: { appDataPath: tempDir } }],
     }).compile();
+    await module.init();
     service = module.get(UploadStorageService);
   });
 
   afterEach(async () => {
     await module.close();
-    await rm(control.tempDir, { recursive: true, force: true });
+    await rm(tempDir, { recursive: true, force: true });
     vi.restoreAllMocks();
   });
 
@@ -135,15 +131,63 @@ describe('UploadStorageService', () => {
 
   it('streams multipart input to a temporary file and reports its actual size', async () => {
     const result = await service.streamToTemp(Readable.from(payload));
+    expect(result.tempPath).toContain(stagingDirectory);
     expect(result.sizeBytes).toBe(payload.length);
     expect(await readFile(result.tempPath)).toEqual(payload);
+  });
+
+  it('passes more than 4 GiB to a streaming sink without buffering the file', async () => {
+    const block = Buffer.alloc(1024 * 1024);
+    const sizeBytes = 4097 * block.length;
+    let written = 0;
+    const sink = new Writable({
+      write(bytes: Buffer, _encoding, done) {
+        written += bytes.length;
+        done();
+      },
+    });
+    vi.mocked(createWriteStream).mockReturnValueOnce(sink as WriteStream);
+    vi.mocked(stat).mockResolvedValueOnce({ size: sizeBytes } as never);
+    function* blocks() {
+      for (let index = 0; index < 4097; index++) yield block;
+    }
+    const result = await service.streamToTemp(Readable.from(blocks()));
+    expect(written).toBe(sizeBytes);
+    expect(result.sizeBytes).toBe(sizeBytes);
+  });
+
+  it('starts without a writable staging area and refuses to follow a redirected directory', async () => {
+    await service.cleanupAbandonedUploads();
+    await expect(readdir(stagingDirectory)).rejects.toMatchObject({ code: 'ENOENT' });
+    await symlink(tempDir, stagingDirectory);
+    await expect(service.streamToTemp(Readable.from(payload))).rejects.toThrow('Upload staging directory is unavailable');
+    expect((await readdir(tempDir)).filter((name) => name.endsWith('.tmp'))).toEqual([]);
+  });
+
+  it('cleans up expired scratch files while keeping recent uploads, unrelated files, and symlinks', async () => {
+    const expired = await service.streamToTemp(Readable.from(payload));
+    const recent = await service.streamToTemp(Readable.from(payload));
+    const other = join(stagingDirectory, 'other.tmp');
+    const symbolic = join(stagingDirectory, `bookorbit-upload-${randomUUID()}.tmp`);
+    await symlink(source, symbolic);
+    await writeFile(other, payload);
+    await utimes(expired.tempPath, 1, 1);
+    await utimes(other, 1, 1);
+    await service.cleanupAbandonedUploads();
+    await expect(stat(expired.tempPath)).rejects.toMatchObject({ code: 'ENOENT' });
+    for (const path of [other, recent.tempPath, symbolic]) expect(await readFile(path)).toEqual(payload);
+  });
+
+  it('enforces the remaining chunk budget across multiple writes', async () => {
+    const stream = Readable.from([payload, payload]);
+    await expect(service.streamToTemp(stream, payload.length + 1)).rejects.toBeInstanceOf(PayloadTooLargeException);
+    expect(await readdir(stagingDirectory)).toEqual([]);
   });
 
   it('rejects a truncated multipart stream and removes its temporary file', async () => {
     const input = Object.assign(Readable.from(payload), { truncated: true });
     await expect(service.streamToTemp(input)).rejects.toBeInstanceOf(PayloadTooLargeException);
-    expect(await readdir(control.tempDir)).toEqual(['source.epub']);
-    expect(settings.getMaxUploadSizeMb).toHaveBeenCalledOnce();
+    expect(await readdir(stagingDirectory)).toEqual([]);
   });
 
   it('preserves the stream error and removes the incomplete temporary upload', async () => {
@@ -155,7 +199,7 @@ describe('UploadStorageService', () => {
       })(),
     );
     await expect(service.streamToTemp(input)).rejects.toBe(failure);
-    expect(await readdir(control.tempDir)).toEqual(['source.epub']);
+    expect(await readdir(stagingDirectory)).toEqual([]);
   });
 
   it('gives up a source that sends nothing for the idle timeout and removes its temporary file', async () => {
@@ -163,7 +207,7 @@ describe('UploadStorageService', () => {
     input.write(payload);
 
     await expect(service.streamToTemp(input, undefined, { idleTimeoutMs: 20 })).rejects.toBeInstanceOf(RequestTimeoutException);
-    expect(await readdir(control.tempDir)).toEqual(['source.epub']);
+    expect(await readdir(stagingDirectory)).toEqual([]);
   });
 
   it('keeps reading a source that keeps sending, however long it takes in all', async () => {
@@ -371,7 +415,7 @@ describe('UploadStorageService', () => {
   });
 
   it('handles concurrent cross-device moves using distinct staging files', async () => {
-    const otherSource = join(control.tempDir, 'other.epub');
+    const otherSource = join(tempDir, 'other.epub');
     const otherDestination = join(destinationDir, 'other.epub');
     await writeFile(otherSource, 'another book');
     vi.mocked(rename).mockImplementation(async (from, to) => {

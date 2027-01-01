@@ -3,11 +3,9 @@ import { api, getValidToken } from '@/lib/api'
 import { cancelUploadSession, needsUploadSession, uploadWithSession, type UploadFailure } from '@/lib/upload-session'
 import { createUuid } from '@/lib/uuid'
 import { UPLOAD_SUPPORTED_FORMATS, type BookDockFile, type UploadResult, type ImportReviewResponse, type UploadTarget } from '@bookorbit/types'
-import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 
 export const SUPPORTED_FORMATS: readonly string[] = UPLOAD_SUPPORTED_FORMATS
 export const SUPPORTED_FORMATS_ACCEPT = SUPPORTED_FORMATS.map((f) => `.${f}`).join(',')
-export const MAX_UPLOAD_BYTES = 500 * 1024 * 1024 // 500 MB
 
 export type FileUploadStatus = 'pending' | 'uploading' | 'done' | 'error' | 'review'
 
@@ -40,11 +38,6 @@ function validateFile(file: File): string | null {
   const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
   if (!SUPPORTED_FORMATS.includes(ext)) {
     return `Unsupported type .${ext}. Allowed: ${SUPPORTED_FORMATS.join(', ')}`
-  }
-  const { maxUploadSizeMb } = useAppInfo()
-  const limitBytes = maxUploadSizeMb.value * 1024 * 1024
-  if (file.size > limitBytes) {
-    return `File exceeds the ${maxUploadSizeMb.value} MB limit`
   }
   return null
 }

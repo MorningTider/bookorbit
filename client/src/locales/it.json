@@ -1012,13 +1012,7 @@
         "achievementBackfillConfirm": "Eseguire il recupero retroattivo per tutti i traguardi e per tutti gli utenti? L'operazione potrebbe richiedere un po' di tempo.",
         "achievementBackfillComplete": "Ricalcolo traguardi completato: assegnati {count} riconoscimenti",
         "backfillRunFailed": "Impossibile eseguire il recupero",
-        "achievementBackfillFailed": "Impossibile eseguire il ricalcolo dei traguardi: {error}",
-        "uploadsGroup": "Caricamenti",
-        "maxUploadSize": "Limite massimo della dimensione del file da caricare",
-        "maxUploadSizeHint": "Configura il limite di dimensione massima per i caricamenti di file nel sistema.",
-        "save": "Salva",
-        "uploadSizeInvalid": "Il limite della dimensione di caricamento deve essere maggiore di 0",
-        "uploadSizeUpdated": "Limite dimensione caricamento aggiornato"
+        "achievementBackfillFailed": "Impossibile eseguire il ricalcolo dei traguardi: {error}"
       },
       "migration": {
         "title": "Migrazione",
@@ -5220,7 +5214,7 @@
         "metadata-genre-blocklist": "I valori di genere elencati qui sono cancellati dai risultati del provider prima che i metadati siano scritti, quindi le etichette come Audiolook rimangono fuori dai libri.",
         "metadata-reminders": "Scegli quali campi mancanti vengono visualizzati nei promemoria dei libri. Questo cambia solo i promemoria, non i punteggi dei metadati.",
         "file-naming": "Modelli di cartella e nome file usati quando BookOrbit rinomina i libri sul disco, con un'anteprima del risultato e cosa succede quando manca un valore.",
-        "maintenance": "Server housekeeping: il limite di dimensione di upload, le importazioni passate, le raccomandazioni di ricostruzione, i risultati di backfill e il controllo di aggiornamenti.",
+        "maintenance": "Controlla le importazioni precedenti, rigenera i consigli, ricalcola i traguardi e cerca aggiornamenti.",
         "kobo": "Collega Kobo e-reader, scegli come libri, scaffali e lettura sincronizzazione dei progressi e segui la recente attività di sincronizzazione di ogni dispositivo.",
         "koreader": "Sincronizza i progressi, le attività di lettura e le evidenziazioni con KOReader, ottieni l'URL e il plugin di sincronizzazione e gestisci i dispositivi che si collegano.",
         "opds": "Attiva il catalogo OPDS e crea account in modo che le app di lettura di terze parti possano navigare e scaricare i libri.",
@@ -8053,7 +8047,7 @@
         "title": "Aggiungi file",
         "dropzone": {
           "title": "Trascina i file qui o fai clic per sfogliare",
-          "hint": "epub, pdf, mobi, cbz, m4b e altro - fino a {size} MB ciascuno"
+          "hint": "epub, pdf, mobi, cbz, m4b e altro"
         },
         "addMore": "Aggiungi più file",
         "fileCount": "{count, plural, =0 {nessun file} one {un file} other {# file} many {# file}}",
@@ -10966,7 +10960,6 @@
       "reason": {
         "unsupported": "Tipo di file non supportato: .{extension}",
         "noExtension": "Il file non ha estensione, quindi il suo formato è sconosciuto",
-        "tooLarge": "Più grande del limite di caricamento {limit}",
         "tooLargeServer": "Più grande del limite di caricamento del server",
         "tooLargeProxy": "Respinto come troppo grande prima di raggiungere BookOrbit, probabilmente con un proxy inverso",
         "storageFull": "Il server è fuori dallo spazio di archiviazione",
@@ -14402,7 +14395,7 @@
       },
       "dropzone": {
         "title": "Trascina i file qui o fai clic per sfogliare",
-        "hint": "{formats} - fino a {size} MB ciascuno"
+        "hint": "{formats}"
       }
     }
   },

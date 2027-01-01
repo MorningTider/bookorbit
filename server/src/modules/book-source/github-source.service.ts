@@ -11,7 +11,7 @@ import type { ReadableStream } from 'node:stream/web';
 import { bookSourceConfig, storageConfig } from '../../config/config';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { UploadValidatorService } from '../upload/upload-validator.service';
-import { GithubSourceClient, normalizeGithubRepository, GITHUB_FILE_LIMIT } from './github-source.client';
+import { GithubSourceClient, normalizeGithubRepository } from './github-source.client';
 import { GithubSourceRepository } from './github-source.repository';
 import { DownloadIdleDeadline } from './download-idle-deadline';
 import { assertSourceEpub } from './validate-source-epub';
@@ -166,8 +166,7 @@ export class GithubSourceService implements OnModuleDestroy {
     useFile: (path: string) => Promise<T>,
   ): Promise<T> {
     await this.repository.assertCurrent(file);
-    if (!Number.isSafeInteger(file.sizeBytes) || file.sizeBytes < 1 || file.sizeBytes > GITHUB_FILE_LIMIT)
-      throw new BadRequestException('GitHub ebook size is invalid');
+    if (!Number.isSafeInteger(file.sizeBytes) || file.sizeBytes < 1) throw new BadRequestException('GitHub ebook size is invalid');
     const startedAt = Date.now();
     this.logger.log(`[github_source.download] [start] repositoryId=${file.repositoryId} bytes=${file.sizeBytes} - download started`);
     const parent = join(this.storage.appDataPath, 'github-source-downloads');

@@ -1,4 +1,4 @@
-import { boolean, index, integer, jsonb, pgTable, serial, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, integer, jsonb, pgTable, serial, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import type { GithubBookFormat } from '@bookorbit/types';
 
 export const githubBookRepositories = pgTable(
@@ -34,7 +34,7 @@ export const githubBookEntries = pgTable(
     commitSha: varchar('commit_sha', { length: 64 }).notNull(),
     blobSha: varchar('blob_sha', { length: 64 }),
     format: varchar('format', { length: 8 }).$type<GithubBookFormat>().notNull(),
-    sizeBytes: integer('size_bytes'),
+    sizeBytes: bigint('size_bytes', { mode: 'number' }),
     title: text('title').notNull(),
   },
   (t) => [

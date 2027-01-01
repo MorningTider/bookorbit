@@ -958,13 +958,7 @@
         "achievementBackfillConfirm": "모든 사용자/모든 업적에 대한 업적 재평가를 실행하시겠습니까? 이 작업은 시간이 다소 걸릴 수 있습니다.",
         "achievementBackfillComplete": "업적 재평가 완료: {count}개 업적 수여",
         "backfillRunFailed": "재평가 작업 실행에 실패했습니다.",
-        "achievementBackfillFailed": "업적 재평가 실행 실패: {error}",
-        "uploadsGroup": "업로드",
-        "maxUploadSize": "파일 업로드 최대 크기 제한",
-        "maxUploadSizeHint": "시스템 전체의 파일 업로드 최대 크기 제한을 설정합니다.",
-        "save": "저장",
-        "uploadSizeInvalid": "업로드 크기 제한은 0보다 커야 합니다.",
-        "uploadSizeUpdated": "업로드 크기 제한이 업데이트되었습니다."
+        "achievementBackfillFailed": "업적 재평가 실행 실패: {error}"
       },
       "migration": {
         "title": "마이그레이션",
@@ -5624,7 +5618,7 @@
         "title": "파일 추가",
         "dropzone": {
           "title": "이곳에 파일을 끌어다 놓거나, 클릭하여 탐색하세요",
-          "hint": "epub, pdf, mobi, cbz, m4b 등 (파일당 최대 {size} MB)"
+          "hint": "epub, pdf, mobi, cbz, m4b 등"
         },
         "addMore": "파일 추가",
         "fileCount": "{count, plural, =0 {파일 없음} one {파일 1개} other {파일 #개}}",
@@ -9393,7 +9387,7 @@
       },
       "dropzone": {
         "title": "이곳에 파일을 끌어다 놓거나, 클릭하여 탐색하세요",
-        "hint": "{formats} (파일당 최대 {size} MB)"
+        "hint": "{formats}"
       }
     }
   },

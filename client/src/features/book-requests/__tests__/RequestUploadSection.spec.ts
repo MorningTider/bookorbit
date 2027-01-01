@@ -125,7 +125,16 @@ describe('RequestUploadSection', () => {
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
   })
 
-  it('names the file over the size limit', () => {
+  it('accepts a multi-gigabyte file on a ready plan without applying a client limit', () => {
+    const big = plan({ files: [file('Silent/01.mp3', 8192 * MB)] })
+    const wrapper = mountSection(state({ plan: big }))
+
+    expect(wrapper.text()).toContain('8 GB')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(true)
+  })
+
+  it('identifies a file explicitly rejected by an older server', () => {
     const big = plan({ status: 'file_too_large', files: [file('Silent/01.mp3', 5000 * MB, { tooLarge: true })], maxFileSizeBytes: 4096 * MB })
 
     expect(

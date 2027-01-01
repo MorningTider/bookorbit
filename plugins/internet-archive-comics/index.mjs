@@ -1,6 +1,5 @@
 const ORIGIN = "https://archive.org";
 const MAX_DETAILS = 5;
-const MAX_FILE_BYTES = 512 * 1024 * 1024;
 const SAFE_ID = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/;
 const LICENSE = /^https?:\/\/(?:www\.)?creativecommons\.org\/publicdomain\/(?:mark|zero)\/1\.0\/?$/;
 
@@ -16,8 +15,7 @@ function fileAllowed(file) {
     /\.cbz$/i.test(file.name) &&
     ![true, "true", "1", 1].includes(file.private) &&
     Number.isSafeInteger(Number(file.size)) &&
-    Number(file.size) > 0 &&
-    Number(file.size) <= MAX_FILE_BYTES
+    Number(file.size) > 0
   );
 }
 
@@ -87,7 +85,7 @@ function queryUrl(title, limit) {
 
 export default {
   apiVersion: 1,
-  version: "1.0.0",
+  version: "1.0.1",
   type: "internet-archive-comics",
   label: "Internet Archive（公版漫画 CBZ）",
   requiresCredential: false,

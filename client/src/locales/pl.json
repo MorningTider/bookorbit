@@ -976,13 +976,7 @@
         "achievementBackfillConfirm": "Uruchomić uzupełnianie danych o osiągnięciach dla wszystkich użytkowników? Może to chwilę potrwać.",
         "achievementBackfillComplete": "Uzupełnianie osiągnięć zakończone: przyznano {count} nagród",
         "backfillRunFailed": "Nie udało się uruchomić uzupełniania",
-        "achievementBackfillFailed": "Nie udało się uruchomić uzupełniania osiągnięć: {error}",
-        "uploadsGroup": "Przesłane",
-        "maxUploadSize": "Maksymalny limit rozmiaru przesyłanego pliku",
-        "maxUploadSizeHint": "Skonfiguruj maksymalny limit rozmiaru plików przesyłanych w systemie.",
-        "save": "Zapisz",
-        "uploadSizeInvalid": "Limit rozmiaru przesyłanych plików musi być większy niż 0",
-        "uploadSizeUpdated": "Zaktualizowano limit rozmiaru przesyłanych plików"
+        "achievementBackfillFailed": "Nie udało się uruchomić uzupełniania osiągnięć: {error}"
       },
       "migration": {
         "title": "Migracja",
@@ -5128,7 +5122,7 @@
         "metadata-genre-blocklist": "Wymienione tutaj gatunki są usuwane z wyników dostawców przed zapisaniem metadanych, dzięki czemu etykiety takie jak Audiobook nie trafiają do książek.",
         "metadata-reminders": "Wybierz brakujące pola wyświetlane w przypomnieniach o książkach. Zmienia to tylko przypomnienia, nie wyniki metadanych.",
         "file-naming": "Wzorce nazw folderów i plików używane podczas zmiany nazw książek na dysku przez BookOrbit, wraz z podglądem wyniku i działaniem przy brakującej wartości.",
-        "maintenance": "Konserwacja serwera: limit rozmiaru przesyłanych plików, historia importów, odbudowa rekomendacji, uzupełnianie osiągnięć i sprawdzanie aktualizacji.",
+        "maintenance": "Sprawdź historię importu, odbuduj rekomendacje, uzupełnij osiągnięcia i sprawdź dostępność aktualizacji.",
         "kobo": "Połącz czytniki Kobo, wybierz sposób synchronizacji książek, półek i postępów w czytaniu oraz sprawdzaj ostatnie synchronizacje urządzeń.",
         "koreader": "Synchronizuj postępy, aktywność czytelniczą i zaznaczenia z KOReaderem, pobierz adres synchronizacji i wtyczkę oraz zarządzaj połączonymi urządzeniami.",
         "opds": "Włącz katalog OPDS i utwórz konta, aby zewnętrzne aplikacje czytelnicze mogły przeglądać i pobierać książki.",
@@ -7577,7 +7571,7 @@
         "title": "Dodaj plik",
         "dropzone": {
           "title": "Upuść pliki tutaj lub kliknij, aby przeglądać",
-          "hint": "epub, pdf, mobi, cbz, m4b i więcej - do {size} MB każdy"
+          "hint": "epub, pdf, mobi, cbz, m4b i więcej"
         },
         "addMore": "Dodaj więcej plików",
         "fileCount": "{count, plural, =0 {żadnych plików} one {jeden plik} other {# pliki} few {# pliki} many {# plików}}",
@@ -10499,7 +10493,6 @@
       "reason": {
         "unsupported": "Nieobsługiwany typ pliku: .{extension}",
         "noExtension": "Plik nie ma rozszerzenia, więc jego format jest nieznany",
-        "tooLarge": "Większy niż limit wysyłania: {limit}",
         "tooLargeServer": "Większy niż limit wysyłania na serwer",
         "tooLargeProxy": "Odrzucono jako zbyt duży plik przed dotarciem do BookOrbit, prawdopodobnie przez reverse proxy",
         "storageFull": "Na serwerze zabrakło miejsca",
@@ -12942,7 +12935,7 @@
       },
       "dropzone": {
         "title": "Upuść pliki tutaj lub kliknij, aby przeglądać",
-        "hint": "{formats} - do {size} MB każdy"
+        "hint": "{formats}"
       },
       "dock": {
         "howToAdd": "Jak dodać foldery",

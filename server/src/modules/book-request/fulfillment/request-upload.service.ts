@@ -19,12 +19,10 @@ import { randomUUID } from 'crypto';
 import { copyFile, mkdir, rename, unlink } from 'fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'path';
 
-import { HARD_MAX_UPLOAD_BYTES } from '../../../common/constants/upload.constants';
 import type { RequestUser } from '../../../common/types/request-user';
 import { isUniqueViolation } from '../../../common/utils/db-error.utils';
 import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
 import type { BookRequestDownloadRow, BookRequestRow, BookRequestUploadFileRow } from '../../../db/schema';
-import { AppSettingsService } from '../../app-settings/app-settings.service';
 import { RequestUploadReceiver } from '../../upload/request-upload-receiver';
 import { uploadError } from '../../upload/upload-errors';
 import { UploadValidatorService } from '../../upload/upload-validator.service';
@@ -60,7 +58,6 @@ export class RequestUploadService extends RequestUploadReceiver implements OnMod
     private readonly downloads: BookRequestDownloadRepository,
     private readonly files: RequestUploadFileRepository,
     private readonly storage: RequestUploadStorageService,
-    private readonly appSettings: AppSettingsService,
     private readonly validator: UploadValidatorService,
     private readonly gateway: BookRequestGateway,
     private readonly events: BookRequestEventsService,
@@ -79,7 +76,7 @@ export class RequestUploadService extends RequestUploadReceiver implements OnMod
   /** What the picked files become, before any of them is sent. */
   async plan(requestId: number, files: BookRequestUploadFileInput[]): Promise<BookRequestUploadPlan> {
     const request = await this.requireUploadable(requestId);
-    return (await this.planFor(request, files)).plan;
+    return this.planFor(request, files).plan;
   }
 
   /**
@@ -90,8 +87,10 @@ export class RequestUploadService extends RequestUploadReceiver implements OnMod
   async start(requestId: number, input: BookRequestUploadFileInput[], holdForReview: boolean, user: RequestUser): Promise<BookRequestUploadManifest> {
     const started = Date.now();
     const request = await this.requireUploadable(requestId);
-    const planned = await this.planFor(request, input);
+    const planned = this.planFor(request, input);
     const sending = this.assertSendable(planned);
+    const totalBytes = sending.reduce((sum, file) => sum + file.sizeBytes, 0);
+    if (!Number.isSafeInteger(totalBytes)) throw new BadRequestException('The total byte count cannot be represented exactly');
 
     // The same claim a grab takes, for the same reason: two people cannot start two releases.
     const previousStatus = request.status as BookRequestStatus;
@@ -107,7 +106,6 @@ export class RequestUploadService extends RequestUploadReceiver implements OnMod
     let download: BookRequestDownloadRow | undefined;
     try {
       const releaseName = this.releaseName(planned, request);
-      const totalBytes = sending.reduce((sum, file) => sum + file.sizeBytes, 0);
       download = await this.downloads.create({
         requestId,
         downloadClientId: null,
@@ -270,12 +268,10 @@ export class RequestUploadService extends RequestUploadReceiver implements OnMod
     return request;
   }
 
-  private async planFor(request: BookRequestRow, files: BookRequestUploadFileInput[]): Promise<PlannedUpload> {
-    const maxMb = await this.appSettings.getMaxUploadSizeMb();
+  private planFor(request: BookRequestRow, files: BookRequestUploadFileInput[]): PlannedUpload {
     return planRequestUpload(files, {
       mediaKind: request.mediaKind as ReleaseMediaKind,
       title: request.title,
-      maxFileSizeBytes: Math.min(HARD_MAX_UPLOAD_BYTES, maxMb * 1_024 * 1_024),
       sanitizeName: (name) => this.validator.sanitizeFilename(name),
     });
   }
@@ -335,8 +331,6 @@ function refusal(status: BookRequestUploadPlanStatus): string {
       return 'None of these files is the kind of book this request asks for';
     case 'several_archives':
       return 'These files are several separate archives. Upload one archive, or the book files themselves.';
-    case 'file_too_large':
-      return 'A file is larger than this server accepts';
     default:
       return 'None of these files is a book';
   }

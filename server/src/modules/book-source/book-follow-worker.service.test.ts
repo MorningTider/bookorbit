@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, stat, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -52,7 +52,7 @@ describe('book follow worker orchestration', () => {
   const commits = { replace: vi.fn() };
   const policy = { assertEnabled: vi.fn() };
   const catalogs = { fetch: vi.fn(), chapterWordCount: vi.fn() };
-  const tomato = { download: vi.fn() };
+  const tomato = { withDownload: vi.fn<TomatoRuntimeService['withDownload']>() };
   let worker: BookFollowWorker;
   let directory: string;
   afterEach(async () => {
@@ -62,6 +62,11 @@ describe('book follow worker orchestration', () => {
     directory = await mkdtemp(join(tmpdir(), 'book-follow-worker-'));
     for (const object of [repo, auth, books, metadata, versions, commits, policy, catalogs, tomato])
       for (const mock of Object.values(object)) mock.mockReset();
+    tomato.withDownload.mockImplementation(async (_id, _signal, _progress, useFile) => {
+      const file = join(directory, 'download.epub');
+      await writeFile(file, 'fixture');
+      return useFile(file, 'fixture');
+    });
     repo.progress.mockResolvedValue(undefined);
     repo.claim.mockResolvedValue(job);
     repo.target.mockResolvedValue(follow);
@@ -119,14 +124,14 @@ describe('book follow worker orchestration', () => {
       expect(next.getTime()).toBeGreaterThanOrEqual(start + 3 * 3600000);
       expect(next.getTime()).toBeLessThanOrEqual(Date.now() + 3 * 3600000);
     }
-    expect(tomato.download).not.toHaveBeenCalled();
+    expect(tomato.withDownload).not.toHaveBeenCalled();
   });
   it('rechecks a pending opt-in without starting a download', async () => {
     const pending = { ...follow, autoEnabled: false, activateAfterCheck: true, sourceStatus: 'unknown' };
     repo.due.mockResolvedValue([pending]);
     await worker.schedule();
     expect(repo.enqueue).toHaveBeenCalledWith(pending, 'check');
-    expect(tomato.download).not.toHaveBeenCalled();
+    expect(tomato.withDownload).not.toHaveBeenCalled();
   });
   it('does not consume the opt-in when status evidence is missing', async () => {
     repo.target.mockResolvedValue({ ...follow, autoEnabled: false, sourceStatus: 'unknown', activateAfterCheck: true });
@@ -142,16 +147,14 @@ describe('book follow worker orchestration', () => {
   });
   it('requeues a scheduled check interrupted by graceful shutdown', async () => {
     repo.claim.mockResolvedValue({ ...job, operation: 'automatic' });
-    const entered = Promise.withResolvers<void>();
     catalogs.fetch.mockImplementation(
       (_id, signal: AbortSignal) =>
         new Promise((_resolve, reject) => {
           signal.addEventListener('abort', () => reject(new DOMException('Worker stopped', 'AbortError')), { once: true });
-          entered.resolve();
         }),
     );
     await worker.tick();
-    await entered.promise;
+    await vi.waitFor(() => expect(catalogs.fetch).toHaveBeenCalled());
     await worker.onModuleDestroy();
     expect(repo.defer).toHaveBeenCalledWith(3, expect.any(String));
     expect(repo.finish).not.toHaveBeenCalled();
@@ -182,29 +185,52 @@ describe('book follow worker orchestration', () => {
     expect(inFlight).toBe(0);
     expect(catalogs.chapterWordCount.mock.calls.length).toBeLessThanOrEqual(3);
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'failed', '章节访问检查失败 (HTTP 445)');
-    expect(tomato.download).not.toHaveBeenCalled();
+    expect(tomato.withDownload).not.toHaveBeenCalled();
   });
-  it('bounds progress writes and waits for the active write before validating', async () => {
+  it('stages a large download privately and waits for the active progress write before validating', async () => {
     let finishWrite!: () => void;
-    repo.progress.mockImplementation(
+    repo.progress.mockResolvedValueOnce(undefined).mockImplementation(
       () =>
         new Promise<void>((resolve) => {
           finishWrite = resolve;
         }),
     );
-    tomato.download.mockImplementation((_id, _signal, progress) => {
-      for (let done = 0; done < 1000; done++) progress({ completedChapters: done, totalChapters: 1000 });
-      return Promise.resolve({ content: Buffer.from('fixture') });
+    const incoming = join(directory, 'incoming.epub');
+    const download = join(directory, 'download.epub');
+    const size = 65 * 1024 ** 2;
+    await writeFile(download, 'fixture', { mode: 0o644 });
+    await truncate(download, size);
+    tomato.withDownload.mockImplementation((_id, _signal, progress, useFile) => {
+      for (let done = 0; done < 1000; done++) progress!({ phase: 'downloading', completedChapters: done, totalChapters: 1000 });
+      return useFile(download, 'fixture');
     });
     let finished = false;
-    const result = worker['downloadWithProgress'](follow.sourceBookId, 3, 1000, new AbortController().signal).then(() => {
+    const result = worker['stageDownload'](follow.sourceBookId, 3, 1000, incoming, new AbortController().signal).then(() => {
       finished = true;
     });
-    await vi.waitFor(() => expect(repo.progress).toHaveBeenCalledTimes(1));
+    await vi.waitFor(async () => expect((await stat(incoming)).size).toBe(size));
+    expect(repo.progress).toHaveBeenCalledTimes(2);
     expect(finished).toBe(false);
     finishWrite();
     await result;
     expect(finished).toBe(true);
+    expect((await stat(incoming)).mode & 0o777).toBe(0o600);
+  });
+  it('discards the staged download when cancelled before validation', async () => {
+    repo.claim.mockResolvedValue({ ...job, operation: 'update' });
+    catalogs.fetch.mockResolvedValue({ status: 'ongoing', restrictedChapters: 0, chapters: [...chapters, { id: '102', title: '新章' }] });
+    tomato.withDownload.mockImplementation(async (_id, _signal, _progress, useFile) => {
+      const file = join(directory, 'download.epub');
+      await writeFile(file, 'fixture');
+      await useFile(file, 'fixture');
+      worker['active']!.controller.abort();
+    });
+    await worker.tick();
+    await worker['active']!.promise;
+    expect(repo.finish).toHaveBeenCalledWith(job.id, expect.any(String), 'cancelled', expect.any(String));
+    expect(catalogs.fetch).toHaveBeenCalledTimes(1);
+    expect(commits.replace).not.toHaveBeenCalled();
+    expect(await readdir(join(directory, 'follow-staging'))).toEqual([]);
   });
   it('does not dereference a job that finishes while its heartbeat is pending', async () => {
     const controller = new AbortController();
@@ -219,14 +245,14 @@ describe('book follow worker orchestration', () => {
   it('reports a heartbeat failure as a failure rather than user cancellation', async () => {
     repo.claim.mockResolvedValue({ ...job, operation: 'update' });
     catalogs.fetch.mockResolvedValue({ status: 'ongoing', restrictedChapters: 0, chapters: [...chapters, { id: '102', title: '新章' }] });
-    tomato.download.mockImplementation(
+    tomato.withDownload.mockImplementation(
       (_id, signal: AbortSignal) =>
         new Promise((_resolve, reject) => {
           signal.addEventListener('abort', () => reject(new DOMException('番茄下载已取消', 'AbortError')), { once: true });
         }),
     );
     await worker.tick();
-    await vi.waitFor(() => expect(tomato.download).toHaveBeenCalled());
+    await vi.waitFor(() => expect(tomato.withDownload).toHaveBeenCalled());
     repo.heartbeat.mockRejectedValue(new Error('database timeout'));
     await worker.tick();
     await vi.waitFor(() => expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'failed', '追更任务心跳续期失败，请重试'));
@@ -242,7 +268,7 @@ describe('book follow worker orchestration', () => {
     catalogs.chapterWordCount.mockRejectedValue(new Error('access denied'));
     await run();
     expect(catalogs.chapterWordCount).toHaveBeenCalledWith(follow.sourceBookId, expect.objectContaining({ id: '102' }), expect.any(AbortSignal));
-    expect(tomato.download).not.toHaveBeenCalled();
+    expect(tomato.withDownload).not.toHaveBeenCalled();
     expect(commits.replace).not.toHaveBeenCalled();
   });
   it('tags explicitly completed books and stops a caught-up subscription without downloading or changing files', async () => {
@@ -256,7 +282,7 @@ describe('book follow worker orchestration', () => {
       expect.objectContaining({ autoEnabled: false, nextCheckAt: null }),
     );
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed', null, expect.any(Object));
-    expect(tomato.download).not.toHaveBeenCalled();
+    expect(tomato.withDownload).not.toHaveBeenCalled();
     expect(commits.replace).not.toHaveBeenCalled();
   });
   it('retains an enabled subscription and does not claim completion when the source temporarily loses its status', async () => {
@@ -264,7 +290,7 @@ describe('book follow worker orchestration', () => {
     catalogs.fetch.mockResolvedValue({ status: 'unknown', statusEvidence: null, restrictedChapters: 0, chapters });
     await run();
     expect(metadata.synchronizeSerializationTags).not.toHaveBeenCalled();
-    expect(tomato.download).not.toHaveBeenCalled();
+    expect(tomato.withDownload).not.toHaveBeenCalled();
     expect(repo.patch).not.toHaveBeenCalled();
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'failed', expect.stringContaining('连载状态'));
   });
@@ -284,7 +310,7 @@ describe('book follow worker orchestration', () => {
       expect.objectContaining({ availableChapters: 1, reviewReason: null, sourceStatus: 'completed' }),
     );
     expect(repo.finish).not.toHaveBeenCalledWith(3, expect.any(String), 'completed', null, expect.objectContaining({ autoEnabled: false }));
-    expect(tomato.download).not.toHaveBeenCalled();
+    expect(tomato.withDownload).not.toHaveBeenCalled();
   });
   it('clears legacy title conflicts on a safe check, leaving user preferences alone', async () => {
     repo.target.mockResolvedValue({ ...follow, autoEnabled: false, reviewReason: 'chapter-changed' });
@@ -304,7 +330,7 @@ describe('book follow worker orchestration', () => {
       expect.objectContaining({ availableChapters: 1, reviewReason: null }),
     );
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed', null, expect.any(Object));
-    expect(tomato.download).not.toHaveBeenCalled();
+    expect(tomato.withDownload).not.toHaveBeenCalled();
   });
   it('does not download for an automatic title correction without new chapters', async () => {
     repo.claim.mockResolvedValue({ ...job, operation: 'automatic' });
@@ -312,7 +338,7 @@ describe('book follow worker orchestration', () => {
     await run();
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed', null, expect.any(Object));
     expect(repo.finish).not.toHaveBeenCalledWith(3, expect.any(String), 'completed', null, expect.objectContaining({ autoEnabled: false }));
-    expect(tomato.download).not.toHaveBeenCalled();
+    expect(tomato.withDownload).not.toHaveBeenCalled();
   });
   it.each([
     { label: 'renamed', chapters: [...chapters, { id: '102', title: '修正标题' }], status: 'failed' },
@@ -324,7 +350,6 @@ describe('book follow worker orchestration', () => {
     catalogs.fetch
       .mockResolvedValueOnce({ status: 'ongoing', chapters: [...chapters, { id: '102', title: '新章' }] })
       .mockResolvedValueOnce({ status: 'ongoing', chapters: scenario.chapters });
-    tomato.download.mockResolvedValue({ content: Buffer.from('not opened') });
     await run();
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), scenario.status, expect.any(String));
     expect(commits.replace).not.toHaveBeenCalled();
@@ -333,7 +358,6 @@ describe('book follow worker orchestration', () => {
     repo.claim.mockResolvedValue({ ...job, operation: 'automatic' });
     const list = [...chapters, { id: '102', title: '新章' }];
     catalogs.fetch.mockResolvedValueOnce({ status: 'completed', chapters: list }).mockResolvedValueOnce({ status: 'ongoing', chapters: list });
-    tomato.download.mockResolvedValue({ content: Buffer.from('not opened') });
     await run();
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'failed', expect.any(String));
     expect(commits.replace).not.toHaveBeenCalled();
@@ -350,7 +374,7 @@ describe('book follow worker orchestration', () => {
     catalogs.fetch.mockResolvedValue({ status: 'ongoing', chapters: [{ id: '102', title: '第一章' }, ...chapters] });
     await run();
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'needs-you', 'chapter-changed:1');
-    expect(tomato.download).not.toHaveBeenCalled();
+    expect(tomato.withDownload).not.toHaveBeenCalled();
   });
   it('blocks writes when the local file changed and exposes a needs-review outcome', async () => {
     versions.fileVersion.mockResolvedValue({ sha256: 'locally-edited' });
@@ -395,7 +419,7 @@ describe('book follow worker orchestration', () => {
     await run();
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed', null, expect.objectContaining({ availableChapters: 1 }));
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'completed', null, expect.any(Object));
-    expect(tomato.download).not.toHaveBeenCalled();
+    expect(tomato.withDownload).not.toHaveBeenCalled();
   });
   it('confirms a completed unsubscribed book without mapping or flagging old restricted chapters', async () => {
     repo.target.mockResolvedValue({ ...follow, autoEnabled: false, chapters: [] });
@@ -409,7 +433,7 @@ describe('book follow worker orchestration', () => {
       null,
       expect.objectContaining({ reviewReason: null, autoEnabled: false, nextCheckAt: null }),
     );
-    expect(tomato.download).not.toHaveBeenCalled();
+    expect(tomato.withDownload).not.toHaveBeenCalled();
     expect(commits.replace).not.toHaveBeenCalled();
   });
   it('does not schedule unknown, complete or manually completed subscriptions', async () => {
@@ -439,7 +463,7 @@ describe('book follow worker orchestration', () => {
     repo.claim.mockResolvedValue({ ...job, operation: 'update' });
     books.verifyFileAccess.mockResolvedValue({ id: 20, bookId: 10, libraryId: 7, readOnly: true, format: 'epub' });
     await run();
-    expect(tomato.download).not.toHaveBeenCalled();
+    expect(tomato.withDownload).not.toHaveBeenCalled();
     expect(commits.replace).not.toHaveBeenCalled();
     expect(repo.finish).toHaveBeenCalledWith(3, expect.any(String), 'failed', expect.any(String));
   });

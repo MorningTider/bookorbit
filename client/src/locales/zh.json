@@ -1025,13 +1025,7 @@
         "achievementBackfillConfirm": "对全部用户的所有成就执行回填？这可能需要一段时间。",
         "achievementBackfillComplete": "成就数据补发完成：共发放 {count} 项奖励",
         "backfillRunFailed": "运行回填失败",
-        "achievementBackfillFailed": "执行成就数据补发失败：{error}",
-        "uploadsGroup": "上传",
-        "maxUploadSize": "上传文件大小限制",
-        "maxUploadSizeHint": "配置全系统文件上传的最大尺寸限制。",
-        "save": "保存",
-        "uploadSizeInvalid": "上传大小限制必须大于 0",
-        "uploadSizeUpdated": "上传大小限制已更新"
+        "achievementBackfillFailed": "执行成就数据补发失败：{error}"
       },
       "migration": {
         "title": "迁移",
@@ -5238,7 +5232,7 @@
         "metadata-genre-blocklist": "这里列出的流派值在元数据写入之前会从提供商结果中删除，因此像音频簿这样的标签会停留在您的书中。",
         "metadata-reminders": "选择缺少的字段显示在账面提醒中。这只是更改提醒，而不是元数据分数。",
         "file-naming": "书签重命名磁盘上的书时使用的文件夹和文件名模式 预览结果以及缺少值时会发生什么情况。",
-        "maintenance": "服务器内部维护：上传大小限制，过去导入，重建建议，支持成就和检查更新。",
+        "maintenance": "查看导入记录、重建推荐、补发成就和检查更新。",
         "kobo": "连接 Kobo 电子阅读器，选择书籍、书架和读取进度同步方式，并跟随每个设备最近的同步活动。",
         "koreader": "与 KOReader 同步进度，阅读活动和高亮，获取同步 URL 和插件，并管理连接的设备。",
         "opds": "打开OPDS目录并创建帐户，以便第三方阅读应用能够浏览和下载您的书籍。",
@@ -7828,7 +7822,7 @@
         "title": "添加文件",
         "dropzone": {
           "title": "将文件拖放到此处，或单击以浏览",
-          "hint": "支持 epub、pdf、mobi、cbz、m4b 等格式，单文件上限 {size} MB"
+          "hint": "支持 epub、pdf、mobi、cbz、m4b 等格式"
         },
         "addMore": "添加更多文件",
         "fileCount": "{count, plural, =0 {没有文件} other {# 文件}}",
@@ -11346,7 +11340,6 @@
       "reason": {
         "unsupported": "不支持的文件类型：{extension}",
         "noExtension": "该文件没有扩展名，因此其格式未知",
-        "tooLarge": "大于最大值 {limit} 上传限制",
         "tooLargeServer": "大于服务器上传限制",
         "tooLargeProxy": "在到达BookOrbit之前被拒绝，可能被反向代理",
         "storageFull": "服务器存储空间不足",
@@ -15211,7 +15204,7 @@
       },
       "dropzone": {
         "title": "将文件拖放到此处，或单击以浏览",
-        "hint": "支持格式：{formats}，单文件上限 {size} MB"
+        "hint": "支持格式：{formats}"
       },
       "dock": {
         "howToAdd": "添加方式",

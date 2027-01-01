@@ -889,13 +889,7 @@
         "achievementBackfillConfirm": "Spustit zpětné doplnění úspěchů pro všechny úspěchy u všech uživatelů? Může to chvíli trvat.",
         "achievementBackfillComplete": "Zpětné doplnění úspěchů dokončeno: {count} ocenění uděleno",
         "backfillRunFailed": "Nepodařilo se spustit zpětné doplnění",
-        "achievementBackfillFailed": "Nepodařilo se spustit zpětné doplnění úspěchů: {error}",
-        "uploadsGroup": "Nahrávání",
-        "maxUploadSize": "Maximální limit velikosti nahrávaného souboru",
-        "maxUploadSizeHint": "Nastavte maximální limit velikosti pro nahrávání souborů napříč systémem.",
-        "save": "Uložit",
-        "uploadSizeInvalid": "Limit velikosti nahrávání musí být větší než 0",
-        "uploadSizeUpdated": "Limit velikosti nahrávání aktualizován"
+        "achievementBackfillFailed": "Nepodařilo se spustit zpětné doplnění úspěchů: {error}"
       },
       "migration": {
         "title": "Migrace",
@@ -3654,7 +3648,7 @@
         "title": "Přidat soubor",
         "dropzone": {
           "title": "Přetáhněte soubory sem nebo klikněte pro procházení",
-          "hint": "epub, pdf, mobi, cbz, m4b a více - až {size} MB"
+          "hint": "epub, pdf, mobi, cbz, m4b a více"
         },
         "addMore": "Přidat více souborů",
         "fileCount": "{count, plural, =0 {žádné soubory} one {Jeden soubor} few {# soubor} many {# soubor} other {# soubor}}",
@@ -5440,7 +5434,7 @@
       },
       "dropzone": {
         "title": "Přetáhněte soubory sem nebo klikněte pro procházení",
-        "hint": "{formats} - až {size} MB každý"
+        "hint": "{formats}"
       }
     }
   },

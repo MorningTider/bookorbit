@@ -10,6 +10,7 @@ import type {
 import { bookRequestUploadSet } from '@bookorbit/types';
 import { BadRequestException } from '@nestjs/common';
 
+import { LEGACY_UPLOAD_CAPACITY_BYTES } from '../../../common/constants/upload.constants';
 import type { FileRole } from '../../scanner/lib/classify';
 import {
   interpretRelease,
@@ -28,7 +29,6 @@ const FORBIDDEN_SEGMENT_CHARACTERS = /[\\:*?"<>|]/;
 export interface RequestUploadPlanContext {
   mediaKind: ReleaseMediaKind;
   title: string;
-  maxFileSizeBytes: number;
   /** The same per-name cleaning an upload session applies to its filename. */
   sanitizeName: (name: string) => string;
 }
@@ -96,7 +96,7 @@ export function planRequestUpload(input: BookRequestUploadFileInput[], context: 
       releasePath: file.releasePath,
       sizeBytes: file.sizeBytes,
       format: formatOf(file.path),
-      tooLarge: file.sizeBytes > context.maxFileSizeBytes,
+      tooLarge: false,
     };
     if (file.sizeBytes <= 0) return { ...base, role: 'skipped', unitIndex: null, skipReason: 'empty' };
     if (folderDepth(file.releasePath) > MAX_FOLDER_DEPTH) return { ...base, role: 'skipped', unitIndex: null, skipReason: 'junk_folder' };
@@ -118,10 +118,6 @@ export function planRequestUpload(input: BookRequestUploadFileInput[], context: 
     return { ...base, role: 'skipped', unitIndex: null, skipReason: skipReasonOf(file.releasePath, ignored.get(file.releasePath)) };
   });
 
-  if ((status === 'ready' || status === 'archive') && uploadSet(planned, status, selectedUnitIndex).some((file) => file.tooLarge)) {
-    status = 'file_too_large';
-  }
-
   return {
     plan: {
       status,
@@ -129,7 +125,7 @@ export function planRequestUpload(input: BookRequestUploadFileInput[], context: 
       units,
       selectedUnitIndex,
       files: planned.map(publicFile),
-      maxFileSizeBytes: context.maxFileSizeBytes,
+      maxFileSizeBytes: LEGACY_UPLOAD_CAPACITY_BYTES,
     },
     files: planned,
   };

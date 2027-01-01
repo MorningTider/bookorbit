@@ -17,12 +17,6 @@ vi.mock('@/lib/upload-session', async (importOriginal) => ({
   cancelUploadSession: sessionMocks.cancelUploadSession,
 }))
 
-vi.mock('@/features/settings/composables/useAppInfo', () => ({
-  useAppInfo: () => ({
-    maxUploadSizeMb: { value: 500 },
-  }),
-}))
-
 interface MockXhrInstance {
   open: ReturnType<typeof vi.fn>
   setRequestHeader: ReturnType<typeof vi.fn>
@@ -71,7 +65,7 @@ class MockXMLHttpRequest implements MockXhrInstance {
 
 vi.stubGlobal('XMLHttpRequest', MockXMLHttpRequest)
 
-import { useAddBookFile, SUPPORTED_FORMATS, MAX_FILE_BYTES } from '../useAddBookFile'
+import { useAddBookFile, SUPPORTED_FORMATS } from '../useAddBookFile'
 
 function makeFile(name: string, sizeBytes = 1024, lastModified = 1000): File {
   const blob = new Blob(['x'])
@@ -125,13 +119,10 @@ describe('useAddBookFile', () => {
       expect(files.value[0].validationError).toBe(false)
     })
 
-    it('marks file exceeding 500 MB as error', () => {
+    it('queues multi-gigabyte editions', () => {
       const { files, addFiles } = useAddBookFile()
-      const oversized = makeFile('big.epub', MAX_FILE_BYTES + 1)
-      Object.defineProperty(oversized, 'size', { value: MAX_FILE_BYTES + 1 })
-      addFiles([oversized])
-      expect(files.value[0].status).toBe('error')
-      expect(files.value[0].error).toContain('500 MB')
+      addFiles([makeFile('big.epub', 8 * 1024 ** 3)])
+      expect(files.value[0]).toMatchObject({ status: 'pending', validationError: false })
     })
 
     it('accepts all supported formats', () => {

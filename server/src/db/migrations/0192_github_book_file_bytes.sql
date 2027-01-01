@@ -1,0 +1,1 @@
+ALTER TABLE "github_book_entries" ALTER COLUMN "size_bytes" SET DATA TYPE bigint;

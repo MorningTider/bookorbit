@@ -1020,13 +1020,7 @@
         "achievementBackfillConfirm": "Nachträgliche Berechnung für alle Erfolge bei allen Benutzern ausführen? Dies kann eine Weile dauern.",
         "achievementBackfillComplete": "Nachträgliche Erfolgsberechnung abgeschlossen: {count} Auszeichnungen vergeben",
         "backfillRunFailed": "Nachberechnung fehlgeschlagen",
-        "achievementBackfillFailed": "Nachträgliche Erfolgsberechnung fehlgeschlagen: {error}",
-        "uploadsGroup": "Uploads",
-        "maxUploadSize": "Maximale Dateigröße für Uploads",
-        "maxUploadSizeHint": "Konfigurieren Sie die maximale Größenbeschränkung für Datei-Uploads im gesamten System.",
-        "save": "Speichern",
-        "uploadSizeInvalid": "Die Upload-Größenbeschränkung muss größer als 0 sein",
-        "uploadSizeUpdated": "Upload-Größenbeschränkung aktualisiert"
+        "achievementBackfillFailed": "Nachträgliche Erfolgsberechnung fehlgeschlagen: {error}"
       },
       "migration": {
         "title": "Migration",
@@ -5228,7 +5222,7 @@
         "metadata-genre-blocklist": "Hier aufgeführte Genre-Werte werden vor dem Schreiben der Metadaten aus den Anbieterergebnissen entfernt, damit Bezeichnungen wie „Hörbuch“ nicht in Ihren Büchern landen.",
         "metadata-reminders": "Wählen Sie, welche fehlenden Felder in Buch-Erinnerungen erscheinen. Das ändert nur die Erinnerungen, nicht die Metadaten-Punktzahlen.",
         "file-naming": "Ordner- und Dateinamensmuster, die BookOrbit beim Umbenennen von Büchern auf dem Datenträger verwendet, mit einer Vorschau des Ergebnisses und dem Verhalten bei fehlenden Werten.",
-        "maintenance": "Serverwartung: Upload-Größenlimit, frühere Importe, Neuaufbau der Empfehlungen, nachträgliche Berechnung der Erfolge und Suche nach Updates.",
+        "maintenance": "Frühere Importe prüfen, Empfehlungen neu erstellen, Erfolge nachträglich berechnen und nach Updates suchen.",
         "kobo": "Verbinden Sie Kobo-E-Reader, legen Sie fest, wie Bücher, Regale und Lesefortschritt synchronisiert werden, und verfolgen Sie die letzten Synchronisierungen jedes Geräts.",
         "koreader": "Fortschritt, Leseaktivität und Markierungen mit KOReader synchronisieren, Sync-URL und Plugin abrufen und verbundene Geräte verwalten.",
         "opds": "Schalten Sie den OPDS-Katalog ein und erstellen Sie Konten, damit Apps von Drittanbietern Ihre Bücher durchsuchen und herunterladen können.",
@@ -8103,7 +8097,7 @@
         "title": "Datei hinzufügen",
         "dropzone": {
           "title": "Dateien hierher ziehen oder zum Durchsuchen klicken",
-          "hint": "epub, pdf, mobi, cbz, m4b und mehr - jeweils bis zu {size} MB"
+          "hint": "epub, pdf, mobi, cbz, m4b und mehr"
         },
         "addMore": "Weitere Dateien hinzufügen",
         "fileCount": "{count, plural, =0 {keine Dateien} one {eine Datei} other {# Dateien}}",
@@ -11424,7 +11418,6 @@
       "reason": {
         "unsupported": "Nicht unterstützter Dateityp: .{extension}",
         "noExtension": "Die Datei hat keine Erweiterung, daher ist ihr Format unbekannt",
-        "tooLarge": "Größer als das {limit} Upload-Limit",
         "tooLargeServer": "Größer als das Upload-Limit des Servers",
         "tooLargeProxy": "Wurde als zu groß abgelehnt, bevor die Datei BookOrbit erreicht hat, wahrscheinlich durch einen Reverse Proxy",
         "storageFull": "Auf dem Server ist kein Speicherplatz mehr frei",
@@ -15224,7 +15217,7 @@
       },
       "dropzone": {
         "title": "Dateien hierher ziehen oder klicken zum Durchsuchen",
-        "hint": "{formats} - bis zu {size} MB pro Datei"
+        "hint": "{formats}"
       },
       "dock": {
         "howToAdd": "Wie sie hinzugefügt werden",

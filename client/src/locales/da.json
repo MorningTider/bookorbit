@@ -815,13 +815,7 @@
         "achievementBackfillConfirm": "Kør præstation backfill for alle præstationer på tværs af alle brugere? Dette kan tage et stykke tid.",
         "achievementBackfillComplete": "Præstationsgenopfyldning fuldført: {count} tildelte tildelinger",
         "backfillRunFailed": "Kunne ikke køre backfill",
-        "achievementBackfillFailed": "Kunne ikke køre præstation backfill: {error}",
-        "uploadsGroup": "Uploads",
-        "maxUploadSize": "Maksimal grænse for upload af filstørrelse",
-        "maxUploadSizeHint": "Konfigurer den maksimale størrelse for fil uploads på tværs af systemet.",
-        "save": "Gem",
-        "uploadSizeInvalid": "Upload størrelse grænse skal være større end 0",
-        "uploadSizeUpdated": "Upload størrelse grænse opdateret"
+        "achievementBackfillFailed": "Kunne ikke køre præstation backfill: {error}"
       },
       "migration": {
         "title": "Migration",
@@ -3552,7 +3546,7 @@
         "title": "Tilføj Fil",
         "dropzone": {
           "title": "Slip filer her eller klik for at gennemse",
-          "hint": "epub, pdf, mobi, cbz, m4b og mere - op til {size} MB hver"
+          "hint": "epub, pdf, mobi, cbz, m4b og mere"
         },
         "addMore": "Tilføj flere filer",
         "fileCount": "{count, plural, =0 {ingen filer} one {en fil} other {# filer}}",
@@ -5337,7 +5331,7 @@
       },
       "dropzone": {
         "title": "Slip filer her eller klik for at gennemse",
-        "hint": "{formats} - op til {size} MB hver"
+        "hint": "{formats}"
       }
     }
   },

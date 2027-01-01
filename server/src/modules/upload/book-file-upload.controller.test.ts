@@ -13,11 +13,8 @@ describe('BookFileUploadController', () => {
     addFileToBook: vi.fn(),
     renameBookFiles: vi.fn(),
   };
-  const appSettings = {
-    getMaxUploadSizeMb: () => Promise.resolve(500),
-  };
 
-  const controller = new BookFileUploadController(uploadService as any, appSettings as any);
+  const controller = new BookFileUploadController(uploadService as any);
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -36,14 +33,14 @@ describe('BookFileUploadController', () => {
       expect(uploadService.addFileToBook).not.toHaveBeenCalled();
     });
 
-    it('passes 500 MB file size limit to multipart parser', async () => {
+    it('overrides the global multipart limit for additional book files', async () => {
       const stream = {};
       const req = { file: vi.fn().mockResolvedValue({ filename: 'book.epub', file: stream }) };
       uploadService.addFileToBook.mockResolvedValue({ id: 1 });
 
       await controller.addFileToBook(5, makeUser(), req as any);
 
-      expect(req.file).toHaveBeenCalledWith({ limits: { fileSize: 500 * 1024 * 1024 } });
+      expect(req.file).toHaveBeenCalledWith({ limits: { fileSize: Infinity } });
     });
 
     it('delegates to uploadService.addFileToBook with correct arguments', async () => {

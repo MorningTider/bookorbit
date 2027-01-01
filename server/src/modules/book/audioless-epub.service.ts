@@ -1,9 +1,10 @@
-import { createWriteStream } from 'fs';
+import { stat } from 'node:fs/promises';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { ZipArchive } from 'archiver';
 import { XMLBuilder, XMLParser } from 'fast-xml-parser';
-import { Transform } from 'stream';
+import { Readable } from 'node:stream';
+import { checkedEpubChunks, epubExpansionBudget } from '../../common/utils/epub-validation';
+import { writeZipArchive, type ZipRewriteEntry } from '../../common/utils/zip-rewrite';
 import { readEpubEntry, validateEpubEntries } from './epub-delivery-validation';
 import * as unzipper from 'unzipper';
 
@@ -52,7 +53,7 @@ export type AudiolessEpubResult = {
 };
 
 export type AudiolessEpubArchive = AudiolessEpubResult & {
-  archive: ZipArchive;
+  entries: ZipRewriteEntry[];
 };
 
 /**
@@ -209,23 +210,8 @@ export class AudiolessEpubService {
   async writeArchive(epubPath: string, destinationPath: string): Promise<AudiolessEpubResult> {
     await this.acquireBuildSlot();
     try {
-      const { archive, ...counts } = await this.createArchive(epubPath);
-      const output = createWriteStream(destinationPath);
-      await new Promise<void>((resolve, reject) => {
-        output.on('close', resolve);
-        const fail = (error: Error) => {
-          archive.abort();
-          output.destroy();
-          reject(error);
-        };
-        output.on('error', fail);
-        archive.on('error', fail);
-        archive.pipe(output);
-        // finalize() reports failures through a rejected promise as well as the 'error' event.
-        // Routing it back into reject() settles the build when only the promise fires, and keeps
-        // an already-rejected build from turning the duplicate into a process-level crash.
-        archive.finalize().catch(reject);
-      });
+      const { entries, ...counts } = await this.createArchive(epubPath);
+      await writeZipArchive(destinationPath, entries);
       return counts;
     } finally {
       this.releaseBuildSlot();
@@ -246,19 +232,12 @@ export class AudiolessEpubService {
     const opfXml = (await readBoundedEntry(opfEntry, this.config.maxMetadataBytes, 'OPF')).toString('utf-8');
     const parsedOpf = opfParser.parse(opfXml) as OrderedNode[];
     const removeEntryPaths = await this.collectMediaOverlayEntryPaths(epubPath, opfPath, parsedOpf);
-    this.assertOutputWithinLimit(zip.files, removeEntryPaths);
+    this.checkExpansion(zip.files, removeEntryPaths, (await stat(epubPath)).size);
     const patchedOpf = this.stripMediaOverlayFromOpf(parsedOpf, opfPath, removeEntryPaths);
 
-    const archive = new ZipArchive({ zlib: { level: 6 } });
-    const activeStreams = new Set<Transform>();
-    archive.once('error', () => {
-      for (const stream of activeStreams) stream.destroy();
-    });
+    const entries: ZipRewriteEntry[] = [{ name: 'mimetype', source: Buffer.from('application/epub+zip'), store: true, date: ZIP_ENTRY_DATE }];
     let removedEntries = 0;
     let sanitizedEntries = 0;
-    let inflatedBytes = Buffer.byteLength(patchedOpf);
-    archive.append(Buffer.from('application/epub+zip'), { name: 'mimetype', store: true, date: ZIP_ENTRY_DATE });
-
     for (const entry of zip.files) {
       const entryKey = removalKey(entry.path);
       if (entryKey === 'mimetype') continue;
@@ -271,36 +250,28 @@ export class AudiolessEpubService {
       if (entryName !== entry.path) sanitizedEntries += 1;
       if (!entryName) continue;
 
-      if (entryKey === removalKey(opfPath)) {
-        archive.append(Buffer.from(patchedOpf), { name: entryName, date: ZIP_ENTRY_DATE });
-        continue;
-      }
-      if (isStorytellerReadaloudStylesheet(entryKey)) {
-        const css = await readBoundedEntry(entry, this.config.maxMetadataBytes, 'stylesheet');
-        archive.append(Buffer.from(patchStorytellerReadaloudStylesheet(css.toString('utf-8'))), { name: entryName, date: ZIP_ENTRY_DATE });
-        continue;
-      }
-      const source = entry.stream();
-      const bound = new Transform({
-        transform: (chunk: Buffer, _encoding, callback) => {
-          inflatedBytes += chunk.length;
-          callback(inflatedBytes > this.config.maxOutputBytes ? new BadRequestException('Inflated EPUB exceeds rebuild limit') : null, chunk);
-        },
+      entries.push({
+        name: entryName,
+        date: ZIP_ENTRY_DATE,
+        source:
+          entryKey === removalKey(opfPath)
+            ? Buffer.from(patchedOpf)
+            : () => Readable.from(this.resourceChunks(entry, entryKey), { objectMode: false }),
       });
-      source.once('error', (error) => archive.emit('error', error));
-      bound.once('error', (error) => {
-        source.destroy();
-        archive.emit('error', error);
-      });
-      activeStreams.add(bound);
-      bound.once('close', () => {
-        activeStreams.delete(bound);
-        source.destroy();
-      });
-      archive.append(source.pipe(bound), { name: entryName, date: ZIP_ENTRY_DATE });
     }
 
-    return { archive, removedEntries, sanitizedEntries };
+    return { entries, removedEntries, sanitizedEntries };
+  }
+
+  private async *resourceChunks(entry: unzipper.File, entryKey: string) {
+    const mismatch = () => new BadRequestException('EPUB resource size differs from its declaration');
+    if (isStorytellerReadaloudStylesheet(entryKey)) {
+      const css = await readBoundedEntry(entry, this.config.maxMetadataBytes, 'stylesheet');
+      if (css.length !== entry.uncompressedSize) throw mismatch();
+      yield Buffer.from(patchStorytellerReadaloudStylesheet(css.toString('utf-8')));
+      return;
+    }
+    yield* checkedEpubChunks(entry, mismatch);
   }
 
   private async collectMediaOverlayEntryPaths(epubPath: string, opfPath: string, parsedOpf: OrderedNode[]): Promise<Set<string>> {
@@ -334,14 +305,18 @@ export class AudiolessEpubService {
     return result;
   }
 
-  private assertOutputWithinLimit(files: unzipper.File[], removeEntryPaths: Set<string>): void {
+  private checkExpansion(files: unzipper.File[], removeEntryPaths: Set<string>, archiveBytes: number): void {
     let retainedBytes = 0;
+    let compressedBytes = 0;
     for (const file of files) {
       if (removeEntryPaths.has(removalKey(file.path))) continue;
       retainedBytes += file.uncompressedSize;
-      if (retainedBytes > this.config.maxOutputBytes) {
-        throw new BadRequestException(`Invalid EPUB: text content exceeds the ${this.config.maxOutputBytes} byte rebuild limit`);
-      }
+      compressedBytes += file.compressedSize;
+    }
+    // Narration is discarded and should not increase the space allowed for expanding text and images.
+    const budget = epubExpansionBudget(Math.min(archiveBytes, compressedBytes), this.config.maxOutputBytes);
+    if (!Number.isSafeInteger(retainedBytes) || !Number.isSafeInteger(compressedBytes) || retainedBytes > budget) {
+      throw new BadRequestException('Invalid EPUB: retained resources exceed the rebuild expansion budget');
     }
   }
 

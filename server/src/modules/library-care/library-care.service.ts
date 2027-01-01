@@ -21,7 +21,6 @@ import type { LibraryCareQuery } from './dto/library-care.dto';
 const PAGE_SIZE = 40;
 const FILE_BATCH = 20;
 const EBOOKS = new Set<string>(BOOK_REQUEST_FORMATS_BY_MEDIA_KIND.ebook);
-const MAX_EPUB_SIZE = 64 * 1024 * 1024;
 const audioRoot = /^(?:audio[-_ ]?books?|有声(?:书|读物))$/i;
 const ebookRoot = /^(?:e[-_ ]?books?|电子书)$/i;
 
@@ -158,7 +157,6 @@ export class LibraryCareService {
     }
     if (size !== null && size !== actual) return 'changed';
     if (format !== 'epub' && format !== 'kepub') return null;
-    if (actual > MAX_EPUB_SIZE) return 'unchecked';
     try {
       await assertSourceEpub(path);
       return null;

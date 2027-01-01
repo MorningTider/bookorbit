@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { crc32 } from 'zlib';
@@ -71,8 +71,8 @@ const READALOUD_CSS = `.storyteller-readaloud span { color: inherit; }`;
 
 type Entry = { name: string; content: string | Buffer; store?: boolean };
 
-async function buildZip(path: string, entries: Entry[]): Promise<void> {
-  const archive = new ZipArchive({ zlib: { level: 0 } });
+async function buildZip(path: string, entries: Entry[], level = 0): Promise<void> {
+  const archive = new ZipArchive({ zlib: { level } });
   const chunks: Buffer[] = [];
   archive.on('data', (chunk: Buffer) => chunks.push(chunk));
   const done = new Promise<void>((resolve, reject) => {
@@ -167,18 +167,6 @@ function makeService(limits: Partial<typeof DEFAULT_LIMITS> = {}): AudiolessEpub
   return new AudiolessEpubService({ ...DEFAULT_LIMITS, ...limits });
 }
 
-async function collectArchive(archive: ZipArchive): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  archive.on('data', (chunk: Buffer) => chunks.push(chunk));
-  const done = new Promise<void>((resolve, reject) => {
-    archive.on('end', resolve);
-    archive.on('error', reject);
-  });
-  await archive.finalize();
-  await done;
-  return Buffer.concat(chunks);
-}
-
 type StrippedEpub = {
   bytes: Buffer;
   names: string[];
@@ -188,8 +176,9 @@ type StrippedEpub = {
 };
 
 async function strip(service: AudiolessEpubService, epubPath: string): Promise<StrippedEpub> {
-  const result = await service.createArchive(epubPath);
-  const bytes = await collectArchive(result.archive);
+  const destination = `${epubPath}.stripped.epub`;
+  const result = await service.writeArchive(epubPath, destination);
+  const bytes = await readFile(destination);
   const zip = await unzipper.Open.buffer(bytes);
   return {
     bytes,
@@ -430,19 +419,39 @@ describe('AudiolessEpubService', () => {
       await expect(makeService({ maxMetadataBytes: 1024 }).createArchive(path)).rejects.toThrow(/EPUB resource exceeds inspection limit/);
     });
 
-    it('rejects when the retained text would exceed the output limit', async () => {
-      const path = await fixture('huge-output', readaloudEntries());
+    it('rebuilds retained resources larger than the configured expansion baseline', async () => {
+      const path = await fixture('large-output', readaloudEntries());
+      const stripped = await strip(makeService({ maxOutputBytes: 512 }), path);
 
-      await expect(makeService({ maxOutputBytes: 512 }).createArchive(path)).rejects.toThrow(/rebuild limit/);
+      expect(stripped.bytes.length).toBeGreaterThan(512);
+      expect(stripped.removedEntries).toBe(4);
     });
 
-    it('measures the output limit against retained entries only, ignoring stripped audio', async () => {
-      const path = await fixture('audio-heavy', readaloudEntries());
+    it('rejects excessive expansion even when the audio to be removed occupies most of the source', async () => {
+      const path = join(dir, 'excessive-expansion.epub');
+      await buildZip(
+        path,
+        [
+          ...readaloudEntries(),
+          { name: 'OEBPS/images/banner.jpg', content: Buffer.alloc(128 * 1024) },
+          { name: 'OEBPS/audio/ch1.mp3', content: Buffer.alloc(128 * 1024), store: true },
+        ].filter((entry) => entry.name !== 'OEBPS/audio/ch1.mp3' || entry.store),
+        6,
+      );
 
-      // The two 2 KB audio entries alone would blow this budget if they were counted.
-      const stripped = await strip(makeService({ maxOutputBytes: 3072 }), path);
+      await expect(makeService({ maxOutputBytes: 512 }).createArchive(path)).rejects.toThrow(/expansion budget/);
+    });
 
-      expect(stripped.removedEntries).toBe(4);
+    it('checks the inflated size of a retained entry while streaming it', async () => {
+      const path = await fixture('inconsistent-image', readaloudEntries());
+      const zip = await unzipper.Open.file(path);
+      zip.files.find((file) => file.path === 'OEBPS/images/cover.jpg')!.uncompressedSize++;
+      const open = vi.spyOn(unzipper.Open, 'file').mockResolvedValueOnce(zip);
+      try {
+        await expect(service.writeArchive(path, join(dir, 'invalid.epub'))).rejects.toThrow(/size differs/);
+      } finally {
+        open.mockRestore();
+      }
     });
   });
 
@@ -512,21 +521,18 @@ describe('AudiolessEpubService', () => {
 
     it('settles the build when finalize rejects without emitting an error event', async () => {
       const failing = makeService();
-      const archive = { on: vi.fn(), pipe: vi.fn(), finalize: vi.fn().mockRejectedValue(new Error('deflate exploded')) };
-      vi.spyOn(failing, 'createArchive').mockResolvedValue({
-        archive: archive as unknown as ZipArchive,
-        removedEntries: 0,
-        sanitizedEntries: 0,
-      });
+      const path = await fixture('finalize', readaloudEntries());
+      const finalize = vi.spyOn(ZipArchive.prototype, 'finalize').mockRejectedValueOnce(new Error('deflate exploded'));
       const unhandled: unknown[] = [];
       const onUnhandled = (reason: unknown) => unhandled.push(reason);
       process.on('unhandledRejection', onUnhandled);
 
       try {
-        await expect(failing.writeArchive('/ignored.epub', join(dir, 'finalize-failure.epub'))).rejects.toThrow('deflate exploded');
+        await expect(failing.writeArchive(path, join(dir, 'finalize-failure.epub'))).rejects.toThrow('deflate exploded');
         await new Promise((resolve) => setImmediate(resolve));
       } finally {
         process.off('unhandledRejection', onUnhandled);
+        finalize.mockRestore();
       }
 
       expect(unhandled).toEqual([]);

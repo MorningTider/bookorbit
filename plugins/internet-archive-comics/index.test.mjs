@@ -37,10 +37,16 @@ test("rejects restricted, unlicensed, dark, mismatched and private resources", (
   assert.deepEqual(mapItem({ ...item(), is_dark: true }, "test-comic"), []);
   assert.deepEqual(mapItem({ ...item(), files: [{ name: "comic.cbz", size: "1024", private: true }] }, "test-comic"), []);
 });
-test("rejects unsafe filenames, invalid lengths and oversized files; selects the smallest valid CBZ", () => {
+test("checks file names and lengths and chooses the smallest valid CBZ", () => {
   const files = ["../comic.cbz", "dir/comic.cbz", "dir\\comic.cbz", "image.zip", "comic\x00.cbz"].map((name) => ({ name, size: "10" }));
-  files.push({ name: "too-large.cbz", size: String(513 * 1024 * 1024) }, { name: "empty.cbz", size: "0" }, { name: "invalid.cbz", size: "Infinity" });
+  files.push(
+    { name: "invalid-length.cbz", size: String(Number.MAX_SAFE_INTEGER + 1) },
+    { name: "empty.cbz", size: "0" },
+    { name: "invalid.cbz", size: "Infinity" },
+  );
   assert.deepEqual(mapItem({ ...item(), files }, "test-comic"), []);
+  files.push({ name: "big.cbz", size: String(9 * 1024 ** 3) });
+  assert.equal(mapItem({ ...item(), files }, "test-comic")[0].sizeBytes, 9 * 1024 ** 3);
   files.push({ name: "large.cbz", size: "2048" }, { name: "small.cbz", size: "1024" });
   assert.equal(mapItem({ ...item(), files }, "test-comic")[0].guid, "test-comic/small.cbz");
 });

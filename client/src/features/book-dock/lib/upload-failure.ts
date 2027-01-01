@@ -1,13 +1,11 @@
 import { UploadErrorCode } from '@bookorbit/types'
 
-import { formatBytes } from '@/lib/formatting'
 import type { UploadFailure } from '@/lib/upload-session'
 
 export type BookDockUploadFailure =
   | { kind: 'unsupported'; extension: string }
   /** The dock's library does not take this format, so the file was never sent. */
   | { kind: 'notAllowed'; extension: string; library: string }
-  | { kind: 'tooLarge'; limitBytes: number }
   | UploadFailure
 
 /** A translation key, or server-authored text shown as-is when no translated reason fits. */
@@ -37,8 +35,6 @@ export function describeUploadFailure(failure: BookDockUploadFailure): UploadFai
         : { key: 'bookDock.uploadFailures.reason.noExtension' }
     case 'notAllowed':
       return { key: 'bookDock.uploadFailures.reason.notAllowed', params: { extension: failure.extension, library: failure.library } }
-    case 'tooLarge':
-      return { key: 'bookDock.uploadFailures.reason.tooLarge', params: { limit: formatBytes(failure.limitBytes) } }
     case 'network':
       return { key: 'bookDock.uploadFailures.reason.network' }
     case 'server': {

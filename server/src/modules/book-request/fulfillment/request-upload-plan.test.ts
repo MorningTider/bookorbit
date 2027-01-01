@@ -9,7 +9,6 @@ const validator = new UploadValidatorService();
 const ebook: RequestUploadPlanContext = {
   mediaKind: 'ebook',
   title: 'Mexican Gothic',
-  maxFileSizeBytes: 4096 * MB,
   sanitizeName: (name) => validator.sanitizeFilename(name),
 };
 const audiobook: RequestUploadPlanContext = { ...ebook, mediaKind: 'audiobook', title: 'The Silent Patient' };
@@ -131,11 +130,11 @@ describe('planRequestUpload', () => {
     expect(plan.files[0]).toMatchObject({ role: 'skipped', skipReason: 'unsupported' });
   });
 
-  it('flags a file over the upload limit', () => {
-    const { plan } = planRequestUpload([{ path: 'Mexican Gothic.epub', sizeBytes: 20 * MB }], { ...ebook, maxFileSizeBytes: 10 * MB });
-
-    expect(plan.status).toBe('file_too_large');
-    expect(plan.files[0]!.tooLarge).toBe(true);
+  it('accepts a book above the old upload limit and keeps numeric limits for older clients', () => {
+    const { plan } = planRequestUpload([{ path: 'Mexican Gothic.epub', sizeBytes: 12 * 1024 * MB }], ebook);
+    expect(plan.status).toBe('ready');
+    expect(plan.files[0]!.tooLarge).toBe(false);
+    expect(plan.maxFileSizeBytes).toBe(Number.MAX_SAFE_INTEGER);
   });
 
   it('leaves out empty files and files deeper than the import reads', () => {

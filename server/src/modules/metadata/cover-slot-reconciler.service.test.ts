@@ -1,7 +1,7 @@
 import { ZipArchive } from 'archiver';
 import { execFile as execFileCallback } from 'child_process';
 import { createWriteStream } from 'fs';
-import { chmod, copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from 'fs/promises';
+import { chmod, copyFile, mkdir, mkdtemp, readdir, rm, truncate, writeFile } from 'fs/promises';
 import { createRequire } from 'module';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
@@ -12,6 +12,7 @@ import type { CoverMedia, CoverMedium } from '@bookorbit/types';
 
 import { FileLockService } from '../../common/services/file-lock.service';
 import type { BookCoverContext, BookCoverSlotRow, BookCoverSourceFile } from '../book-cover-store/book-cover-store.repository';
+import type { MetadataExtractionService as ExtractionService } from './metadata-extraction.service';
 import type { CoverSlotReconciler as CoverSlotReconcilerType } from './cover-slot-reconciler.service';
 import { progressiveJpeg } from './lib/cover-test-fixtures';
 
@@ -168,6 +169,7 @@ describe('CoverSlotReconciler on real files', () => {
   let ffmpegPath: string;
   let repository: MemoryCoverRepository;
   let reconciler: CoverSlotReconcilerType;
+  let extraction: ExtractionService;
   let nextBookId = 1;
 
   beforeAll(async () => {
@@ -199,7 +201,20 @@ describe('CoverSlotReconciler on real files', () => {
       { emitChanged: vi.fn() } as never,
       new FileLockService(),
     );
-    reconciler = new CoverSlotReconciler(store, new MetadataExtractionService({ extractMetadata: vi.fn(), extractCover: vi.fn() } as never));
+    extraction = new MetadataExtractionService({ extractMetadata: vi.fn(), extractCover: vi.fn() } as never);
+    reconciler = new CoverSlotReconciler(store, extraction);
+  });
+
+  it('avoids buffering a large attached book when filling the cover slot', async () => {
+    const extractCover = vi.spyOn(extraction, 'extractEmbeddedCover').mockResolvedValue(null);
+    const bookId = nextBookId++;
+    const absolutePath = join(dataPath, 'book.mobi');
+    const sizeBytes = 256 * 1024 ** 2;
+    await writeFile(absolutePath, '');
+    await truncate(absolutePath, sizeBytes);
+    repository.addBook(bookId, [{ absolutePath, format: 'mobi', role: 'content', sizeBytes, mediaOverlayAvailable: false }]);
+    await reconciler.reconcile(bookId, { filesChanged: true });
+    expect(extractCover).not.toHaveBeenCalled();
   });
 
   async function image(width: number, height: number, color = { r: 30, g: 90, b: 160 }): Promise<Buffer> {

@@ -19,12 +19,11 @@ import type { RequestUser } from '../../common/types/request-user';
 import { storageConfig } from '../../config/config';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import {
-  HARD_MAX_UPLOAD_BYTES,
+  LEGACY_UPLOAD_CAPACITY_BYTES,
   UPLOAD_CHUNK_SIZE_BYTES,
   UPLOAD_SESSION_RETENTION_MS,
   UPLOAD_SESSION_TTL_MS,
 } from '../../common/constants/upload.constants';
-import { AppSettingsService } from '../app-settings/app-settings.service';
 import { LibraryService } from '../library/library.service';
 import { BookDockIngestService } from '../book-dock/book-dock-ingest.service';
 import { LibraryDockService } from '../book-dock/library-dock.service';
@@ -49,7 +48,6 @@ export class UploadSessionService implements OnApplicationBootstrap {
   constructor(
     @Inject(storageConfig.KEY) storage: ConfigType<typeof storageConfig>,
     private readonly repo: UploadSessionRepository,
-    private readonly appSettings: AppSettingsService,
     private readonly libraryService: LibraryService,
     private readonly validator: UploadValidatorService,
     private readonly storageService: UploadStorageService,
@@ -73,13 +71,12 @@ export class UploadSessionService implements OnApplicationBootstrap {
   }
 
   async capabilities(user: RequestUser): Promise<UploadCapabilitiesResponse> {
-    const maxMb = await this.appSettings.getMaxUploadSizeMb();
     const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
     const [libraryRows, folderRows] = await Promise.all([this.repo.findCapabilityLibraries(libraryIds), this.repo.findCapabilityFolders(libraryIds)]);
 
     const canUploadToLibrary = this.hasPermission(user, Permission.LibraryUpload);
     return {
-      maxFileSizeBytes: Math.min(HARD_MAX_UPLOAD_BYTES, maxMb * 1_024 * 1_024),
+      maxFileSizeBytes: LEGACY_UPLOAD_CAPACITY_BYTES,
       chunkSizeBytes: UPLOAD_CHUNK_SIZE_BYTES,
       supportedFormats: [...UPLOAD_SUPPORTED_FORMATS],
       canUploadToLibrary,
@@ -108,10 +105,6 @@ export class UploadSessionService implements OnApplicationBootstrap {
     // key across a retry were handed the failed, cancelled or expired session back, which can never
     // receive or complete, and the unique index refused them a new one.
     if (existing) await this.repo.releaseIdempotencyKey(existing.id);
-
-    const maxMb = await this.appSettings.getMaxUploadSizeMb();
-    const maxBytes = Math.min(HARD_MAX_UPLOAD_BYTES, maxMb * 1_024 * 1_024);
-    if (dto.sizeBytes > maxBytes) throw uploadError.tooLarge(`File exceeds the ${maxMb} MB upload limit`);
 
     const filename = this.validator.sanitizeFilename(dto.filename);
     const target = this.parseTarget(dto);

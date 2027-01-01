@@ -2,7 +2,7 @@ import type { BookSourceJobProgress } from '@bookorbit/types';
 import { Interval } from '@nestjs/schedule';
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { opendir, lstat, mkdir, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { opendir, lstat, mkdir, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { createServer } from 'node:net';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -21,7 +21,6 @@ const RELEASE_HASHES: Record<string, string> = {
   x64: 'd9db872448e3cda78a18eaa3c7ee162ce631251ed51eb789f8e6676abe118722',
   arm64: '3df139fd891ebcf88c6c8b476c755b45e61b3c31075e0b465fc9d14c46800201',
 };
-const MAX_BOOK_BYTES = 64 * 1024 * 1024;
 
 export class TomatoBusyException extends ConflictException {
   constructor() {
@@ -68,14 +67,6 @@ export class TomatoRuntimeService {
     } finally {
       this.busy = false;
     }
-  }
-
-  async download(
-    bookId: string,
-    signal: AbortSignal,
-    onProgress?: (progress: BookSourceJobProgress) => void,
-  ): Promise<{ content: Buffer; title: string }> {
-    return this.withDownload(bookId, signal, onProgress, async (file, title) => ({ title, content: await readFile(file) }));
   }
 
   async withDownload<T>(
@@ -212,15 +203,16 @@ export class TomatoRuntimeService {
       if (files.length !== 1) throw new BadGatewayException('番茄下载未生成唯一 EPUB');
       const file = join(output, files[0]!);
       const stat = await lstat(file);
-      if (!stat.isFile() || stat.isSymbolicLink() || stat.size === 0 || stat.size > MAX_BOOK_BYTES)
-        throw new BadGatewayException('番茄 EPUB 为空或超过 64 MiB');
-      await assertSourceEpub(file, { expectedChapters, signal: deadline });
+      if (!stat.isFile() || stat.isSymbolicLink()) throw new BadGatewayException('番茄 EPUB 不是普通文件，未入库');
+      if (!stat.size) throw new BadGatewayException('番茄 EPUB 为空，未入库');
       deadline.throwIfAborted();
+      idle.dispose();
+      await assertSourceEpub(file, { expectedChapters, signal });
+      signal.throwIfAborted();
       this.logger.log(
         `[book_source.tomato_download] [end] bookId=${bookId} durationMs=${Date.now() - startedAt} bytes=${stat.size} - download completed`,
       );
       complete = true;
-      idle.dispose();
       return await useFile(file, title);
     } catch (caught) {
       if (complete) throw caught;

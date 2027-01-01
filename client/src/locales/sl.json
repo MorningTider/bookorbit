@@ -892,13 +892,7 @@
         "achievementBackfillConfirm": "Zaženi naknadni izračun dosežkov za vse dosežke pri vseh uporabnikih? To lahko traja dlje časa.",
         "achievementBackfillComplete": "Naknadni izračun dosežkov zaključen: podeljenih {count} nagrad",
         "backfillRunFailed": "Zagon naknadnega izračuna ni uspel",
-        "achievementBackfillFailed": "Zagon naknadnega izračuna dosežkov ni uspel: {error}",
-        "uploadsGroup": "Nalaganja",
-        "maxUploadSize": "Omejitev največje velikosti datoteke za nalaganje",
-        "maxUploadSizeHint": "Nastavite največjo dovoljeno velikost za nalaganje datotek v sistemu.",
-        "save": "Shrani",
-        "uploadSizeInvalid": "Omejitev velikosti nalaganja mora biti večja od 0",
-        "uploadSizeUpdated": "Omejitev velikosti nalaganja posodobljena"
+        "achievementBackfillFailed": "Zagon naknadnega izračuna dosežkov ni uspel: {error}"
       },
       "migration": {
         "title": "Selitev",
@@ -4240,7 +4234,7 @@
         "metadata-genre-blocklist": "Žanrske vrednosti, ki so naštete tukaj, so odstranjene iz rezultatov ponudnika, preden so napisani metapodatki, zato oznake, kot je Audiobook, ne vnašajte v svoje knjige.",
         "metadata-reminders": "Izberite, katera manjkajoča polja se prikažejo v opomnikih. To spremeni samo opomnike, ne pa metapodatkovne rezultate.",
         "file-naming": "Vzorci map in imen datotek, ki se uporabljajo, ko BookOrbit preimenuje knjige na disku, s predogledom rezultata in kaj se zgodi, ko manjka vrednost.",
-        "maintenance": "Strežnik: omejitev velikosti nalaganja, pretekli uvoz, obnovo priporočil, zapolnitev dosežkov in preverjanje posodobitev.",
+        "maintenance": "Preglejte pretekle uvoze, znova ustvarite priporočila, preračunajte dosežke in preverite posodobitve.",
         "kobo": "Povežite kobo e-bralnike, izberite, kako knjige, policah in branje napredek sinhronizacijo, in sledite vsaki napravi je nedavno sinhronizacijo dejavnost.",
         "koreader": "Uskladite napredek, branje dejavnost in poudarja s KOReader, dobili sinhronizacijo URL in plugin, in upravljanje naprav, ki se povezujejo.",
         "opds": "Vklopi katalog OPDS in ustvari račune, tako da lahko aplikacije za branje tretjih oseb brskajo in prenašajo vaše knjige.",
@@ -6315,7 +6309,7 @@
         "title": "Dodaj datoteko",
         "dropzone": {
           "title": "Povlecite datoteke sem ali kliknite za brskanje",
-          "hint": "epub, pdf, mobi, cbz, m4b in več - do {size} MB vsaka"
+          "hint": "epub, pdf, mobi, cbz, m4b in več"
         },
         "addMore": "Dodaj več datotek",
         "fileCount": "{count, plural, =0 {brez datotek} one {ena datoteka} two {# datotek} few {# datotek} other {# datotek}}",
@@ -7864,7 +7858,6 @@
       "reason": {
         "unsupported": "Nepodprta vrsta datoteke: .{extension}",
         "noExtension": "Datoteka nima pripone, zato njena oblika ni znana",
-        "tooLarge": "Večje od {limit} Omejitev pošiljanja",
         "tooLargeServer": "Večja od omejitve pošiljanja strežnika",
         "tooLargeProxy": "Zavrnjen kot prevelik, preden je dosegel BookOrbit, verjetno z obratno posrednik",
         "storageFull": "Strežnik je izven prostora za shranjevanje",
@@ -10690,7 +10683,7 @@
       },
       "dropzone": {
         "title": "Povlecite datoteke sem ali kliknite za brskanje",
-        "hint": "{formats} - do {size} MB vsaka"
+        "hint": "{formats}"
       }
     }
   },

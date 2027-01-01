@@ -1017,13 +1017,7 @@
         "achievementBackfillConfirm": "Elindítod a trófeák utólagos kiosztását minden felhasználónál? Ez a folyamat eltarthat egy ideig.",
         "achievementBackfillComplete": "A trófeák utólagos kiosztása befejeződött: {count} trófea kiosztva",
         "backfillRunFailed": "Az utólagos kiosztás sikertelen volt",
-        "achievementBackfillFailed": "A trófeák utólagos kiosztása sikertelen volt: {error}",
-        "uploadsGroup": "Feltöltések",
-        "maxUploadSize": "Maximális feltöltési fájlméret",
-        "maxUploadSizeHint": "A rendszerszintű feltöltési fájlméret-korlát beállítása.",
-        "save": "Mentés",
-        "uploadSizeInvalid": "A feltöltési fájlméret-korlátnak nagyobbnak kell lennie, mint 0",
-        "uploadSizeUpdated": "Feltöltési fájlméret-korlát frissítve"
+        "achievementBackfillFailed": "A trófeák utólagos kiosztása sikertelen volt: {error}"
       },
       "migration": {
         "title": "Migrálás",
@@ -5225,7 +5219,7 @@
         "metadata-genre-blocklist": "Az itt felsorolt zsánerértékek törlődnek a szolgáltatói találatokból a metaadatok írása előtt, így az olyan címkék, mint az Hangoskönyv, kimaradnak a könyveidből.",
         "metadata-reminders": "Válaszd ki, hogy mely hiányzó mezők jelenjenek meg a könyv-emlékeztetőkben. Ez csak az emlékeztetőket módosítja, a metaadat-pontszámokat nem.",
         "file-naming": "Mappa- és fájlnévminták, amelyeket a BookOrbit használ a könyvek lemezen történő átnevezésekor, az eredmény előnézetével, valamint a hiányzó értékek esetén alkalmazott eljárással.",
-        "maintenance": "Szerverkarbantartás: feltöltési méretkorlát, korábbi importálások, ajánlások újraépítése, trófeák visszamenőleges kiosztása és frissítések keresése.",
+        "maintenance": "Korábbi importálások áttekintése, ajánlások újraépítése, trófeák visszamenőleges kiosztása és frissítések keresése.",
         "kobo": "Kobo e-olvasók csatlakoztatása, a könyvek, polcok és az olvasási haladás szinkronizálási módjának kiválasztása, valamint az egyes eszközök legutóbbi szinkronizálási tevékenységének követése.",
         "koreader": "Haladás, olvasási aktivitás és kiemelések szinkronizálása a KOReaderrel, a szinkronizálási URL és a bővítmény lekérése, valamint a csatlakozó eszközök kezelése.",
         "opds": "OPDS-katalógus bekapcsolása és fiókok létrehozása, hogy a külső olvasóalkalmazások böngészhessék és letölthessék a könyveidet.",
@@ -8101,7 +8095,7 @@
         "title": "Fájl hozzáadása",
         "dropzone": {
           "title": "Húzz ide fájlokat vagy kattints a kiválasztáshoz",
-          "hint": "epub, pdf, mobi, cbz, m4b és társaik - egyenként legfeljebb {size} MB"
+          "hint": "epub, pdf, mobi, cbz, m4b és társaik"
         },
         "addMore": "További fájlok hozzáadása",
         "fileCount": "{count, plural,=0 {nincsenek fájlok} one {egy fájl} other {# fájl}}",
@@ -11423,7 +11417,6 @@
       "reason": {
         "unsupported": "Nem támogatott fájltípus: .{extension}",
         "noExtension": "A fájlnak nincs kiterjesztése, ezért a formátuma ismeretlen",
-        "tooLarge": "Nagyobb a feltöltési korlátnál: {limit}",
         "tooLargeServer": "Nagyobb a szerver feltöltési korlátjánál",
         "tooLargeProxy": "Túl nagy méret miatt elutasítva, mielőtt elérte volna a BookOrbitot, valószínűleg egy fordított proxy által",
         "storageFull": "A szerveren elfogyott a tárhely",
@@ -15245,7 +15238,7 @@
       },
       "dropzone": {
         "title": "Húzz ide fájlokat vagy kattints a tallózáshoz",
-        "hint": "{formats} - egyenként legfeljebb {size} MB"
+        "hint": "{formats}"
       },
       "dock": {
         "howToAdd": "Így adhatod hozzá őket",

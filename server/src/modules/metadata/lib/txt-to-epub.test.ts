@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, truncate, writeFile } from 'fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import * as unzipper from 'unzipper';
@@ -116,13 +116,12 @@ describe('convertTxtToEpub', () => {
     await expect(archive.files.find((entry) => entry.path === 'OEBPS/cover.jpg')!.buffer()).resolves.toEqual(Buffer.from('cover-bytes'));
   });
 
-  it('rejects oversized TXT before creating an EPUB', async () => {
+  it('rejects an oversized individual line without leaving an EPUB', async () => {
     const source = join(directory, 'large.txt');
     const destination = join(directory, 'large.epub');
-    await writeFile(source, 'x');
-    await truncate(source, 128 * 1024 * 1024 + 1);
+    await writeFile(source, 'x'.repeat(1024 * 1024 + 1));
 
-    await expect(convertTxtToEpub(source, destination, 'large')).rejects.toThrow('conversion limit');
+    await expect(convertTxtToEpub(source, destination, 'large')).rejects.toThrow('单行');
     await expect(readFile(destination)).rejects.toMatchObject({ code: 'ENOENT' });
   });
   it('recognizes Chinese chapters without spaces and removes invalid XML control characters', async () => {

@@ -75,9 +75,7 @@ export type GeneratedFileSource = {
 };
 
 /**
- * Puts files the server produced itself into a book folder. Unlike an upload there is no request
- * body to bound, so the admin upload limit doesn't apply, and the copy is staged inside the book
- * folder rather than in `/tmp`, which is memory-backed in the container.
+ * Stages server-generated files in the book folder for an atomic rename on the destination volume.
  */
 @Injectable()
 export class GeneratedBookFileService {

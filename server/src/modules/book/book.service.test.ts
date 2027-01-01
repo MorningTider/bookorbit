@@ -809,16 +809,24 @@ describe('BookService', () => {
       await expect(service.getExportFiles([1], user, 'all')).rejects.toThrow(BadRequestException);
     });
 
-    it('throws when projected export size exceeds limit', async () => {
+    it.each(['primary', 'all', 'audio'] as const)('plans a %s ZIP larger than 8 GiB and keeps the full size estimate', async (scope) => {
       const { service, bookRepo, appSettings } = makeService();
       const user = makeUser();
 
       appSettings.getDownloadPattern.mockResolvedValue('{title}');
       bookRepo.findLibraryIdsByBookIds.mockResolvedValue([{ id: 1, libraryId: 77 }]);
-      bookRepo.findPrimaryFilesByBookIds.mockResolvedValue([{ bookId: 1, absolutePath: '/books/a.epub', format: 'epub', sizeBytes: 9_000_000_000 }]);
+      const primary = { bookId: 1, absolutePath: '/books/a.epub', format: 'epub', sizeBytes: 9_000_000_000 };
+      bookRepo.findPrimaryFilesByBookIds.mockResolvedValue([primary]);
+      bookRepo.findAllFilesByBookIds.mockResolvedValue([
+        primary,
+        { bookId: 1, absolutePath: '/books/1.m4b', format: 'm4b', sizeBytes: 5_000_000_000 },
+        { bookId: 1, absolutePath: '/books/2.m4b', format: 'm4b', sizeBytes: 5_000_000_000 },
+      ]);
       bookRepo.findPatternMetadataByBookIds.mockResolvedValue([metaRow(1, { title: 'Huge' })]);
 
-      await expect(service.getExportFiles([1], user, 'primary')).rejects.toThrow(BadRequestException);
+      const plan = await service.getExportFiles([1], user, scope);
+      expect(plan.projectedBytes).toBe({ primary: 9_000_000_000, all: 19_000_000_000, audio: 10_000_000_000 }[scope]);
+      expect(plan.files).toHaveLength({ primary: 1, all: 3, audio: 2 }[scope]);
     });
   });
 

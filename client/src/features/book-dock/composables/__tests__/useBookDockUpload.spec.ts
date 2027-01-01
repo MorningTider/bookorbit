@@ -82,8 +82,7 @@ function book(name: string, sizeBytes = 16): File {
 
 async function loadComposable() {
   const module = await import('../useBookDockUpload')
-  const { useAppInfo } = await import('@/features/settings/composables/useAppInfo')
-  return { upload: module.useBookDockUpload(), useBookDockUpload: module.useBookDockUpload, appInfo: useAppInfo() }
+  return { upload: module.useBookDockUpload(), useBookDockUpload: module.useBookDockUpload }
 }
 
 beforeEach(() => {
@@ -136,15 +135,17 @@ describe('useBookDockUpload client-side validation', () => {
     expect(upload.failures.value).toHaveLength(0)
   })
 
-  it('rejects a file over the configured upload limit before sending it', async () => {
-    const { upload, appInfo } = await loadComposable()
-    appInfo.maxUploadSizeMb.value = 1
+  it('starts a session for a multi-gigabyte book', async () => {
+    const { upload } = await loadComposable()
+    sessionMocks.uploadWithSession.mockResolvedValueOnce({ ok: true, session: { status: 'completed', bookDockFileId: 12 } })
+    const file = book('large.epub')
+    Object.defineProperty(file, 'size', { value: 8192 * MB })
 
-    upload.addFiles([book('huge.epub', 2 * MB)])
+    upload.addFiles([file])
     await flushPromises()
 
-    expect(FakeXhr.sent).toHaveLength(0)
-    expect(upload.failures.value[0]?.failure).toEqual({ kind: 'tooLarge', limitBytes: MB })
+    expect(sessionMocks.uploadWithSession).toHaveBeenCalledWith(expect.objectContaining({ file, target: { kind: 'book_dock' } }))
+    expect(upload.failures.value).toHaveLength(0)
   })
 
   it('sends the valid files of a mixed selection and reports only the invalid one', async () => {

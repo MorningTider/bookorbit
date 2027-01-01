@@ -903,13 +903,7 @@
         "achievementBackfillConfirm": "すべてのユーザのすべてのアチーブメントに対してアチーブメントバックフィルを実行しますか？これは時間がかかる場合があります。",
         "achievementBackfillComplete": "アチーブメントバックフィル完了: {count} アワードが付与されました",
         "backfillRunFailed": "バックフィルを実行できませんでした",
-        "achievementBackfillFailed": "アチーブメントバックフィルを実行できませんでした: {error}",
-        "uploadsGroup": "アップロード",
-        "maxUploadSize": "アップロードファイルの最大サイズ制限",
-        "maxUploadSizeHint": "システム全体のファイルアップロードの最大サイズ制限を設定します。",
-        "save": "保存",
-        "uploadSizeInvalid": "アップロードサイズの上限は0より大きくなければなりません",
-        "uploadSizeUpdated": "アップロードサイズ上限が更新されました"
+        "achievementBackfillFailed": "アチーブメントバックフィルを実行できませんでした: {error}"
       },
       "migration": {
         "title": "移行",
@@ -4249,7 +4243,7 @@
         "metadata-genre-blocklist": "ここに記載されているジャンルの値は、メタデータが書き込まれる前にプロバイダの結果から取り除かれるため、Audiobook のようなラベルは本から外れます。",
         "metadata-reminders": "ブックのリマインダーに表示される不足している項目を選択します。これにより、リマインダーのみが変更され、メタデータの得点は変更されません。",
         "file-naming": "BookOrbitがディスク上のブック名を変更する際に使用するフォルダとファイル名パターン 結果のプレビューと値が欠落した場合の動作を示しています",
-        "maintenance": "サーバーのハウスキーピング: アップロードサイズの制限、過去のインポート、再構築の推奨事項、実績のバックフィル、更新の確認。",
+        "maintenance": "過去のインポートの確認、おすすめの再構築、実績の再計算、更新の確認を行います。",
         "kobo": "Kobo e-リーダーを接続し、書籍、棚、読み取り進行状況の同期方法を選択し、各デバイスの最近の同期アクティビティに従ってください。",
         "koreader": "進行状況を同期し、アクティビティとハイライトをKOReaderで読み取り、同期URLとプラグインを取得し、接続するデバイスを管理します。",
         "opds": "OPDS カタログをオンにしてアカウントを作成し、サードパーティの読書アプリがブックを閲覧してダウンロードできるようにします。",
@@ -6323,7 +6317,7 @@
         "title": "ファイルを追加",
         "dropzone": {
           "title": "ここにファイルをドロップまたはクリックして参照する",
-          "hint": "epub、pdf、mobi、cbz、m4b、その他 - 最大 {size} MB"
+          "hint": "epub、pdf、mobi、cbz、m4b、その他"
         },
         "addMore": "さらにファイルを追加",
         "fileCount": "{count, plural, =0 {ファイル} one {ファイル} other {# ファイル}}",
@@ -7872,7 +7866,6 @@
       "reason": {
         "unsupported": "サポートされていないファイル形式: .{extension}",
         "noExtension": "ファイルに拡張子がないため、その形式は不明です",
-        "tooLarge": "{limit} のアップロード制限より大きい",
         "tooLargeServer": "サーバーのアップロード制限より大きい",
         "tooLargeProxy": "BookOrbitに達する前に大きすぎると拒否されました。おそらくリバースプロキシによります。",
         "storageFull": "サーバーのストレージ容量が足りません",
@@ -10692,7 +10685,7 @@
       },
       "dropzone": {
         "title": "ここにファイルをドロップまたはクリックして参照する",
-        "hint": "{formats} - それぞれ {size} MBまで"
+        "hint": "{formats}"
       }
     }
   },

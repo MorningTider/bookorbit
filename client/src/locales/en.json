@@ -1025,13 +1025,7 @@
         "achievementBackfillConfirm": "Run achievement backfill for all achievements across all users? This may take a while.",
         "achievementBackfillComplete": "Achievement backfill complete: {count} awards granted",
         "backfillRunFailed": "Failed to run backfill",
-        "achievementBackfillFailed": "Failed to run achievement backfill: {error}",
-        "uploadsGroup": "Uploads",
-        "maxUploadSize": "Maximum upload file size limit",
-        "maxUploadSizeHint": "Configure the maximum size limit for file uploads across the system.",
-        "save": "Save",
-        "uploadSizeInvalid": "Upload size limit must be greater than 0",
-        "uploadSizeUpdated": "Upload size limit updated"
+        "achievementBackfillFailed": "Failed to run achievement backfill: {error}"
       },
       "migration": {
         "title": "Migration",
@@ -5239,7 +5233,7 @@
         "metadata-genre-blocklist": "Genre values listed here are stripped from provider results before metadata is written, so labels like Audiobook stay out of your books.",
         "metadata-reminders": "Choose which missing fields show up in book reminders. This changes the reminders only, not metadata scores.",
         "file-naming": "Folder and file name patterns used when BookOrbit renames books on disk, with a preview of the result and what happens when a value is missing.",
-        "maintenance": "Server housekeeping: the upload size limit, past imports, rebuilding recommendations, backfilling achievements and checking for updates.",
+        "maintenance": "Review past imports, rebuild recommendations, backfill achievements and check for updates.",
         "kobo": "Connect Kobo e-readers, choose how books, shelves and reading progress sync, and follow each device's recent sync activity.",
         "koreader": "Sync progress, reading activity and highlights with KOReader, get the sync URL and plugin, and manage the devices that connect.",
         "opds": "Turn on the OPDS catalog and create accounts so third-party reading apps can browse and download your books.",
@@ -8118,7 +8112,7 @@
         "title": "Add File",
         "dropzone": {
           "title": "Drop files here or click to browse",
-          "hint": "epub, pdf, mobi, cbz, m4b and more - up to {size} MB each"
+          "hint": "epub, pdf, mobi, cbz, m4b and more"
         },
         "addMore": "Add more files",
         "fileCount": "{count, plural, =0 {no files} one {one file} other {# files}}",
@@ -11489,7 +11483,6 @@
       "reason": {
         "unsupported": "Unsupported file type: .{extension}",
         "noExtension": "The file has no extension, so its format is unknown",
-        "tooLarge": "Larger than the {limit} upload limit",
         "tooLargeServer": "Larger than the server upload limit",
         "tooLargeProxy": "Rejected as too large before it reached BookOrbit, likely by a reverse proxy",
         "storageFull": "The server is out of storage space",
@@ -15532,7 +15525,7 @@
       },
       "dropzone": {
         "title": "Drop files here or click to browse",
-        "hint": "{formats} - up to {size} MB each"
+        "hint": "{formats}"
       },
       "dock": {
         "howToAdd": "How to add them",

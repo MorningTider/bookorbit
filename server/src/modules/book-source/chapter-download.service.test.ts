@@ -20,37 +20,40 @@ function adapter(): ChapterSourceAdapter {
 describe('reusable chapter downloader', () => {
   it('builds a validated EPUB selection with metadata, source titles, and escaped paragraphs', async () => {
     const progress = vi.fn();
-    const result = await (await setup()).download(adapter(), '101', new AbortController().signal, progress);
-    expect(progress.mock.calls.map(([value]) => [value.phase, value.completedChapters, value.totalChapters])).toEqual([
-      ['downloading', 0, 1],
-      ['downloading', 1, 1],
-      ['validating', 1, 1],
-    ]);
-    expect(result.title).toBe('测试作品（公开免费章节选集）');
-    const zip = await unzipper.Open.buffer(result.content);
-    const nav = (await zip.files.find((f) => f.path === 'OEBPS/nav.xhtml')!.buffer()).toString();
-    expect(nav).toContain('开端');
-    expect(nav).not.toContain('Chapter 2: this is prose');
-    const text = (await zip.files.find((f) => f.path === 'OEBPS/chapter.xhtml')!.buffer()).toString();
-    expect(text).toContain('正文&lt;&amp;&gt;');
-    expect(text).toContain('Chapter 2: this is prose');
-    const opf = (await zip.files.find((f) => f.path === 'OEBPS/content.opf')!.buffer()).toString();
-    expect(opf).toContain('未包含2章');
-    expect(opf).toContain('不是完整作品');
+    await (
+      await setup()
+    ).withDownload(adapter(), '101', new AbortController().signal, progress, async (file, title) => {
+      expect(progress.mock.calls.map(([value]) => [value.phase, value.completedChapters, value.totalChapters])).toEqual([
+        ['downloading', 0, 1],
+        ['downloading', 1, 1],
+        ['validating', 1, 1],
+      ]);
+      expect(title).toBe('测试作品（公开免费章节选集）');
+      const zip = await unzipper.Open.file(file);
+      const nav = (await zip.files.find((f) => f.path === 'OEBPS/nav.xhtml')!.buffer()).toString();
+      expect(nav).toContain('开端');
+      expect(nav).not.toContain('Chapter 2: this is prose');
+      const text = (await zip.files.find((f) => f.path === 'OEBPS/chapter.xhtml')!.buffer()).toString();
+      expect(text).toContain('正文&lt;&amp;&gt;');
+      expect(text).toContain('Chapter 2: this is prose');
+      const opf = (await zip.files.find((f) => f.path === 'OEBPS/content.opf')!.buffer()).toString();
+      expect(opf).toContain('未包含2章');
+      expect(opf).toContain('不是完整作品');
+    });
   });
   it('fails when any chapter is unavailable, rather than generating a partial success', async () => {
     const source = adapter();
     vi.mocked(source.chapter).mockRejectedValue(new Error('restricted'));
-    await expect((await setup()).download(source, '101', new AbortController().signal)).rejects.toThrow('restricted');
+    await expect((await setup()).withDownload(source, '101', new AbortController().signal, undefined, vi.fn())).rejects.toThrow('restricted');
   });
   it('rejects empty chapters and cancels before any network request', async () => {
     const source = adapter();
     vi.mocked(source.chapter).mockResolvedValue([]);
-    await expect((await setup()).download(source, '101', new AbortController().signal)).rejects.toThrow('章节为空');
+    await expect((await setup()).withDownload(source, '101', new AbortController().signal, undefined, vi.fn())).rejects.toThrow('章节为空');
     vi.mocked(source.catalog).mockClear();
     const controller = new AbortController();
     controller.abort();
-    await expect((await setup()).download(source, '101', controller.signal)).rejects.toThrow();
+    await expect((await setup()).withDownload(source, '101', controller.signal, undefined, vi.fn())).rejects.toThrow();
     expect(source.catalog).not.toHaveBeenCalled();
   });
 });

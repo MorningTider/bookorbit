@@ -892,13 +892,7 @@
         "achievementBackfillConfirm": "Execută backul realizărilor pentru toate realizările tuturor utilizatorilor? Acest lucru poate dura ceva timp.",
         "achievementBackfillComplete": "Realizarea backfill complet: {count} premii acordate",
         "backfillRunFailed": "Eroare la rularea backfill",
-        "achievementBackfillFailed": "Eșuare execuție backfill: {error}",
-        "uploadsGroup": "Încărcări",
-        "maxUploadSize": "Limita maximă de încărcare a fișierului",
-        "maxUploadSizeHint": "Configurați limita maximă de dimensiune pentru încărcarea fișierelor în sistem.",
-        "save": "Salvează",
-        "uploadSizeInvalid": "Limita pentru dimensiunea încărcării trebuie să fie mai mare decât 0",
-        "uploadSizeUpdated": "Limită mărime încărcare actualizată"
+        "achievementBackfillFailed": "Eșuare execuție backfill: {error}"
       },
       "migration": {
         "title": "Migrare",
@@ -4240,7 +4234,7 @@
         "metadata-genre-blocklist": "Valorile genului enumerate aici sunt deposedate de la rezultatele furnizorului înainte ca metadatele să fie scrise, astfel încât etichetele ca Audiobook să rămână în afara cărţilor tale.",
         "metadata-reminders": "Alegeți ce câmpuri lipsă apar în paginile de carte. Acest lucru schimbă doar mementourile, nu scorurile metadata.",
         "file-naming": "Tiparele de nume ale dosarelor şi fişierelor folosite atunci când BookOrbit redenumeşte cărţi pe disc, cu o previzualizare a rezultatului și ce se întâmplă când lipsește o valoare.",
-        "maintenance": "Gospodărirea serverelor: limita de încărcare, importurile anterioare, reconstruirea recomandărilor, completarea rezultatelor obținute și verificarea actualizărilor.",
+        "maintenance": "Verifică importurile anterioare, reconstruiește recomandările, recalculează realizările și caută actualizări.",
         "kobo": "Conectați cititoarele electronice Kobo, alegeți cum se sincronizează cărțile, rafturile și progresul citirii, și urmăriți activitatea recentă de sincronizare a fiecărui dispozitiv.",
         "koreader": "Sincronizează progresul, citind activitatea și subliniind cu KOReader, obțineți URL-ul sincronizat și plugin-ul și gestionați dispozitivele care se conectează.",
         "opds": "Activați catalogul OPDS și creați conturi astfel încât aplicațiile de citire terțe să poată naviga și descărca cărțile.",
@@ -6315,7 +6309,7 @@
         "title": "Adauga fisier",
         "dropzone": {
           "title": "Trage fişierele aici sau apasă pentru a naviga",
-          "hint": "epub, pdf, mobi, cbz, m4b și multe altele - până la {size} MB în fiecare"
+          "hint": "epub, pdf, mobi, cbz, m4b și multe altele"
         },
         "addMore": "Adăugați mai multe fișiere",
         "fileCount": "{count, plural, =0 {nici un fişier} one {un fişier} few {# fişiere} other {# de fişiere}}",
@@ -7864,7 +7858,6 @@
       "reason": {
         "unsupported": "Tip de fișier neacceptat: .{extension}",
         "noExtension": "Fişierul nu are extensie, deci formatul său este necunoscut",
-        "tooLarge": "Mai mare decât limita de încărcare {limit}",
         "tooLargeServer": "Mai mare decât limita de încărcare a serverului",
         "tooLargeProxy": "Respins la fel de mare înainte de a ajunge în BookOrbit, probabil de un proxy invers",
         "storageFull": "Serverul nu are spațiu de stocare",
@@ -10690,7 +10683,7 @@
       },
       "dropzone": {
         "title": "Trage fişierele aici sau apasă pentru a naviga",
-        "hint": "{formats} - până la {size} MB în fiecare"
+        "hint": "{formats}"
       }
     }
   },

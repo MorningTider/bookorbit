@@ -3,7 +3,6 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { CheckCircle2, FileUp, Loader2, Plus, Upload, X, XCircle, RotateCcw } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { SUPPORTED_FORMATS_ACCEPT, useAddBookFile } from '@/features/book/composables/useAddBookFile'
-import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 import { formatBytes } from '@/lib/formatting'
 
 const props = defineProps<{
@@ -17,7 +16,6 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { maxUploadSizeMb } = useAppInfo()
 
 const isDragging = ref(false)
 const fileInputRef = ref<HTMLInputElement | null>(null)
@@ -167,7 +165,7 @@ function formatPillClass(filename: string): string {
             </div>
             <div>
               <p class="text-sm font-medium text-foreground">{{ t('book.detail.addFile.dropzone.title') }}</p>
-              <p class="text-xs text-muted-foreground mt-0.5">{{ t('book.detail.addFile.dropzone.hint', { size: maxUploadSizeMb }) }}</p>
+              <p class="text-xs text-muted-foreground mt-0.5">{{ t('book.detail.addFile.dropzone.hint') }}</p>
             </div>
           </div>
 

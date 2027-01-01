@@ -3,9 +3,9 @@ vi.mock('fs/promises', async () => {
   return { ...actual, open: vi.fn(actual.open), stat: vi.fn(actual.stat) };
 });
 
-import { mkdtemp, readFile, rm, writeFile, symlink, mkdir, stat, open } from 'fs/promises';
+import { mkdtemp, readFile, rm, writeFile, symlink, mkdir, stat, open, utimes } from 'fs/promises';
 import { tmpdir } from 'os';
-import { join } from 'path';
+import { dirname, join } from 'path';
 import { createHash } from 'crypto';
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -51,8 +51,10 @@ describe('DeliveryArtifactService', () => {
   let stripper: AudiolessEpubService;
   let repository: DeliveryArtifactRepository;
   let locks: FileLockService;
+  let limits: ReturnType<typeof audiolessEpubConfig>;
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'delivery-test-'));
+    limits = { maxConcurrentBuilds: 2, maxSourceEntries: 100, maxMetadataBytes: 1024 * 1024, maxOutputBytes: 1024 * 1024 };
     const module = await Test.createTestingModule({
       providers: [
         DeliveryArtifactService,
@@ -63,10 +65,7 @@ describe('DeliveryArtifactService', () => {
         },
         AudiolessEpubService,
         { provide: storageConfig.KEY, useValue: { appDataPath: directory } },
-        {
-          provide: audiolessEpubConfig.KEY,
-          useValue: { maxConcurrentBuilds: 2, maxSourceEntries: 100, maxMetadataBytes: 1024 * 1024, maxOutputBytes: 1024 * 1024 },
-        },
+        { provide: audiolessEpubConfig.KEY, useValue: limits },
       ],
     }).compile();
     service = module.get(DeliveryArtifactService);
@@ -108,6 +107,41 @@ describe('DeliveryArtifactService', () => {
     expect(zip.files.some((file) => file.path.endsWith('.mp3'))).toBe(false);
     expect((await zip.files.find((file) => file.path.endsWith('.xhtml'))!.buffer()).toString()).toContain('id="sentence-1"');
     await Promise.all(artifacts.map((artifact) => artifact.release()));
+  });
+
+  it('allows artifacts larger than the cache target while retaining active leases', async () => {
+    limits.maxOutputBytes = 128;
+    const path = join(directory, 'large.epub');
+    await fixture(path, true);
+    const prepare = (id: number) => service.prepare({ id, absolutePath: path, format: 'epub' }, 'audioless_epub');
+    const first = await prepare(1);
+    expect(first.sizeBytes).toBeGreaterThan(4 * limits.maxOutputBytes);
+    const second = await prepare(2);
+    expect((await stat(first.path)).size).toBe(first.sizeBytes);
+    await first.release();
+
+    const third = await prepare(3);
+    await expect(stat(first.path)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect((await stat(second.path)).size).toBe(second.sizeBytes);
+    await second.release();
+    await third.release();
+  });
+
+  it('keeps a long running build when another book triggers cache cleanup', async () => {
+    const path = join(directory, 'slow.epub');
+    const other = join(directory, 'fast.epub');
+    await fixture(path, true);
+    await fixture(other, true);
+    const write = stripper.writeArchive.bind(stripper);
+    vi.spyOn(stripper, 'writeArchive').mockImplementationOnce(async (input, output) => {
+      await utimes(dirname(output), new Date(0), new Date(0));
+      const fast = await service.prepare({ id: 2, absolutePath: other, format: 'epub' }, 'audioless_epub');
+      await fast.release();
+      return write(input, output);
+    });
+    const slow = await service.prepare({ id: 1, absolutePath: path, format: 'epub' }, 'audioless_epub');
+    expect(slow.outcome).toBe('stripped');
+    await slow.release();
   });
 
   it('plain EPUB text-only keeps exact bytes and distinguishes the requested policy', async () => {

@@ -56,6 +56,7 @@ export class DeliveryArtifactService {
   // device's request timeout. Any write moves the signature's change time, so a stale entry never matches.
   private readonly revisions = new Map<string, string>();
   private readonly leased = new Map<string, number>();
+  private readonly workingDirectories = new Set<string>();
   private publication: Promise<void> = Promise.resolve();
   private active = 0;
   private readonly waiting: (() => void)[] = [];
@@ -227,6 +228,7 @@ export class DeliveryArtifactService {
       await rm(directory, { recursive: true, force: true });
     }
     const temporary = await mkdtemp(join(this.root, '.build-'));
+    this.workingDirectories.add(temporary);
     try {
       const narrated = await this.inspect(source, sourceRevision);
       const path = join(temporary, 'book.epub');
@@ -279,6 +281,7 @@ export class DeliveryArtifactService {
       this.logger.warn(`[delivery.prepare] [fail] ${failure} - inherited delivery uses original fallback`);
       return this.prepareOriginal(source, sourceRevision, requestedVariant, 'legacy_fallback');
     } finally {
+      this.workingDirectories.delete(temporary);
       await rm(temporary, { recursive: true, force: true });
     }
   }
@@ -364,13 +367,15 @@ export class DeliveryArtifactService {
   }
 
   private async evict(requiredBytes: number): Promise<void> {
-    const budget = this.limits.maxOutputBytes * 4;
+    // Keep a bounded cache of reusable artifacts without rejecting a larger delivery or evicting active downloads.
+    const budget = Math.max(this.limits.maxOutputBytes * 4, requiredBytes);
     const records = await opendir(this.root);
     let total = requiredBytes;
     let count = 1;
     const candidates: { key: string; size: number; mtime: number }[] = [];
     for await (const entry of records) {
       if (entry.isDirectory() && entry.name.startsWith('.build-')) {
+        if (this.workingDirectories.has(join(this.root, entry.name))) continue;
         const info = await stat(join(this.root, entry.name));
         if (Date.now() - info.mtimeMs > 20 * 60_000) await rm(join(this.root, entry.name), { recursive: true, force: true });
         continue;
@@ -378,8 +383,9 @@ export class DeliveryArtifactService {
       if (!entry.isDirectory() || !/^[a-f0-9]{64}$/.test(entry.name)) continue;
       try {
         const info = await stat(join(this.root, entry.name, 'book.epub'));
-        total += info.size;
         count++;
+        if (this.leased.has(entry.name) || this.builds.has(entry.name)) continue;
+        total += info.size;
         candidates.push({ key: entry.name, size: info.size, mtime: info.mtimeMs });
         if (candidates.length > 1000) {
           candidates.sort((a, b) => a.mtime - b.mtime);

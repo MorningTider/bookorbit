@@ -991,13 +991,7 @@
         "achievementBackfillConfirm": "Exécuter le remplissage rétroactif pour tous les succès de tous les utilisateurs ? Cela peut prendre du temps.",
         "achievementBackfillComplete": "Remplissage des succès terminé : {count} récompenses accordées",
         "backfillRunFailed": "Échec de l'exécution du remplissage",
-        "achievementBackfillFailed": "Échec du remplissage des succès : {error}",
-        "uploadsGroup": "Envois",
-        "maxUploadSize": "Limite maximale de taille de fichier d'envoi",
-        "maxUploadSizeHint": "Configurez la limite de taille maximale pour les envois de fichiers sur l'ensemble du système.",
-        "save": "Enregistrer",
-        "uploadSizeInvalid": "La limite de taille d'envoi doit être supérieure à 0",
-        "uploadSizeUpdated": "Limite de taille d'envoi mise à jour"
+        "achievementBackfillFailed": "Échec du remplissage des succès : {error}"
       },
       "migration": {
         "title": "Migrations",
@@ -5161,7 +5155,7 @@
         "metadata-genre-blocklist": "Les valeurs de genre énumérées ici sont retirées des résultats du fournisseur avant que les métadonnées ne soient écrites, donc les étiquettes comme les livres audionumériques restent en dehors de vos livres.",
         "metadata-reminders": "Choisissez les champs manquants qui apparaissent dans les rappels du livre. Cela change les rappels uniquement, pas les notes de métadonnées.",
         "file-naming": "Modèles de nom de dossier et de fichier utilisés lorsque BookOrbit renomme des livres sur disque, avec un aperçu du résultat et ce qui se passe quand une valeur est manquante.",
-        "maintenance": "Entretien du serveur: la limite de taille de téléchargement, les importations passées, la reconstitution des recommandations, le remplissage des réalisations et la vérification des mises à jour.",
+        "maintenance": "Consultez les imports précédents, régénérez les recommandations, recalculez les succès et recherchez des mises à jour.",
         "kobo": "Connectez les lecteurs électroniques Kobo, choisissez comment les livres, les étagères et la lecture de la synchronisation de progression, et suivez l'activité récente de synchronisation de chaque appareil.",
         "koreader": "Synchronisez les progrès, lisez les activités et les faits saillants avec KOReader, obtenez l'URL de synchronisation et le plugin, et gérez les périphériques qui se connectent.",
         "opds": "Activez le catalogue OPDS et créez des comptes afin que les applications de lecture tierce puissent naviguer et télécharger vos livres.",
@@ -7683,7 +7677,7 @@
         "title": "Ajouter un fichier",
         "dropzone": {
           "title": "Déposez les fichiers ici ou cliquez pour parcourir",
-          "hint": "epub, pdf, mobi, cbz, m4b et plus - jusqu'à {size} Mo chacun"
+          "hint": "epub, pdf, mobi, cbz, m4b et plus"
         },
         "addMore": "Ajouter plus de fichiers",
         "fileCount": "{count, plural, =0 {pas de fichiers} one {un fichier} other {# fichiers} many {# fichiers}}",
@@ -10628,7 +10622,6 @@
       "reason": {
         "unsupported": "Type de fichier non pris en charge : .{extension}",
         "noExtension": "Le fichier n'a pas d'extension, donc son format est inconnu",
-        "tooLarge": "Plus grand que la limite de téléchargement {limit}",
         "tooLargeServer": "Plus grand que la limite de téléchargement du serveur",
         "tooLargeProxy": "Rejeté comme trop grand avant d'atteindre BookOrbit, probablement par un proxy inversé",
         "storageFull": "Le serveur est à court d'espace de stockage",
@@ -14386,7 +14379,7 @@
       },
       "dropzone": {
         "title": "Déposez les fichiers ici ou cliquez pour parcourir",
-        "hint": "{formats} - jusqu'à {size} Mo chacun"
+        "hint": "{formats}"
       },
       "dock": {
         "howToAdd": "Comment les ajouter",
