@@ -1,5 +1,11 @@
 # 定制补丁与上游升级索引
 
+## r10114 大文件传输
+
+- BO-C46、BO-C19、BO-C08b 联查[上传入口](../server/src/modules/upload/upload.controller.ts)、[分片会话](../server/src/modules/upload/upload-session.service.ts)、[补文件](../server/src/modules/upload/book-file-upload.controller.ts)、[暂存区](../server/src/modules/book-dock/book-dock.controller.ts)、[请求交付计划](../server/src/modules/book-request/fulfillment/request-upload-plan.ts)及[维护设置](../client/src/features/settings/MaintenanceSettings.vue)。升级时检查共享类型、客户端预检、Fastify 单路由参数和存储服务。
+- BO-C04c、BO-C05d、BO-C25、BO-C27、BO-C29 联查[番茄下载](../server/src/modules/book-source/tomato-runtime.service.ts)、[公开章节](../server/src/modules/book-source/chapter-download.service.ts)、[EPUB 校验](../server/src/common/utils/epub-validation.ts)、[追更合并](../server/src/modules/book-source/book-follow-epub.ts)与 [GitHub 索引迁移](../server/src/db/migrations/0192_github_book_file_bytes.sql)。重新合并数据库迁移时，确保文件大小使用 bigint。
+- BO-C06、BO-C07a、BO-C46 核对[直链](../server/src/modules/book-request/fulfillment/direct-download.service.ts)、[TorBox](../server/src/modules/book-request/download-clients/adapters/torbox.adapter.ts)、[漫画插件](../plugins/internet-archive-comics/index.mjs)、[交付解压](../server/src/common/archive/release-archive.ts)、[7z 工作线程](../server/src/common/archive/release-archive-sevenzip.worker.ts)、[批量导出](../server/src/modules/book/book.service.ts)和[去音频 EPUB](../server/src/modules/book/audioless-epub.service.ts)。构建后确认工作线程随 dist 发布。
+
 ## r10113 追更关联改动
 
 - BO-C11、BO-C30、BO-C31 需要同时合并 [调度与终态](../server/src/modules/book-source/book-follow.repository.ts)、[执行器](../server/src/modules/book-source/book-follow-worker.service.ts)、[详情设置](../client/src/features/book-source/composables/useBookFollow.ts)和[筛选刷新](../client/src/features/book-source/composables/useMyFollows.ts)。保留批量返回的 `jobId`、列表的 `activeJobIds` 和 `activateAfterCheck`。后两项分别受账号可见范围和取消记录约束。
