@@ -1,5 +1,10 @@
 # 定制补丁与上游升级索引
 
+## r10115 安装恢复
+
+- BO-C09b、BO-C10 联查 [preinst](../scripts/synology/native/spk/scripts/preinst)、[安装向导](../scripts/synology/native/installation-wizard.js)和[随包向导](../scripts/synology/native/spk/WIZARD_UIFILES/install_uifile)。检查跨套件目录不可读的场景。
+- BO-C43 联查 [postinst](../scripts/synology/native/spk/scripts/postinst)、[postupgrade](../scripts/synology/native/spk/scripts/postupgrade) 与[迁移验收](../scripts/synology/native/schema-upgrade-policy.test.py)。对照[恢复记录](NATIVE_RECOVERY_3_13_0_R10115.md)验证两种 DSM 入口。
+
 ## r10114 大文件传输
 
 - BO-C46、BO-C19、BO-C08b 联查[上传入口](../server/src/modules/upload/upload.controller.ts)、[分片会话](../server/src/modules/upload/upload-session.service.ts)、[补文件](../server/src/modules/upload/book-file-upload.controller.ts)、[暂存区](../server/src/modules/book-dock/book-dock.controller.ts)、[请求交付计划](../server/src/modules/book-request/fulfillment/request-upload-plan.ts)及[维护设置](../client/src/features/settings/MaintenanceSettings.vue)。升级时检查共享类型、客户端预检、Fastify 单路由参数和存储服务。

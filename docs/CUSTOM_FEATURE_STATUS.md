@@ -2,11 +2,13 @@
 
 ## 合并官方版本时从这里开始
 
-当前核对基线为官方 `v3.13.0`（`c79c0a58`）与长期分支 `bookorbit-custom` 的交接标签 `synology-v3.13.0-r10114`。版本号指源码，DSM 安装结果另见各次验收记录。
+当前核对基线为官方 `v3.13.0`（`c79c0a58`）与长期分支 `bookorbit-custom` 的交接标签 `synology-v3.13.0-r10115`。版本号指源码，DSM 安装结果另见各次验收记录。
 
-r10114 取消按书籍总字节数拒绝上传、下载或交付的规则。见[大文件回归与升级说明](LARGE_BOOKS_3_13_0_R10114.md)。迁移 0192 扩展 GitHub 文件大小字段，群晖安装和原任务重试待验证。
+r10115 修复套件预安装依赖私有文件的问题，支持从「安装」入口恢复中断的升级。群晖普通套件账号实测新预检通过，完整安装及原库恢复待平台出包。见[中断恢复与验证](NATIVE_RECOVERY_3_13_0_R10115.md)。
 
-r10113 修复首次检查失败后停更、旧章节编号误认、备份提前轮换和恢复后仍提醒等问题。见[五阶段验收与迁移记录](FOLLOW_RELIABILITY_3_13_0_R10113.md)。涉及 0190、0191 两条迁移，尚未在 DSM 安装。
+r10114 取消按书籍总字节数拒绝上传、下载或交付的规则。见[大文件回归与升级说明](LARGE_BOOKS_3_13_0_R10114.md)。本次 DSM 预安装失败，尚未执行迁移 0192，原下载任务未重试。
+
+r10113 修复首次检查失败后停更、旧章节编号误认、备份提前轮换和恢复后仍提醒等问题。见[五阶段验收与迁移记录](FOLLOW_RELIABILITY_3_13_0_R10113.md)。DSM 日志确认升级前运行 10113，数据库已执行到 0191。
 
 r10112 修复自动追更成功后任务中心仍计入旧失败的问题。见[自动重试和任务中心回归](FOLLOW_RECOVERY_3_13_0_R10112.md)。本次不改数据库结构，群晖候选包待平台验证。
 
@@ -120,14 +122,14 @@ r10109 补充了重本合并保护、番茄旧书名提示的内容过滤和群�
 
 ### 群晖原生运行和源码交接
 
-| 编号    | 核对项                   | 入口                                                              | 回归                                                                 | 升级后核对                                                                                                           |
-| ------- | ------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| BO-C09a | 原生运行库               | [实现](../scripts/synology/native/native-service.py)              | [测试](../scripts/synology/native/native-service.test.py)            | 普通账号启动，核对 Node、Sharp、媒体工具、Python、字体、CMap、下载器、独立环境、运行库锁与媒体和下载配置。           |
-| BO-C09b | 安装与生命周期           | [实现](../scripts/synology/native/initialize-service.py)          | [脚本](../scripts/synology/native/verify-native-lifecycle.py)        | 全新初始化、启动监督、延迟就绪、停止、升级、卸载分别检查。保留端口、密钥、配置、数据库连接与书库权限。               |
-| BO-C09c | BookOrbit 标识与署名     | [实现](../client/src/lib/custom-distribution.ts)                  | [测试](../client/src/lib/custom-distribution.test.ts)                | 核对网页、向导、套件名和 Orbit 图标、包 ID `bookorbit-native`、上游署名与实际源码提交链接。                          |
-| BO-C10  | 原生 PostgreSQL 18       | [实现](../scripts/synology/native/prepare-native-pg-migration.py) | [测试](../scripts/synology/native/apply-native-pg-migration.test.py) | 检查连接池、非超级用户、扩展、旧库路径与账本、备份和隔离恢复。独立数据库套件另行维护。                               |
-| BO-C43  | 迁移、升级凭证与异常重试 | [实现](../scripts/synology/native/schema-upgrade-policy.py)       | [测试](../scripts/synology/native/schema-upgrade-policy.test.py)     | 旧 SQL 与时间戳原样保留。核对允许起点、数据库进度、重本关联索引，验证缺凭证、程序已替换、重试与复查。                |
-| BO-C44  | 定开源码与平台交接       | [实现](../scripts/synology/native/platform-build.py)              | [测试](../scripts/synology/native/platform-build.test.py)            | 区分官方标签、长期分支、定开标签和平台包号。复核工作流、锁文件、依赖、载荷契约和许可材料，安装与分发以平台证据为准。 |
+| 编号    | 核对项                   | 入口                                                              | 回归                                                                 | 升级后核对                                                                                                                                 |
+| ------- | ------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| BO-C09a | 原生运行库               | [实现](../scripts/synology/native/native-service.py)              | [测试](../scripts/synology/native/native-service.test.py)            | 普通账号启动，核对 Node、Sharp、媒体工具、Python、字体、CMap、下载器、独立环境、运行库锁与媒体和下载配置。                                 |
+| BO-C09b | 安装与生命周期           | [实现](../scripts/synology/native/initialize-service.py)          | [脚本](../scripts/synology/native/verify-native-lifecycle.py)        | 全新初始化、启动监督、延迟就绪、停止、升级、卸载分别检查。普通账号验证[升级中断重装](NATIVE_RECOVERY_3_13_0_R10115.md)，保留原配置及权限。 |
+| BO-C09c | BookOrbit 标识与署名     | [实现](../client/src/lib/custom-distribution.ts)                  | [测试](../client/src/lib/custom-distribution.test.ts)                | 核对网页、向导、套件名和 Orbit 图标、包 ID `bookorbit-native`、上游署名与实际源码提交链接。                                                |
+| BO-C10  | 原生 PostgreSQL 18       | [实现](../scripts/synology/native/prepare-native-pg-migration.py) | [测试](../scripts/synology/native/apply-native-pg-migration.test.py) | 检查连接池、非超级用户、扩展、旧库路径与账本、备份和隔离恢复。独立数据库套件另行维护。                                                     |
+| BO-C43  | 迁移、升级凭证与异常重试 | [实现](../scripts/synology/native/schema-upgrade-policy.py)       | [测试](../scripts/synology/native/schema-upgrade-policy.test.py)     | 旧 SQL 与时间戳原样保留。核对允许起点、数据库进度、重本关联索引，验证缺凭证、程序已替换、重试与复查。                                      |
+| BO-C44  | 定开源码与平台交接       | [实现](../scripts/synology/native/platform-build.py)              | [测试](../scripts/synology/native/platform-build.test.py)            | 区分官方标签、长期分支、定开标签和平台包号。复核工作流、锁文件、依赖、载荷契约和许可材料，安装与分发以平台证据为准。                       |
 
 ## 3.13 分版验收证据
 

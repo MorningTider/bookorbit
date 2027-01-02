@@ -2,6 +2,8 @@
 
 ## 定开源码 Tag
 
+- [3.13.0 r10115](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10115) 修复 PostgreSQL 私有目录引起的预安装失败，新增中断后重装恢复入口，见[恢复说明和验收](../NATIVE_RECOVERY_3_13_0_R10115.md)。
+
 - [3.13.0 r10114](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10114) 取消书籍上传、书源下载和导出的固定大小上限，见[大文件验收与升级说明](../LARGE_BOOKS_3_13_0_R10114.md)。
 - [3.13.0 r10113](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10113) 修复待开启追更、共享文件核对、备份和恢复提醒，见[五阶段验收与升级说明](../FOLLOW_RELIABILITY_3_13_0_R10113.md)。
 - [3.13.0 r10112](https://github.com/MorningTider/bookorbit/tree/synology-v3.13.0-r10112) 修复自动追更成功后仍显示旧失败的问题，见[追更回归记录](../FOLLOW_RECOVERY_3_13_0_R10112.md)。

@@ -54,6 +54,8 @@ python3 scripts/synology/native/platform-build.py --tag "$tag" --plan
 
 ## 原位升级的发布检查
 
+以普通套件账号验证最终包的 `preinst`、`postinst` 与 `preupgrade`、`postupgrade`，同时检查平台包装前后的脚本。保持 PostgreSQL 套件私有目录对 BookOrbit 不可读。演练旧程序已删除、新程序尚未装入时从「安装」入口恢复，保留原存储空间的私有状态。正常升级由 `postupgrade` 迁移，中断后重装由 `postinst` 核对原库。r10115 须覆盖 10113 的 164 条迁移起点，仅验证 10114 的 165 条无法覆盖这次恢复。详见[中断恢复交接](NATIVE_RECOVERY_3_13_0_R10115.md)。
+
 自 r10108 起，平台须对每个承诺支持的升级起点核验实际交付物。先校验包身份和来源，在隔离目录安全解出旧 SPK 和候选 SPK 的应用根目录。两个目录都应直接包含 `acceptance-build.json` 和 `app/migrations/`。从候选标签的可信源码检出执行以下命令，不能把同一个目录同时当作两个版本。
 
 ```sh
