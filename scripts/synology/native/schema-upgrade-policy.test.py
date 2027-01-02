@@ -4,6 +4,7 @@ import json
 import os
 import pathlib
 import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -55,6 +56,67 @@ class SchemaUpgradePolicyTests(unittest.TestCase):
         (self.root / 'schema-upgrade-acceptance.json').write_text(json.dumps(self.report))
         self.metadata['schemaUpgradeAcceptanceSha256'] = m.digest(self.root / 'schema-upgrade-acceptance.json')
         (self.root / 'acceptance-build.json').write_text(json.dumps(self.metadata))
+
+    def install_hook(self, hook, **options):
+        env = {'SYNOPKG_PKGDEST': str(self.root), 'SYNOPKG_PKGVAR': str(self.state),
+               'SYNOPKG_PKG_STATUS': 'INSTALL', **options}
+        return subprocess.run(['/bin/sh', str(HERE / 'spk/scripts' / hook)], capture_output=True,
+                              text=True, env=env, timeout=10)
+
+    def test_preinst_is_independent_of_postgresql_private_layout(self):
+        # Exercise the shell hook on either host architecture with the DSM dependency inaccessible.
+        (self.root / 'sitecustomize.py').write_text(
+            'import os, platform, pathlib\n'
+            'platform.machine = lambda: os.environ["TEST_ARCH"]\n'
+            'stat = pathlib.Path.stat\n'
+            'def restricted(self, *args, **kwargs):\n'
+            '    if str(self).startswith("/var/packages/postgresql18/target"):\n'
+            '        raise PermissionError("Private package directory")\n'
+            '    return stat(self, *args, **kwargs)\n'
+            'pathlib.Path.stat = restricted\n'
+        )
+        self.install_hook('preinst', PYTHONPATH=str(self.root), TEST_ARCH='x86_64').check_returncode()
+        unsupported = self.install_hook('preinst', PYTHONPATH=str(self.root), TEST_ARCH='aarch64')
+        self.assertNotEqual(unsupported.returncode, 0)
+        self.assertIn('x86_64', unsupported.stderr)
+
+    @unittest.skipIf(os.geteuid() == 0, 'The package never runs migration as root')
+    def test_reinstall_verifies_existing_ledger_and_resumes_once(self):
+        config = (self.state / 'service.json').read_bytes()
+        original = (self.state / 'upgrade-guard.json').read_bytes()
+        report = self.state / 'schema-upgrade-result.json'
+        self.install_hook('postinst', wizard_recover_upgrade='1').check_returncode()
+        first = json.loads(report.read_text())
+        self.assertTrue(first['databaseChecked'] and first['migrationsRun'])
+        self.assertEqual((first['previousMigrations'], first['verifiedMigrations']), (1, 2))
+        self.install_hook('postinst', wizard_database_url='unused').check_returncode()
+        self.assertFalse(json.loads(report.read_text())['migrationsRun'])
+        self.assertEqual((self.root / 'app/schema.marker').read_text().splitlines(), ['synthetic-migration'])
+        self.assertEqual((self.state / 'service.json').read_bytes(), config)
+        self.assertEqual((self.state / 'upgrade-guard.json').read_bytes(), original)
+        self.assertFalse((self.state / 'initialization-pending.json').exists())
+
+    def test_postinst_during_regular_upgrade_leaves_migration_to_postupgrade(self):
+        self.install_hook('postinst', SYNOPKG_PKG_STATUS='UPGRADE').check_returncode()
+        self.assertFalse((self.state / 'schema-upgrade-result.json').exists())
+        self.assertFalse((self.root / 'app/schema.marker').exists())
+
+    def test_reinstall_without_verified_start_refuses_to_initialize_or_migrate(self):
+        (self.root / 'schema-upgrade-acceptance.json').unlink()
+        result = self.install_hook('postinst')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('without matching acceptance', result.stderr)
+        for name in ('service.json', 'upgrade-guard.json'):
+            path = self.state / name
+            path.rename(path.with_suffix('.saved'))
+            result = self.install_hook('postinst', wizard_recover_upgrade='1', wizard_database_url='unused')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('No database was initialized', result.stderr)
+            self.assertFalse(path.exists())
+            path.with_suffix('.saved').rename(path)
+        self.assertFalse((self.state / 'schema-upgrade-result.json').exists())
+        self.assertFalse((self.root / 'app/schema.marker').exists())
+        self.assertFalse((self.state / 'initialization-pending.json').exists())
 
     def test_validates_exact_source_payload_migrations_and_previous_schema(self):
         self.assertTrue(m.validate_evidence(self.report, self.metadata, 'c' * 64))

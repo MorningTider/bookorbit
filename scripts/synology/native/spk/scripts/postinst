@@ -1,6 +1,18 @@
 #!/bin/sh
 set -eu
 umask 077
+state=${SYNOPKG_PKGVAR:?}
+# After preinst fails DSM can remove the old program and next run INSTALL without postupgrade.
+if [ "${SYNOPKG_PKG_STATUS:-}" != UPGRADE ] && {
+  [ "${wizard_recover_upgrade:-}" = 1 ] || [ -f "$state/upgrade-guard.json" ]
+}; then
+  if [ ! -f "$state/service.json" ] || [ ! -f "$state/upgrade-guard.json" ]; then
+    echo 'BookOrbit recovery requires the existing service configuration and upgrade record. No database was initialized.' >&2
+    exit 1
+  fi
+  exec /usr/bin/python3 "${SYNOPKG_PKGDEST:?}/schema-upgrade-policy.py" --root "$SYNOPKG_PKGDEST" --state "$state" --execute
+fi
+
 /usr/bin/python3 - "${SYNOPKG_PKGVAR:?}" <<'PY'
 import json,os,pathlib,sys
 state=pathlib.Path(sys.argv[1]);state.mkdir(exist_ok=True);state.chmod(0o700)
